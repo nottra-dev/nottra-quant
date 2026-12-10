@@ -1,0 +1,63 @@
+"""Engine smoke strategy for the dry-run check. Not a research strategy.
+
+It trades 1 minute candles so a full cycle (signal, order, fill, exit) can be
+seen in a few minutes. It uses no leverage and a tiny take profit. Its results
+are not part of the walk-forward study and say nothing about edge.
+"""
+
+from __future__ import annotations
+
+import talib.abstract as ta
+from freqtrade.strategy import IStrategy
+from pandas import DataFrame
+
+from nottra_quant.strategy_base import PROTECTIONS
+
+
+class PaperSmoke(IStrategy):
+    INTERFACE_VERSION = 3
+    timeframe = "1m"
+    can_short = False
+    process_only_new_candles = True
+    trailing_stop = False
+    startup_candle_count = 10
+    stoploss = -0.01
+    minimal_roi = {"0": 0.001}
+    use_exit_signal = True
+    protections = PROTECTIONS
+    # Market orders so the simulated cycle always fills in a thin book.
+    order_types = {
+        "entry": "market",
+        "exit": "market",
+        "stoploss": "market",
+        "stoploss_on_exchange": False,
+    }
+
+    def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        dataframe["ema_fast"] = ta.EMA(dataframe, timeperiod=3)
+        dataframe["ema_slow"] = ta.EMA(dataframe, timeperiod=10)
+        return dataframe
+
+    def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        condition = (dataframe["close"] > dataframe["ema_fast"]) & (dataframe["volume"] > 0)
+        dataframe.loc[condition.fillna(False), "enter_long"] = 1
+        dataframe.loc[condition.fillna(False), "enter_tag"] = "smoke"
+        return dataframe
+
+    def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
+        condition = dataframe["close"] < dataframe["ema_fast"]
+        dataframe.loc[condition.fillna(False), "exit_long"] = 1
+        return dataframe
+
+    def leverage(
+        self,
+        pair: str,
+        current_time,
+        current_rate: float,
+        proposed_leverage: float,
+        max_leverage: float,
+        entry_tag: str | None,
+        side: str,
+        **kwargs,
+    ) -> float:
+        return 1.0

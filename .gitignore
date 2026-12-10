@@ -1,0 +1,27 @@
+.venv/
+.venv-linux/
+wsl_install.log
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Local market data cache (large, downloadable with one command)
+user_data/data/
+user_data/backtest_results/
+user_data/logs/
+user_data/hyperopt_results/
+
+# Paper trading state and dry-run database
+paper/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+
+# Tooling
+install.log
+*.egg-info/
+.DS_Store

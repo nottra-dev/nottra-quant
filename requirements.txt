@@ -1,0 +1,6 @@
+# Pinned engine version. Do not replace with a range: results are version specific.
+freqtrade==2026.11
+
+# Report charts and Feather cache support.
+matplotlib==3.10.8
+pyarrow==22.0.0

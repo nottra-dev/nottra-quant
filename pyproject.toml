@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nottra-quant"
+version = "0.1.0"
+description = "Crypto strategy research with walk-forward validation and paper trading. No live orders."
+readme = "README.md"
+requires-python = ">=3.12,<3.15"
+license = { text = "MIT" }
+authors = [{ name = "Nottra" }]
+dependencies = [
+  "freqtrade==2026.11",
+  "matplotlib==3.10.8",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==9.0.2",
+  "pytest-cov==7.1.0",
+  "ruff==0.15.4",
+]
+
+[project.scripts]
+nottra-quant = "nottra_quant.cli:main"
+
+[tool.setuptools]
+packages = ["nottra_quant"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=nottra_quant --cov-report=term-missing --cov-fail-under=80"
+pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["nottra_quant"]
+omit = ["nottra_quant/cli.py"]
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+exclude = ["user_data", "paper", "reports", ".venv", ".venv-linux"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "PTH"]
+ignore = ["E501"]
