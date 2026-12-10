@@ -3,8 +3,17 @@
 License: **MIT**, copyright 2026 Nottra (see [LICENSE](LICENSE)). Freqtrade is
 GPL-3.0. See [Licenses](#licenses).
 
+Repository: **https://github.com/nottra-dev/nottra-quant**
+
 Crypto strategy research with walk-forward validation and paper trading.
 This repository measures strategies. It does not sell a result.
+
+Out-of-sample, 4 folds, 2024-02-26 to 2026-02-15, costs included: the trend
+strategy returned **-11.15%** over 156 trades and the mean reversion strategy
+returned **-2.78%** over 8 trades. **Both active strategies lost money after
+costs.** Buy & hold with the whole balance returned +33.85% in the same period.
+This is research, not a system to make money. Past results do not guarantee
+future results.
 
 **Paper trading and backtest only.** There is no live trading code, no exchange
 order endpoint, and no API key. The Freqtrade configuration runs in `dry_run`
