@@ -25,3 +25,4 @@ paper/
 install.log
 *.egg-info/
 .DS_Store
+user_data/run_config.json
