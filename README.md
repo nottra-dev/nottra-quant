@@ -46,6 +46,8 @@ and cannot trade with real money, so the system is built to stay simulated.
 - Trains a small FreqAI model locally and compares it with the fixed rules and
   with buy & hold on the same folds.
 - Writes a weekly review from the stored data.
+- Refuses entries when a capital limit is hit (daily loss, drawdown, stale data,
+  too many positions), and writes the reason to the log.
 
 ## Results
 
@@ -309,6 +311,10 @@ mkdir -p paper
   --out reports/walkforward_regime.json
 .venv-linux/bin/python -m nottra_quant.cli walkforward --strategies TrendFreqAI \
   --out reports/walkforward_freqai.json
+
+# 12. Capital protection: limits, state, and the way back after a halt
+.venv-linux/bin/python -m nottra_quant.cli risk
+.venv-linux/bin/python -m nottra_quant.cli risk-resume --note 'why it is back on'
 ```
 
 The same steps with Windows PowerShell syntax, if your machine can import
@@ -352,13 +358,18 @@ nottra_quant/
   decisions.py     SQLite log of every enter, exit and hold
   learning.py      honest calibration loop on past windows only
   regime.py        volatility, candle width and trend limits
+  protection.py    daily loss, drawdown kill switch, data and stake limits
   weekly.py        weekly review from the log and the stored results
   compare.py       one table for strategies that ran on the same folds
-  cli.py           data, audit, walkforward, report, decisions, learn, weekly, compare
-strategies/        TrendVol, MeanRevRegime, BuyHold, PaperSmoke, TrendRegime, TrendFreqAI
+  cli.py           data, audit, walkforward, report, decisions, learn, weekly, compare,
+                   risk, risk-resume
+strategies/        TrendVol, MeanRevRegime, BuyHold, PaperSmoke, TrendRegime,
+                   TrendRegimeStake, TrendFreqAI
 freqai_models/     NottraGradientModel, a small scikit-learn model for FreqAI
-configs/           backtest.json, paper.json and freqai.json (dry_run, no keys)
-tools/             ci_smoke.py, the learn/weekly/compare run for CI
+configs/           backtest.json, paper.json, freqai.json and protection.json
+                   (dry_run, no keys)
+tools/             ci_smoke.py (learn, weekly and compare in CI) and
+                   stake_check.py (the stake comparison on the test windows)
 tests/             metrics, data, lookahead, risk, paper, report, config, folds,
                    decisions, learning, regime, weekly, compare
 reports/           walkforward*.json, learning.json, comparison.md, weekly_report.md
@@ -449,6 +460,110 @@ Two layers:
    `tests/test_paper.py` checks one full cycle against hand-computed numbers and
    reloads the state from disk.
 
+## Capital protection
+
+Five limits refuse entries before an order is sent. They never open a trade and
+never promise a return: they only reduce the damage. The values live in
+`configs/protection.json`, and every key can be overridden with
+`NOTTRA_PROT_<KEY>` in upper case, for example
+`NOTTRA_PROT_MAX_DAILY_LOSS_PCT=0.01`.
+
+| Limit | Default | Why this value | What happens |
+|---|---|---|---|
+| `max_daily_loss_pct` | 0.02 | 2% of the equity at the UTC day start: above the noise of one 1h candle, below the 3% engine protection | no new entry for the rest of the UTC day, even if the equity comes back |
+| `max_drawdown_pct` | 0.15 | 15% peak to trough: the worst drawdown the trend strategy already reached (14.86%) | kill switch: no entry at all, state on disk, only `risk-resume` clears it |
+| `max_data_age_minutes` | 90 | one 1h candle plus 30 minutes of download slack | no decision; the refusal names the age of the last candle |
+| `max_gap_minutes` | 90 | a hole wider than 1.5 candles means the feed lost data | no decision; the refusal names the hole |
+| `max_open_positions` | 1 | one position at a time is the rule of the whole study | the second entry is refused |
+| `max_stake_pct` | 0.20 | 20% of equity per trade, the value used in every backtest | the stake is cut to the cap before the entry |
+| `unstable_stake_factor` | 0.5 | half the stake when ATR, candle width or ADX pass the regime limit | a smaller position, not a different entry rule |
+
+Where the limits live:
+
+- `nottra_quant/protection.py`: the limits, their validation, the state file and
+  the gate that runs them in order.
+- `nottra_quant/strategy_base.py`: `custom_stake_amount` applies the stake cap
+  and the regime factor; `confirm_trade_entry` is the last gate before the order.
+- `paper/decisions.sqlite`, table `protection_events`: one row per refusal with
+  timestamp, pair, limit and reason. `decisions` prints the count by limit.
+
+Two commands:
+
+```bash
+.venv-linux/bin/python -m nottra_quant.cli risk          # limits and current state
+.venv-linux/bin/python -m nottra_quant.cli risk-resume   # clear the kill switch
+```
+
+A real run of the two commands, with a fake equity drop:
+
+```
+$ ... risk
+  limit max_daily_loss_pct: 0.02
+  limit max_drawdown_pct: 0.15
+  limit max_open_positions: 1
+  peak equity 10000.00, last equity 8400.00, day 2026-12-11
+  daily loss 16.00%, drawdown 16.00%
+  HALTED by kill_switch: drawdown 16.00% from the peak of 10000.00 >= 15.00%: system halted
+  run: nottra-quant risk-resume
+
+$ ... risk-resume --note 'test run'
+risk-resume: resumed 2026-12-11T13:36:02+00:00 test run
+
+$ ... risk
+  daily loss 0.00%, drawdown 0.00%
+  entries allowed
+```
+
+The resume sets a new peak at the current equity. Without that rebase the same
+loss would trip the switch again on the next candle and the paper run could
+never restart.
+
+During a walk-forward the stateful guard is off (`NOTTRA_PROTECTION=0`), because
+a kill switch would stop a fold and hide the strategy result. The stake cap and
+the regime factor still apply, so the comparison stays fair.
+
+### Regime stake: full, half or nothing
+
+Same entries as TrendVol, same folds, same costs. The only difference is the
+stake in an unstable regime:
+
+| Window | TrendVol, full stake | TrendRegimeStake, half stake | TrendRegime, no entry |
+|---|---|---|---|
+| Fold 1 | -0.98% | -1.28% | -5.99% |
+| Fold 2 | -1.79% | -1.97% | -2.84% |
+| Fold 3 | -3.34% | -6.40% | -5.02% |
+| Fold 4 | -5.49% | -3.88% | -5.86% |
+
+Method: `tools/stake_check.py` runs only the four test windows, with the
+parameters the fixed rules selected on each training window, so the stake is
+the only difference. It is not a new parameter search.
+
+The answer after costs: the half stake lost **-12.94%** over 156 trades, with a
+profit factor of 0.75 and a 15.80% drawdown. That is better than staying out
+(-18.33%) and worse than the full stake (-11.15%). Halving the size halves the
+wins too, and here the wins were not enough.
+
+A direct check that the smaller stake reaches the engine: a backtest from
+2024-01-01 to 2024-03-01 gives 17 trades with stakes of about 1,000 and about
+2,000 USDT on a 10,000 wallet.
+
+### Every limit fires in a test
+
+`tests/test_protection.py` makes each limit trip on fake data:
+
+- daily loss: equity 10,000 then 9,750 -> refused; still refused at 9,990 the
+  same day, allowed again on the next UTC day;
+- drawdown: 16% from the peak -> kill switch, and a guard rebuilt from the same
+  state file is still halted;
+- stale candle: last candle 240 minutes old -> refused, with the age in the reason;
+- gap: a 7 hour hole in the frame -> refused, with the gap size in the reason;
+- positions: one open position with `max_open_positions = 1` -> refused;
+- stake: 5,000 requested on 10,000 equity -> cut to 2,000;
+- regime: factor 0.5 halves the stake, factor 0 stops the entry;
+- registry: every refusal lands in `protection_events` with its limit name.
+
+Measured on 2026-12-11: 12 protection tests, all green.
+
 ## Tests and CI
 
 ```bash
@@ -456,8 +571,9 @@ Two layers:
 .venv-linux/bin/python -m pytest -q
 ```
 
-Coverage is enforced at 80% by `pyproject.toml`. Measured on 2026-12-11 in WSL
-with Python 3.14.4: **80 tests passed, total coverage 88.31%**, `ruff` clean.
+Coverage is enforced at 80% by `pyproject.toml`. The suite includes
+`tests/test_protection.py`, which makes every limit fire. Measured on 2026-12-11 in WSL
+with Python 3.14.4: **92 tests passed, total coverage 85.80%**, `ruff` clean.
 CI (`.github/workflows/ci.yml`) installs the pinned requirements, runs `ruff`,
 runs `pytest`, regenerates the report from the committed walk-forward results,
 runs `learn`, `weekly` and `compare` on a synthetic candle set

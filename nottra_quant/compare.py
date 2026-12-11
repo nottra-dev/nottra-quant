@@ -20,6 +20,7 @@ LABELS = {
     "TrendVol": "Trend following, fixed rules",
     "MeanRevRegime": "Mean reversion, fixed rules",
     "TrendRegime": "Trend following + regime gate",
+    "TrendRegimeStake": "Trend following + reduced stake in unstable regime",
     "TrendFreqAI": "FreqAI model",
     "BuyHold": "Buy & hold baseline",
 }
@@ -111,6 +112,21 @@ def build_comparison(paths: list[Path], out: Path, title: str = "Strategy compar
             "|---|---|---|",
         ]
         for row in fold_returns(strategies, ["TrendVol", "TrendRegime"]):
+            lines.append("| " + " | ".join(row) + " |")
+
+    if "TrendRegimeStake" in strategies:
+        lines += [
+            "",
+            "## Regime defense: stay out, half stake, or full stake",
+            "",
+            "TrendVol always uses the full stake. TrendRegimeStake keeps the same",
+            "entries but uses half the stake when the regime is unstable.",
+            "TrendRegime does not enter at all in an unstable regime.",
+            "",
+            "| Window | TrendVol, full stake | TrendRegimeStake, half stake | TrendRegime, no entry |",
+            "|---|---|---|---|",
+        ]
+        for row in fold_returns(strategies, ["TrendVol", "TrendRegimeStake", "TrendRegime"]):
             lines.append("| " + " | ".join(row) + " |")
 
     model_names = [name for name in strategies if name == "TrendFreqAI"]

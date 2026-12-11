@@ -12,12 +12,20 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 from typing import Any
 
 from freqtrade.strategy import IStrategy
 
 from nottra_quant.costs import TIMEFRAME
 from nottra_quant.decisions import DecisionLog
+from nottra_quant.protection import (
+    Block,
+    ProtectionGuard,
+    apply_regime_stake,
+    data_health,
+    load_limits,
+)
 from nottra_quant.risk import RiskLimits
 
 LIMITS = RiskLimits()
@@ -108,6 +116,125 @@ class NottraStrategy(IStrategy):
             indicators=indicators,
             reason=reason,
         )
+
+    def protection(self):
+        """The guard, or None when NOTTRA_PROTECTION=0 (walk-forward sets that)."""
+        cached = getattr(self, "_guard", "unset")
+        if cached != "unset":
+            return cached
+        if os.environ.get("NOTTRA_PROTECTION", "1") == "0":
+            self._guard = None
+            return None
+        state = os.environ.get("NOTTRA_PROTECTION_STATE", "paper/protection_state.json")
+        config = os.environ.get("NOTTRA_PROTECTION_CONFIG", "configs/protection.json")
+        log = self._decision_log() if os.environ.get("NOTTRA_LOG_DECISIONS") else None
+        self._guard = ProtectionGuard(load_limits(config), Path(state), log)
+        return self._guard
+
+    def protection_limits(self):
+        """The configured limits, also when the stateful guard is off."""
+        cached = getattr(self, "_plimits", None)
+        if cached is None:
+            config = os.environ.get(
+                "NOTTRA_PROTECTION_CONFIG", "configs/protection.json"
+            )
+            cached = load_limits(config)
+            self._plimits = cached
+        return cached
+
+    def _equity(self, fallback):
+        try:
+            total = float(self.wallets.get_total_stake_amount())
+        except Exception:
+            return fallback
+        return total if total > 0 else fallback
+
+    def _open_positions(self):
+        try:
+            from freqtrade.persistence import Trade
+
+            return int(Trade.get_open_trade_count())
+        except Exception:
+            return 0
+
+    def _analyzed(self, pair):
+        try:
+            frame, _ = self.dp.get_analyzed_dataframe(pair, self.timeframe)
+            return frame
+        except Exception:
+            return None
+
+    def _regime_unstable(self, pair):
+        frame = self._analyzed(pair)
+        try:
+            return bool(frame["regime_unstable"].iloc[-1])
+        except Exception:
+            return False
+
+    def custom_stake_amount(
+        self,
+        pair,
+        current_time,
+        current_rate,
+        proposed_stake,
+        min_stake,
+        max_stake,
+        leverage,
+        entry_tag,
+        side,
+        **kwargs,
+    ):
+        """Cap the stake, then cut it in an unstable regime. Checked before every entry."""
+        limits = self.protection_limits()
+        stake = proposed_stake
+        guard = self.protection()
+        if guard is not None:
+            stake, _cap_note = guard.allowed_stake(self._equity(proposed_stake), stake)
+        stake, _note = apply_regime_stake(stake, self._regime_unstable(pair), limits)
+        if stake <= 0:
+            return 0.0
+        if min_stake and stake < float(min_stake):
+            return 0.0
+        return stake
+
+    def confirm_trade_entry(
+        self,
+        pair,
+        order_type,
+        amount,
+        rate,
+        time_in_force,
+        current_time,
+        entry_tag,
+        side,
+        **kwargs,
+    ):
+        """Last gate before an order. A refusal is written to the log with its reason."""
+        guard = self.protection()
+        if guard is None:
+            return True
+        equity = self._equity(float(rate) * float(amount))
+        frame = self._analyzed(pair)
+        data_ok, data_reason = (
+            data_health(frame, current_time, guard.limits) if frame is not None else (True, "")
+        )
+        block = guard.gate(
+            equity,
+            current_time,
+            open_positions=self._open_positions(),
+            data_ok=data_ok,
+            data_reason=data_reason,
+        )
+        if (
+            block is None
+            and self.protection_limits().unstable_stake_factor == 0.0
+            and self._regime_unstable(pair)
+        ):
+            block = Block("regime_stake", "unstable regime: no entry")
+        if block is not None:
+            guard.record_block(block, pair, current_time, rate)
+            return False
+        return True
 
     def signal_params(self, defaults: dict[str, Any] | None = None) -> dict[str, Any]:
         base = dict(defaults if defaults is not None else self.DEFAULT_PARAMS)

@@ -34,7 +34,7 @@ DATA_DIR = ROOT / "user_data" / "data" / "coinbase"
 
 STRATEGIES = ["TrendVol", "MeanRevRegime", "BuyHold"]
 # Extra strategies that only run when asked, so the main study stays comparable.
-EXTRA_STRATEGIES = ["TrendRegime", "TrendFreqAI"]
+EXTRA_STRATEGIES = ["TrendRegime", "TrendRegimeStake", "TrendFreqAI"]
 
 GRIDS: dict[str, list[dict[str, Any]]] = {
     "TrendVol": [
@@ -44,6 +44,12 @@ GRIDS: dict[str, list[dict[str, Any]]] = {
         {"ema_fast": 50, "ema_slow": 200},
     ],
     "TrendRegime": [
+        {"ema_fast": 20, "ema_slow": 100},
+        {"ema_fast": 20, "ema_slow": 200},
+        {"ema_fast": 50, "ema_slow": 100},
+        {"ema_fast": 50, "ema_slow": 200},
+    ],
+    "TrendRegimeStake": [
         {"ema_fast": 20, "ema_slow": 100},
         {"ema_fast": 20, "ema_slow": 200},
         {"ema_fast": 50, "ema_slow": 100},
@@ -163,6 +169,9 @@ def _run_backtest(
     )
     env = dict(os.environ)
     env["NOTTRA_PARAMS"] = json.dumps(params)
+    # Each fold is an independent study: the capital guard would halt the
+    # whole fold on the first bad stretch and hide the strategy result.
+    env["NOTTRA_PROTECTION"] = "0"
     command = [
         sys.executable,
         "-m",

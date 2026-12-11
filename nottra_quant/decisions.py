@@ -35,6 +35,15 @@ CREATE TABLE IF NOT EXISTS decisions (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS decisions_once ON decisions (ts, pair);
 CREATE INDEX IF NOT EXISTS decisions_signal ON decisions (signal);
+CREATE TABLE IF NOT EXISTS protection_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    pair TEXT,
+    limit_name TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    recorded_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS protection_events_limit ON protection_events (limit_name);
 """
 
 
@@ -132,6 +141,26 @@ class DecisionLog:
         self.connection.commit()
         return updated
 
+    def record_protection(
+        self, ts: str | datetime, pair: str, limit: str, reason: str
+    ) -> None:
+        """One row per refusal, in the same database as the decisions."""
+        stamp = ts.isoformat() if isinstance(ts, datetime) else str(ts)
+        self.connection.execute(
+            "INSERT INTO protection_events (ts, pair, limit_name, reason, recorded_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (stamp, pair, limit, reason, now_iso()),
+        )
+        self.connection.commit()
+
+    def protection_events(self, limit: int = 20) -> list[dict[str, Any]]:
+        rows = self.connection.execute(
+            "SELECT ts, pair, limit_name, reason FROM protection_events "
+            "ORDER BY ts DESC LIMIT ?",
+            (int(limit),),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
     def rows(self, limit: int | None = None, signal: str | None = None) -> list[Decision]:
         query = "SELECT * FROM decisions"
         params: list[Any] = []
@@ -178,11 +207,19 @@ class DecisionLog:
             ).fetchall()
         ]
         mean = sum(closed) / len(closed) if closed else None
+        blocks = {
+            row["limit_name"]: row["n"]
+            for row in self.connection.execute(
+                "SELECT limit_name, COUNT(*) AS n FROM protection_events "
+                "GROUP BY limit_name"
+            ).fetchall()
+        }
         return {
             "decisions": counts,
             "entries_by_outcome": outcomes,
             "closed_entries": len(closed),
             "mean_outcome_pct": mean,
+            "protection_blocks": blocks,
             "first_ts": self._scalar("SELECT MIN(ts) FROM decisions"),
             "last_ts": self._scalar("SELECT MAX(ts) FROM decisions"),
         }

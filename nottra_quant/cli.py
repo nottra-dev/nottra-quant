@@ -149,6 +149,42 @@ def weekly(args: argparse.Namespace) -> None:
     print(f"weekly report: {path}")
 
 
+def risk(args: argparse.Namespace) -> None:
+    from .protection import ProtectionGuard, load_limits
+
+    guard = ProtectionGuard(load_limits(args.config), args.state)
+    status = guard.status()
+    if args.json:
+        print(json.dumps(status, indent=2))
+        return
+    print(f"protection config: {args.config}")
+    print(f"state file: {args.state}")
+    for name, value in status["limits"].items():
+        print(f"  limit {name}: {value}")
+    state = status["state"]
+    print(
+        f"peak equity {state['peak_equity']:.2f}, last equity "
+        f"{state['last_equity']:.2f}, day {state['day'] or 'n/a'}"
+    )
+    print(
+        f"daily loss {status['daily_loss_pct']:.2f}%, "
+        f"drawdown {status['drawdown_pct']:.2f}%"
+    )
+    if state["halted"]:
+        print(f"HALTED by {state['halt_limit']}: {state['halt_reason']}")
+        print("run: nottra-quant risk-resume")
+    else:
+        print("entries allowed")
+
+
+def risk_resume(args: argparse.Namespace) -> None:
+    from .protection import ProtectionGuard, load_limits
+
+    guard = ProtectionGuard(load_limits(args.config), args.state)
+    message = guard.resume(datetime.now(UTC), args.note)
+    print(f"risk-resume: {message}")
+
+
 def report(args: argparse.Namespace) -> None:
     from .report import build_report
 
@@ -269,6 +305,7 @@ def main(argv: list[str] | None = None) -> None:
             for name in (
                 "walkforward.json",
                 "walkforward_regime.json",
+                "walkforward_stake.json",
                 "walkforward_freqai.json",
             )
         ),
@@ -281,6 +318,20 @@ def main(argv: list[str] | None = None) -> None:
     wk.add_argument("--walkforward", default=str(REPORTS / "walkforward.json"))
     wk.add_argument("--out", default=str(REPORTS / "weekly_report.md"))
     wk.add_argument("--days", type=int, default=7)
+
+    risk_cmd = sub.add_parser("risk", help="print the capital protection status")
+    risk_cmd.add_argument("--config", default=str(ROOT / "configs" / "protection.json"))
+    risk_cmd.add_argument(
+        "--state", default=str(ROOT / "paper" / "protection_state.json")
+    )
+    risk_cmd.add_argument("--json", action="store_true")
+
+    resume_cmd = sub.add_parser("risk-resume", help="re-enable trading after the kill switch")
+    resume_cmd.add_argument("--config", default=str(ROOT / "configs" / "protection.json"))
+    resume_cmd.add_argument(
+        "--state", default=str(ROOT / "paper" / "protection_state.json")
+    )
+    resume_cmd.add_argument("--note", default="", help="why trading is turned back on")
 
     rep = sub.add_parser("report", help="build the report from the walk-forward results")
     rep.add_argument("--results", default=str(REPORTS / "walkforward.json"))
@@ -312,6 +363,10 @@ def main(argv: list[str] | None = None) -> None:
         weekly(args)
     elif args.command == "compare":
         compare(args)
+    elif args.command == "risk":
+        risk(args)
+    elif args.command == "risk-resume":
+        risk_resume(args)
     elif args.command == "report":
         report(args)
     elif args.command == "paper-cycle":

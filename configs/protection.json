@@ -1,0 +1,9 @@
+{
+  "max_daily_loss_pct": 0.02,
+  "max_drawdown_pct": 0.15,
+  "max_data_age_minutes": 90,
+  "max_gap_minutes": 90,
+  "max_open_positions": 1,
+  "max_stake_pct": 0.2,
+  "unstable_stake_factor": 0.5
+}
