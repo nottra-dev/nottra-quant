@@ -359,10 +359,12 @@ nottra_quant/
   learning.py      honest calibration loop on past windows only
   regime.py        volatility, candle width and trend limits
   protection.py    daily loss, drawdown kill switch, data and stake limits
+  dashboard.py     local page on 127.0.0.1: prices, risk, registry, regime, news
+  session.py       pause, stop and restart of the paper dry run
   weekly.py        weekly review from the log and the stored results
   compare.py       one table for strategies that ran on the same folds
   cli.py           data, audit, walkforward, report, decisions, learn, weekly, compare,
-                   risk, risk-resume
+                   risk, risk-resume, dashboard, pause, stop, restart
 strategies/        TrendVol, MeanRevRegime, BuyHold, PaperSmoke, TrendRegime,
                    TrendRegimeStake, TrendFreqAI
 freqai_models/     NottraGradientModel, a small scikit-learn model for FreqAI
@@ -564,6 +566,87 @@ A direct check that the smaller stake reaches the engine: a backtest from
 
 Measured on 2026-12-11: 12 protection tests, all green.
 
+## Dashboard
+
+One local page shows the real state. Every field comes from a file, from the
+SQLite logs or from a public price endpoint. Nothing is computed for show.
+
+```bash
+.venv-linux/bin/python -m nottra_quant.cli dashboard
+```
+
+It prints `nottra dashboard: http://127.0.0.1:8787/` and opens the browser.
+Options: `--port`, `--host` (only `127.0.0.1` or `localhost` are accepted),
+`--no-open`, `--coinbase-url`.
+
+| Card | Source |
+|---|---|
+| Price | Coinbase ticker, Kraken as a reserve; the card names the source that answered |
+| Risk | `reports/risk_state.json`, `paper/protection_state.json` and `paper/trades.sqlite`: equity, peak, drawdown, daily loss, limits, halted and the reason |
+| Market regime | cached 1h candles: ATR, candle width, ADX, the state and the limits |
+| Protection refusals | the `protection_events` table, last 8, with the reason |
+| Last decisions | the `decisions` table, last 8, with the reason |
+| Headlines | CoinDesk and Cointelegraph RSS, with date and link, for context only |
+| Buttons | Pausa, Stop, Riavvio, risk-resume. Each runs the real command and prints its output |
+
+Rules the page follows:
+
+- it binds `127.0.0.1` only; `make_server` raises `ValueError` for any other host;
+- no key, no paid service, no personal data;
+- when a value is missing the page prints `non disponibile`, never a guess;
+- the banner at the top says in one line: "This system does not predict the
+  future. All trading is simulated.";
+- the headlines are marked "context only" and no strategy reads them;
+- every button runs `python -m nottra_quant.cli <action>` in a subprocess and
+  shows stdout, stderr and the exit code.
+
+API on the same port: `/api/price`, `/api/risk`, `/api/registry`, `/api/regime`,
+`/api/news`, `/api/status`, and `POST /api/action` with `{"action": "pause"}`.
+An unknown action answers 400, and anything that is not localhost answers 403.
+
+Measured on 2026-12-11 with the server on port 8907:
+
+```
+GET /              -> 200, 8089 bytes, warning line present
+GET /api/price     -> 200, source "coinbase", price 46215.17
+GET /api/risk      -> 200, equity 996.12, peak 996.12, drawdown 0.00%
+GET /api/regime    -> 200, ATR 0.3157 %, candle 0.4973 %, ADX 22.42, "calmo"
+GET /api/registry  -> 200, refusals and decisions from paper/decisions.sqlite
+POST /api/action   -> 200, {"action": "pause"}
+```
+
+Kraken reserve, with Coinbase made unreachable on purpose
+(`--coinbase-url http://127.0.0.1:9/{pair}`):
+
+```
+GET /api/price -> 200
+{"source": "kraken", "price": 46357.5,
+ "errors": {"coinbase": "URLError: ... Connection refused"},
+ "note": "Coinbase did not answer, Kraken did"}
+```
+
+Buttons, and what they changed on disk:
+
+| Button | Command | Effect |
+|---|---|---|
+| Pausa | `nottra-quant pause` | `paper/control.json` gets `"paused": true`; the guard then writes a `paused` refusal for each entry |
+| Stop | `nottra-quant stop` | stops the dry-run process, removes the pid file, sets the pause |
+| Riavvio | `nottra-quant restart` | archives the old `protection_state.json`, clears the pause and starts the dry run again |
+| risk-resume | `nottra-quant risk-resume` | clears the kill switch in the protection state |
+
+The session commands work without the page too:
+
+```bash
+.venv-linux/bin/python -m nottra_quant.cli pause --reason "checking a signal"
+.venv-linux/bin/python -m nottra_quant.cli stop
+.venv-linux/bin/python -m nottra_quant.cli restart
+```
+
+Tests: `tests/test_dashboard.py` covers the price reserve with both sources
+down, the RSS parser, the registry, the risk merge, the pause flag, the
+protection state archive, the local-only bind, and the HTTP routes through real
+requests to a server on a free port.
+
 ## Tests and CI
 
 ```bash
@@ -573,7 +656,7 @@ Measured on 2026-12-11: 12 protection tests, all green.
 
 Coverage is enforced at 80% by `pyproject.toml`. The suite includes
 `tests/test_protection.py`, which makes every limit fire. Measured on 2026-12-11 in WSL
-with Python 3.14.4: **92 tests passed, total coverage 85.80%**, `ruff` clean.
+with Python 3.14.4: **110 tests passed, total coverage 83.53%**, `ruff` clean.
 CI (`.github/workflows/ci.yml`) installs the pinned requirements, runs `ruff`,
 runs `pytest`, regenerates the report from the committed walk-forward results,
 runs `learn`, `weekly` and `compare` on a synthetic candle set

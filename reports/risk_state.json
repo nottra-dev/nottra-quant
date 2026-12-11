@@ -1,0 +1,34 @@
+{
+  "available": true,
+  "equity": 996.1199,
+  "peak_equity": 996.1199,
+  "drawdown_pct": 0.0,
+  "drawdown_limit_pct": 15.0,
+  "daily_loss_pct": null,
+  "daily_limit_pct": 2.0,
+  "halted": false,
+  "halt_reason": null,
+  "day": null,
+  "paused": true,
+  "session": {
+    "running": false,
+    "pid": null,
+    "paused": true,
+    "reason": "stopped by the operator"
+  },
+  "limits": {
+    "max_daily_loss_pct": 0.02,
+    "max_drawdown_pct": 0.15,
+    "max_data_age_minutes": 90,
+    "max_gap_minutes": 90,
+    "max_open_positions": 1,
+    "max_stake_pct": 0.2,
+    "unstable_stake_factor": 0.5
+  },
+  "updated_at": "2026-12-11T15:56:55.768761+00:00",
+  "sources": {
+    "protection_state": "/mnt/c/Users/anelk/Desktop/nottra-quant/paper/protection_state.json",
+    "trades_db": "/mnt/c/Users/anelk/Desktop/nottra-quant/paper/trades.sqlite",
+    "equity": "dry wallet plus closed profit"
+  }
+}

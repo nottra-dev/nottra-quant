@@ -232,11 +232,14 @@ class ProtectionGuard:
         open_positions: int = 0,
         data_ok: bool = True,
         data_reason: str = "",
+        paused: bool = False,
     ) -> Block | None:
         """The full check, in order. Returns the first reason that blocks."""
         self.observe(equity, now)
         if self.state.halted:
             return Block("kill_switch", self.state.halt_reason or "kill switch is on")
+        if paused:
+            return Block("paused", "the paper session is paused")
         if not data_ok:
             return Block("data", data_reason)
         drawdown = self.drawdown_pct(equity)

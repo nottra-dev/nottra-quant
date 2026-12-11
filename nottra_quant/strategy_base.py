@@ -157,6 +157,14 @@ class NottraStrategy(IStrategy):
         except Exception:
             return 0
 
+    def _session_paused(self):
+        from nottra_quant.session import is_paused
+
+        try:
+            return is_paused()
+        except Exception:
+            return False
+
     def _analyzed(self, pair):
         try:
             frame, _ = self.dp.get_analyzed_dataframe(pair, self.timeframe)
@@ -224,6 +232,7 @@ class NottraStrategy(IStrategy):
             open_positions=self._open_positions(),
             data_ok=data_ok,
             data_reason=data_reason,
+            paused=self._session_paused(),
         )
         if (
             block is None

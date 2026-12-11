@@ -150,10 +150,12 @@ def weekly(args: argparse.Namespace) -> None:
 
 
 def risk(args: argparse.Namespace) -> None:
+    from .dashboard import write_risk_state
     from .protection import ProtectionGuard, load_limits
 
     guard = ProtectionGuard(load_limits(args.config), args.state)
     status = guard.status()
+    write_risk_state(guard)
     if args.json:
         print(json.dumps(status, indent=2))
         return
@@ -183,6 +185,31 @@ def risk_resume(args: argparse.Namespace) -> None:
     guard = ProtectionGuard(load_limits(args.config), args.state)
     message = guard.resume(datetime.now(UTC), args.note)
     print(f"risk-resume: {message}")
+
+
+def dashboard(args: argparse.Namespace) -> None:
+    from .dashboard import serve
+
+    serve(host=args.host, port=args.port, coinbase_url=args.coinbase_url, open_browser=not args.no_open)
+
+
+def session_pause(args: argparse.Namespace) -> None:
+    from .session import set_paused
+
+    print(set_paused(True, args.reason or "paused by the operator"))
+
+
+def session_stop(args: argparse.Namespace) -> None:
+    from .session import set_paused, stop
+
+    print(stop())
+    print(set_paused(True, args.reason or "stopped by the operator"))
+
+
+def session_restart(args: argparse.Namespace) -> None:
+    from .session import restart
+
+    print(restart())
 
 
 def report(args: argparse.Namespace) -> None:
@@ -333,6 +360,22 @@ def main(argv: list[str] | None = None) -> None:
     )
     resume_cmd.add_argument("--note", default="", help="why trading is turned back on")
 
+    dash = sub.add_parser("dashboard", help="local dashboard on 127.0.0.1")
+    dash.add_argument("--host", default="127.0.0.1")
+    dash.add_argument("--port", type=int, default=8787)
+    dash.add_argument(
+        "--coinbase-url", default="https://api.exchange.coinbase.com/products/{pair}/ticker"
+    )
+    dash.add_argument("--no-open", action="store_true", help="do not open the browser")
+
+    pause_cmd = sub.add_parser("pause", help="stop opening new paper positions")
+    pause_cmd.add_argument("--reason", default="")
+
+    stop_cmd = sub.add_parser("stop", help="stop the paper dry run process")
+    stop_cmd.add_argument("--reason", default="")
+
+    sub.add_parser("restart", help="stop and start the paper dry run again")
+
     rep = sub.add_parser("report", help="build the report from the walk-forward results")
     rep.add_argument("--results", default=str(REPORTS / "walkforward.json"))
     rep.add_argument("--out-dir", default=str(REPORTS))
@@ -363,6 +406,14 @@ def main(argv: list[str] | None = None) -> None:
         weekly(args)
     elif args.command == "compare":
         compare(args)
+    elif args.command == "dashboard":
+        dashboard(args)
+    elif args.command == "pause":
+        session_pause(args)
+    elif args.command == "stop":
+        session_stop(args)
+    elif args.command == "restart":
+        session_restart(args)
     elif args.command == "risk":
         risk(args)
     elif args.command == "risk-resume":
