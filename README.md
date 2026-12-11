@@ -365,6 +365,7 @@ nottra_quant/
   regime.py        volatility, candle width and trend limits
   protection.py    daily loss, drawdown kill switch, data and stake limits
   dashboard.py     local page on 127.0.0.1: prices, risk, registry, regime, news
+  agent.py         paper-only agent: proposals, three filters, memory, report
   lab_config.py    reader for configs/strategies.json (every lab parameter)
   lab_signals.py   pure lab signal logic, trailing candles only
   lab_runner.py    walk-forward lab, stresses, reports/strategy-lab.md
@@ -607,6 +608,15 @@ Options: `--port`, `--host` (only `127.0.0.1` or `localhost` are accepted),
 | Last decisions | the `decisions` table, last 8, with the reason |
 | Headlines | CoinDesk and Cointelegraph RSS, with date and link, for context only |
 | Buttons | Pausa, Stop, Riavvio, risk-resume. Each runs the real command and prints its output |
+| Risk bars | `/api/risk-bars`: daily loss and drawdown against their limits, with the percent used and the state |
+| Process health | `/api/health`: is the dry run alive, and how old is the newest decision. When it is stale the page says so instead of showing old data as live |
+| Open positions | `/api/positions`: pair, direction, entry price, current price, P&L % and EUR, time held and the entry reason (`enter_tag`); no price means no estimate, never zero |
+| Agent proposals | `/api/agent`: the pending proposal with approve/reject buttons (token); executed, rejected and blocked rows stay in the log with their reason |
+| Risk limits | `/api/limits`: daily loss, drawdown and stake edited from the page, validated, confirmed twice, written atomically, effective at once |
+| Decision register | `/api/decisions-log`: time, pair, strategy, signal, price, risk block, outcome and reason; filter by strategy and by outcome, download as CSV |
+| Charts | `/api/charts`: equity history, lab best curve against the reference, exposure over time and the closed-trade results distribution |
+| Strategy on/off | `/api/strategies` plus `POST /api/strategy-switch` (token): the lab table with a start/stop button per strategy, stored in `paper/strategy_switches.json` |
+| Exports | `/api/export/decisions.csv` and `/api/export/equity.csv`, real rows from the files |
 
 Rules the page follows:
 
@@ -623,23 +633,34 @@ Rules the page follows:
 - every button runs `python -m nottra_quant.cli <action>` in a subprocess and
   shows stdout, stderr and the exit code.
 
-API on the same port: `/api/price`, `/api/risk`, `/api/registry`, `/api/regime`,
-`/api/trends`, `/api/context`, `/api/context-note`, `/api/equity-history`,
-`/api/supervisor`, `/api/news`, `/api/status`, and `POST /api/action` with
+API on the same port: `/api/price`, `/api/risk`, `/api/risk-bars`, `/api/registry`,
+`/api/regime`, `/api/trends`, `/api/context`, `/api/context-note`, `/api/equity-history`,
+`/api/supervisor`, `/api/news`, `/api/status`, `/api/positions`, `/api/decisions-log`,
+`/api/charts`, `/api/health`, `/api/agent`, `/api/agent-memory`, `/api/limits`,
+`/api/export/decisions.csv`, `/api/export/equity.csv`, and `POST /api/action` with
 `{"action": "pause", "token": "..."}` (or the `X-Nottra-Token` header).
 An unknown action answers 400, a missing or wrong token answers 401, anything
 that is not localhost answers 403, and reads need no token.
 
-Measured on 2026-12-11 with the server on port 8907:
+Measured on 2026-12-11 with the server on port 8907 (block 4, dashboard v2):
 
 ```
-GET /              -> 200, 8089 bytes, warning line present
-GET /api/price     -> 200, source "coinbase", price 46215.17
-GET /api/risk      -> 200, equity 996.12, peak 996.12, drawdown 0.00%
-GET /api/regime    -> 200, ATR 0.3157 %, candle 0.4973 %, ADX 22.42, "calmo"
-GET /api/registry  -> 200, refusals and decisions from paper/decisions.sqlite
-POST /api/action   -> 200, {"action": "pause"}
+GET /                    -> 200, warning line + new sections present
+GET /api/positions       -> 200, rows from paper/trades.sqlite (count measured)
+GET /api/risk-bars       -> 200, daily/dd bars with used %, limit % and state string
+GET /api/health          -> 200, running flag, last decision ts + age, stale message
+GET /api/decisions-log   -> 200, records with strategy/risk join and filters
+GET /api/agent           -> 200, proposals + pending + summary from paper/proposals.sqlite
+GET /api/limits          -> 200, current limits from configs/protection.json
+GET /api/export/*.csv    -> 200, text/csv with the real header and rows
+POST /api/strategy-switch-> 200 with token / 401 without (start/stop one strategy)
+POST /api/limits         -> 400 without confirm / 401 without token / 200 confirmed
+POST /api/agent-decide   -> approve executes in paper; reject keeps the reason in the log
 ```
+
+The exact live numbers of the last run are in the block-4 close-out notes in
+the commit message. A missing value reads `non disponibile` with the reason,
+never a fake zero, and a stale process is declared on the page.
 
 Kraken reserve, with Coinbase made unreachable on purpose
 (`--coinbase-url http://127.0.0.1:9/{pair}`):
@@ -671,7 +692,11 @@ The session commands work without the page too:
 Tests: `tests/test_dashboard.py` covers the price reserve with both sources
 down, the RSS parser, the registry, the risk merge, the pause flag, the
 protection state archive, the local-only bind, and the HTTP routes through real
-requests to a server on a free port.
+requests to a server on a free port. `tests/test_agent_dashboard.py` covers
+block 4: positions from a fake trades file, the risk bars moving with the
+limit, the three agent filters, the memory round-trip, both CSV exports,
+the token gates on switches, limits and proposal decisions, and the page
+sections.
 
 ### Real context around the market
 
@@ -751,6 +776,40 @@ SIGKILL; within one 5-second watch step the supervisor started a new one
 `paper/supervisor.log.jsonl`. While the session is paused the supervisor does
 not restart anything, and says so in the log.
 
+## Agent: proposals with a reason, never automatic orders
+
+`nottra_quant/agent.py` reads the price, the indicators, the context
+(Fear & Greed, funding), the lab best strategy, the risk state and the
+paper positions, then writes one proposal: action (`none`, `open`,
+`close`, `reduce`), pair, size, and a reason built from the measured
+values. Every proposal passes three filters in order: the risk guard,
+the active strategy (a strategy switched off on the dashboard cannot
+propose), and a consensus threshold (default 2 of the trend, mean
+reversion, context and lab signals must agree). A close or reduce is
+never blocked by the daily-loss or drawdown limits, because it reduces
+risk; pause, kill switch and stale data still block.
+
+Nothing executes alone. The proposal sits in `paper/proposals.sqlite`
+until a human approves it on the dashboard or with `agent-approve`;
+rejected proposals stay in the log with the reason, and blocked ones
+keep the filter that stopped them. An approved proposal runs in the
+agent's own paper state (`paper/agent_state.json`) at the proposal size;
+the result is written to the memory (`paper/agent_memory.json`) and the
+next proposals quote it when they are built.
+
+```bash
+.venv-linux/bin/python -m nottra_quant.cli agent
+.venv-linux/bin/python -m nottra_quant.cli agent-approve 1
+.venv-linux/bin/python -m nottra_quant.cli agent-reject 1 --reason "price already moved"
+.venv-linux/bin/python -m nottra_quant.cli agent-report
+```
+
+`agent-report` writes `reports/agent.md` from the log: how many proposals,
+approved, rejected, blocked by risk, below consensus, and the measured
+paper result of the executed ones. EUR amounts in the dashboard and the
+reports are the USD paper amounts: the paper wallet is USD, so the label
+says so instead of inventing an exchange rate.
+
 ## Strategy lab: does any rule beat buy and hold after costs?
 
 One command redoes the whole comparison from the candles in the cache and
@@ -818,7 +877,8 @@ curve against the reference, read from `reports/strategy_lab.json`.
 
 Coverage is enforced at 80% by `pyproject.toml`. The suite includes
 `tests/test_protection.py`, which makes every limit fire. Measured on 2026-12-11 in WSL
-with Python 3.14.4: **191 tests passed, total coverage 82.25%**, `ruff` clean.
+with Python 3.14.4: **215 tests, total coverage 81.44%**, `ruff` clean. Block 4
+adds the agent and the dashboard v2 tests; the full run is in the close-out.
 CI (`.github/workflows/ci.yml`) installs the pinned requirements, runs `ruff`,
 runs `pytest`, regenerates the report from the committed walk-forward results,
 runs `learn`, `weekly` and `compare` on a synthetic candle set

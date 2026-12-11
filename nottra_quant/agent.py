@@ -1,0 +1,1026 @@
+"""Agent layer: one proposal per cycle, three filters, a human decides.
+
+The agent reads the live price, the public context (Fear & Greed, funding),
+the cached candles (trend, regime), the risk state and the paper positions.
+It then writes ONE proposal: action, pair, size and a reason that names the
+data it used. No proposal ever opens or closes a position by itself. A person
+approves or rejects it on the dashboard, and only an approval enters the
+paper broker.
+
+Three filters run in order on every proposal. Each one can stop the proposal
+and writes its reason in the log:
+
+1. risk limits (ProtectionGuard.gate + stake cap): a blocked proposal is
+   recorded as blocked_risk and never reaches the dashboard as pending;
+2. consistency with the active strategy: the proposal must name a strategy
+   that is on; a strategy that is off stops the proposal;
+3. consensus: the proposal needs a minimum number of agreeing signals
+   (trend, mean reversion, context, lab ranking). Below the threshold the
+   proposal is recorded as below_consensus.
+
+Memory: when an approved proposal closes, the agent saves why it worked or
+failed (the filters, the consensus count, the memory rows it used, and the
+measured result). Later proposals read that memory back and the reason cites
+it. Nothing is guessed: every number in a reason came from a file or a fetch.
+
+State lives in ``paper/agent_state.json`` (positions of ITS paper broker),
+proposals in ``paper/proposals.sqlite``, memory in ``paper/agent_memory.json``.
+All writes are atomic (``files.py``) or SQLite transactions.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import sqlite3
+from dataclasses import asdict, dataclass, field
+from dataclasses import replace as dc_replace
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from . import context as context_mod
+from .decisions import DecisionLog
+from .files import atomic_write_json
+from .paper import PaperBroker
+from .protection import ProtectionGuard, load_limits
+from .regime import RegimeLimits, regime_indicators, unstable_mask
+from .signals import MEANREV_DEFAULTS, TREND_DEFAULTS, meanrev_entry, trend_entry, trend_exit
+
+ROOT = Path(__file__).resolve().parents[1]
+PAPER = ROOT / "paper"
+PROPOSALS_DB = PAPER / "proposals.sqlite"
+AGENT_STATE = PAPER / "agent_state.json"
+MEMORY_PATH = PAPER / "agent_memory.json"
+ACTIONS = ("none", "open", "close", "reduce")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS proposals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    action TEXT NOT NULL CHECK (action IN ('none','open','close','reduce')),
+    pair TEXT NOT NULL,
+    strategy TEXT NOT NULL,
+    size_pct REAL,
+    price REAL,
+    reason TEXT NOT NULL,
+    consensus INTEGER NOT NULL DEFAULT 0,
+    consensus_needed INTEGER NOT NULL DEFAULT 0,
+    signals TEXT NOT NULL DEFAULT '{}',
+    filters TEXT NOT NULL DEFAULT '{}',
+    memory_used TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending','approved','rejected','blocked_risk','blocked_off','below_consensus','executed','failed')),
+    reject_reason TEXT NOT NULL DEFAULT '',
+    executed_ts TEXT,
+    result_pct REAL,
+    result_abs REAL,
+    outcome TEXT,
+    recorded_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS proposals_status ON proposals (status);
+CREATE INDEX IF NOT EXISTS proposals_strategy ON proposals (strategy);
+"""
+
+
+def now_iso() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+@dataclass(frozen=True)
+class FilterResult:
+    name: str
+    ok: bool
+    reason: str
+
+
+@dataclass
+class Proposal:
+    ts: str
+    action: str
+    pair: str
+    strategy: str
+    size_pct: float | None
+    price: float | None
+    reason: str
+    consensus: int
+    consensus_needed: int
+    signals: dict[str, Any] = field(default_factory=dict)
+    filters: list[dict[str, Any]] = field(default_factory=list)
+    memory_used: list[str] = field(default_factory=list)
+    status: str = "pending"
+    reject_reason: str = ""
+    executed_ts: str | None = None
+    result_pct: float | None = None
+    result_abs: float | None = None
+    outcome: str | None = None
+    id: int | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        data = asdict(self)
+        data["signals"] = self.signals
+        data["filters"] = self.filters
+        data["memory_used"] = self.memory_used
+        return data
+
+
+class ProposalLog:
+    """SQLite store for agent proposals. Same pattern as DecisionLog."""
+
+    def __init__(self, path: str | Path = PROPOSALS_DB) -> None:
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.connection = sqlite3.connect(self.path)
+        self.connection.row_factory = sqlite3.Row
+        self.connection.executescript(SCHEMA)
+        self.connection.commit()
+
+    def close(self) -> None:
+        self.connection.close()
+
+    def __enter__(self) -> ProposalLog:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
+
+    def record(self, proposal: Proposal) -> int:
+        cursor = self.connection.execute(
+            "INSERT INTO proposals (ts, action, pair, strategy, size_pct, price, reason,"
+            " consensus, consensus_needed, signals, filters, memory_used, status,"
+            " reject_reason, recorded_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (
+                proposal.ts,
+                proposal.action,
+                proposal.pair,
+                proposal.strategy,
+                proposal.size_pct,
+                proposal.price,
+                proposal.reason,
+                proposal.consensus,
+                proposal.consensus_needed,
+                json.dumps(proposal.signals, sort_keys=True, default=str),
+                json.dumps(proposal.filters, sort_keys=True, default=str),
+                json.dumps(proposal.memory_used, sort_keys=True, default=str),
+                proposal.status,
+                proposal.reject_reason,
+                now_iso(),
+            ),
+        )
+        self.connection.commit()
+        proposal.id = cursor.lastrowid
+        return int(cursor.lastrowid or 0)
+
+    def get(self, proposal_id: int) -> Proposal | None:
+        row = self.connection.execute(
+            "SELECT * FROM proposals WHERE id = ?", (proposal_id,)
+        ).fetchone()
+        return self._to_proposal(row) if row else None
+
+    def rows(
+        self,
+        limit: int | None = None,
+        status: str | None = None,
+        strategy: str | None = None,
+    ) -> list[Proposal]:
+        query = "SELECT * FROM proposals"
+        clauses: list[str] = []
+        params: list[Any] = []
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        if strategy:
+            clauses.append("strategy = ?")
+            params.append(strategy)
+        if clauses:
+            query += " WHERE " + " AND ".join(clauses)
+        query += " ORDER BY ts DESC, id DESC"
+        if limit:
+            query += " LIMIT ?"
+            params.append(int(limit))
+        return [self._to_proposal(row) for row in self.connection.execute(query, params).fetchall()]
+
+    def pending(self, limit: int = 20) -> list[Proposal]:
+        return self.rows(limit=limit, status="pending")
+
+    def decide(self, proposal_id: int, approved: bool, reason: str = "") -> Proposal | None:
+        proposal = self.get(proposal_id)
+        if proposal is None or proposal.status != "pending":
+            return proposal
+        new_status = "approved" if approved else "rejected"
+        self.connection.execute(
+            "UPDATE proposals SET status = ?, reject_reason = ? WHERE id = ?",
+            (new_status, "" if approved else reason, proposal_id),
+        )
+        self.connection.commit()
+        return self.get(proposal_id)
+
+    def mark_executed(
+        self,
+        proposal_id: int,
+        executed: bool,
+        result_pct: float | None = None,
+        result_abs: float | None = None,
+        outcome: str | None = None,
+        note: str = "",
+    ) -> Proposal | None:
+        proposal = self.get(proposal_id)
+        if proposal is None:
+            return None
+        new_status = "executed" if executed else "failed"
+        self.connection.execute(
+            "UPDATE proposals SET status = ?, executed_ts = ?, result_pct = ?,"
+            " result_abs = ?, outcome = ?, reject_reason = ? WHERE id = ?",
+            (
+                new_status,
+                now_iso() if executed else None,
+                result_pct,
+                result_abs,
+                outcome,
+                note,
+                proposal_id,
+            ),
+        )
+        self.connection.commit()
+        return self.get(proposal_id)
+
+    def summary(self) -> dict[str, Any]:
+        counts = {
+            row["status"]: row["n"]
+            for row in self.connection.execute(
+                "SELECT status, COUNT(*) AS n FROM proposals GROUP BY status"
+            ).fetchall()
+        }
+        rows = self.connection.execute(
+            "SELECT result_pct, result_abs, outcome FROM proposals"
+            " WHERE result_pct IS NOT NULL"
+        ).fetchall()
+        total_abs = sum(float(row["result_abs"] or 0.0) for row in rows)
+        wins = sum(1 for row in rows if (row["outcome"] or "") == "win")
+        return {
+            "counts": counts,
+            "total": sum(counts.values()),
+            "approved": counts.get("approved", 0) + counts.get("executed", 0) + counts.get("failed", 0),
+            "rejected": counts.get("rejected", 0),
+            "blocked_risk": counts.get("blocked_risk", 0),
+            "blocked_off": counts.get("blocked_off", 0),
+            "below_consensus": counts.get("below_consensus", 0),
+            "pending": counts.get("pending", 0),
+            "executed": counts.get("executed", 0),
+            "measured": len(rows),
+            "wins": wins,
+            "losses": len(rows) - wins,
+            "total_result_abs": round(total_abs, 4),
+            "first_ts": self._scalar("SELECT MIN(ts) FROM proposals"),
+            "last_ts": self._scalar("SELECT MAX(ts) FROM proposals"),
+        }
+
+    def _scalar(self, query: str) -> Any:
+        row = self.connection.execute(query).fetchone()
+        return row[0] if row else None
+
+    def _to_proposal(self, row: sqlite3.Row) -> Proposal:
+        return Proposal(
+            ts=row["ts"],
+            action=row["action"],
+            pair=row["pair"],
+            strategy=row["strategy"],
+            size_pct=row["size_pct"],
+            price=row["price"],
+            reason=row["reason"],
+            consensus=int(row["consensus"] or 0),
+            consensus_needed=int(row["consensus_needed"] or 0),
+            signals=json.loads(row["signals"] or "{}"),
+            filters=json.loads(row["filters"] or "[]"),
+            memory_used=json.loads(row["memory_used"] or "[]"),
+            status=row["status"],
+            reject_reason=row["reject_reason"] or "",
+            executed_ts=row["executed_ts"],
+            result_pct=row["result_pct"],
+            result_abs=row["result_abs"],
+            outcome=row["outcome"],
+            id=int(row["id"]),
+        )
+
+
+def load_memory(path: Path | str = MEMORY_PATH) -> dict[str, Any]:
+    target = Path(path)
+    if not target.exists():
+        return {"available": False, "reason": f"no agent memory at {target.name} yet", "entries": []}
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return {"available": False, "reason": f"agent memory unreadable: {exc}", "entries": []}
+    entries = payload.get("entries") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        return {"available": False, "reason": "agent memory has no entries list", "entries": []}
+    return {"available": True, "entries": entries, "path": str(target)}
+
+
+def save_memory_entry(entry: dict[str, Any], path: Path | str = MEMORY_PATH) -> dict[str, Any]:
+    """Append one measured lesson. Atomic write; the entry keeps its evidence."""
+    target = Path(path)
+    current = load_memory(target)
+    entries = list(current.get("entries") or [])
+    entries.append(entry)
+    payload = {"updated_at": now_iso(), "entries": entries}
+    atomic_write_json(target, payload)
+    return {"available": True, "entries": entries, "path": str(target), "added": 1}
+
+
+def memory_lesson_for(action: str, memory: dict[str, Any]) -> dict[str, Any] | None:
+    """The most recent measured lesson for this action, or None."""
+    if not memory.get("available"):
+        return None
+    for entry in reversed(memory.get("entries") or []):
+        if isinstance(entry, dict) and entry.get("action") == action:
+            return entry
+    return None
+
+
+def memory_latest(memory: dict[str, Any]) -> dict[str, Any] | None:
+    entries = [e for e in (memory.get("entries") or []) if isinstance(e, dict)]
+    return entries[-1] if entries else None
+
+
+def strategy_registry(path: Path | str | None = None) -> dict[str, Any]:
+    target = Path(path) if path is not None else ROOT / "reports" / "strategy_lab.json"
+    if not target.exists():
+        return {
+            "available": False,
+            "reason": "run nottra-quant strategies first",
+            "strategies": {},
+        }
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return {"available": False, "reason": f"strategy lab file unreadable: {exc}", "strategies": {}}
+    raw = payload.get("strategies") or {}
+    strategies: dict[str, Any] = {}
+    if isinstance(raw, dict):
+        items = raw.items()
+    else:
+        items = [(row.get("name"), row) for row in raw if isinstance(row, dict)]
+    best_name: str | None = None
+    best_value: float | None = None
+    for name, row in items:
+        if not name or not isinstance(row, dict):
+            continue
+        strategies[str(name)] = row
+        if name == "BuyHoldRef":
+            continue
+        value = (row.get("metrics") or {}).get("total_return_pct")
+        if value is None:
+            value = row.get("total_return_pct")
+        if value is not None and (best_value is None or float(value) > best_value):
+            best_name, best_value = str(name), float(value)
+    return {
+        "available": True,
+        "path": str(target),
+        "generated_at": payload.get("generated_at"),
+        "best_by_return": best_name or payload.get("best_by_return"),
+        "reference_curve": (raw.get("BuyHoldRef") or {}).get("equity_curve") if isinstance(raw, dict) else None,
+        "strategies": strategies,
+    }
+
+
+def lab_on_off(path: Path | str | None = None) -> dict[str, Any]:
+    """On/off state per lab strategy, stored in one JSON next to the registry.
+
+    A strategy with no entry is on. Writing goes through the atomic writer.
+    """
+    target = Path(path) if path is not None else PAPER / "strategy_switches.json"
+    registry = strategy_registry()
+    stored: dict[str, bool] = {}
+    reason = None
+    if target.exists():
+        try:
+            raw = json.loads(target.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                stored = {str(k): bool(v) for k, v in raw.items() if isinstance(v, bool)}
+        except (OSError, ValueError) as exc:
+            reason = f"switch file unreadable: {exc}"
+    switches = {name: stored.get(name, True) for name in names_all(registry)}
+    return {
+        "available": registry.get("available", False),
+        "reason": reason or registry.get("reason"),
+        "path": str(target),
+        "generated_at": registry.get("generated_at"),
+        "best_by_return": registry.get("best_by_return"),
+        "strategies": registry.get("strategies") or {},
+        "switches": switches,
+    }
+
+
+def names_all(registry: dict[str, Any]) -> list[str]:
+    return sorted((registry.get("strategies") or {}).keys())
+
+
+def set_switch(name: str, on: bool, path: Path | str | None = None) -> dict[str, Any]:
+    target = Path(path) if path is not None else PAPER / "strategy_switches.json"
+    registry = strategy_registry()
+    if not registry.get("available") or name not in (registry.get("strategies") or {}):
+        return {"ok": False, "reason": f"unknown strategy: {name}"}
+    stored: dict[str, bool] = {}
+    if target.exists():
+        try:
+            raw = json.loads(target.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                stored = {str(k): bool(v) for k, v in raw.items() if isinstance(v, bool)}
+        except (OSError, ValueError):
+            stored = {}
+    stored[name] = bool(on)
+    atomic_write_json(target, stored)
+    return {"ok": True, "name": name, "on": bool(on), "path": str(target)}
+
+
+def _context_value(payload: dict[str, Any], *keys: str) -> Any:
+    current: Any = payload
+    for key in keys:
+        if not isinstance(current, dict):
+            return None
+        current = current.get(key)
+    return current
+
+
+def _num(value: Any) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def active_strategy(lab: dict[str, Any]) -> str | None:
+    """The lab's best row by return, when it is on. Names are the switch keys."""
+    if not lab.get("available"):
+        return None
+    best = lab.get("best_by_return")
+    switches = lab_switches(lab)
+    if best and switches.get(best, True):
+        return str(best)
+    for name, _row in (lab.get("strategies") or {}).items():
+        if switches.get(name, True):
+            return str(name)
+    return None
+
+
+def lab_switches(lab: dict[str, Any]) -> dict[str, bool]:
+    return lab.get("switches") or {}
+
+
+def collect_signals(
+    dataframe: Any,
+    *,
+    fear_greed: dict[str, Any] | None = None,
+    funding: dict[str, Any] | None = None,
+    lab: dict[str, Any] | None = None,
+    strategy: str | None = None,
+) -> tuple[dict[str, bool | None], list[str]]:
+    """Four signals on the last closed candle. None means not available."""
+    signals: dict[str, bool | None] = {
+        "trend": None,
+        "mean_reversion": None,
+        "context": None,
+        "lab_best": None,
+    }
+    notes: list[str] = []
+    if dataframe is None or len(dataframe) == 0:
+        notes.append("no candles: trend and mean reversion not available")
+        return signals, notes
+    try:
+        entries = trend_entry(dataframe, TREND_DEFAULTS)
+        exits = trend_exit(dataframe, TREND_DEFAULTS)
+        signals["trend"] = bool(entries.iloc[-1]) and not bool(exits.iloc[-1])
+    except Exception as exc:  # noqa: BLE001 - a signal must degrade, not crash
+        notes.append(f"trend signal unavailable: {exc.__class__.__name__}")
+    try:
+        signals["mean_reversion"] = bool(meanrev_entry(dataframe, MEANREV_DEFAULTS).iloc[-1])
+    except Exception as exc:  # noqa: BLE001
+        notes.append(f"mean reversion signal unavailable: {exc.__class__.__name__}")
+    fg = _context_value(fear_greed or {}, "value", "value")
+    funding_rate = _num(_context_value(funding or {}, "value", "funding_rate"))
+    if fg is None and funding_rate is None:
+        notes.append("context signal unavailable: fear and greed and funding both missing")
+    else:
+        context_ok = True
+        if fg is not None:
+            context_ok = context_ok and 25 <= float(fg) <= 75
+        if funding_rate is not None:
+            context_ok = context_ok and abs(funding_rate) <= 0.001
+        signals["context"] = bool(context_ok)
+    if lab is not None and lab.get("available"):
+        best = lab.get("best_by_return")
+        switches = lab_switches(lab)
+        signals["lab_best"] = bool(strategy is not None and strategy == best and switches.get(best, True))
+    else:
+        notes.append("lab ranking unavailable: no strategy lab file")
+    return signals, notes
+
+
+def count_consensus(signals: dict[str, Any]) -> int:
+    return sum(1 for value in signals.values() if value is True)
+
+
+def decide_action(
+    *,
+    position: Any,
+    entry_signal: bool,
+    exit_signal: bool,
+    pnl_pct: float | None,
+    consensus: int,
+    min_consensus: int,
+) -> tuple[str, str]:
+    if position is not None:
+        if exit_signal:
+            return "close", "exit signal on the last candle"
+        if pnl_pct is not None and pnl_pct <= -2.0:
+            return "close", f"paper loss {pnl_pct:.2f}% is at or under -2.00%: protect the paper"
+        if pnl_pct is not None and pnl_pct >= 5.0:
+            return "reduce", f"paper gain {pnl_pct:.2f}% is at or over +5.00%: take half off"
+        return "none", "position open, no exit rule fired"
+    if entry_signal and consensus >= min_consensus:
+        return "open", "entry signal with consensus at the threshold"
+    if entry_signal:
+        return "none", "entry signal present but consensus below the threshold"
+    return "none", "no entry signal on the last candle"
+
+
+def run_filters(
+    *,
+    action: str,
+    pair: str,
+    strategy: str | None,
+    size_pct: float | None,
+    consensus: int,
+    min_consensus: int,
+    guard: ProtectionGuard,
+    equity: float,
+    now: datetime,
+    open_positions: int,
+    paused: bool,
+    data_ok: bool,
+    data_reason: str,
+) -> tuple[list[FilterResult], str | None]:
+    """Three filters in order. Returns (results, blocking status or None)."""
+    results: list[FilterResult] = []
+    if action == "none":
+        results.append(FilterResult("risk", True, "no order: nothing to check"))
+        results.append(FilterResult("strategy", True, f"active strategy: {strategy or 'non disponibile'}"))
+        results.append(FilterResult("consensus", True, "no order proposed"))
+        return results, None
+    block = guard.gate(
+        equity,
+        now,
+        open_positions=open_positions if action == "open" else 0,
+        data_ok=data_ok,
+        data_reason=data_reason,
+        paused=paused,
+    )
+    if block is not None and action != "open" and block.limit not in ("paused", "kill_switch", "data"):
+        # A close or reduce lowers risk. A daily-loss or drawdown block must
+        # not trap the position open; only pause, kill switch and stale data
+        # stop a risk-reducing proposal.
+        results.append(
+            FilterResult("risk", True, f"risk-reducing action allowed despite: {block.reason}")
+        )
+        block = None
+    if block is not None:
+        results.append(FilterResult("risk", False, block.reason))
+        return results, "blocked_risk"
+    stake = equity * (size_pct or 0.0)
+    allowed, note = guard.allowed_stake(equity, stake)
+    if note:
+        results.append(FilterResult("risk", False, note))
+        return results, "blocked_risk"
+    if allowed <= 0 and action == "open":
+        results.append(FilterResult("risk", False, "stake cap leaves no room to open"))
+        return results, "blocked_risk"
+    results.append(FilterResult("risk", True, "within the daily loss, drawdown and stake limits"))
+    if not strategy:
+        results.append(
+            FilterResult("strategy", False, "no active strategy: the lab file is missing or every switch is off")
+        )
+        return results, "blocked_off"
+    results.append(FilterResult("strategy", True, f"consistent with active strategy {strategy}"))
+    if consensus < min_consensus:
+        results.append(
+            FilterResult(
+                "consensus",
+                False,
+                f"{consensus} agreeing signals, need {min_consensus}",
+            )
+        )
+        return results, "below_consensus"
+    results.append(
+        FilterResult("consensus", True, f"{consensus} agreeing signals, need {min_consensus}")
+    )
+    return results, None
+
+
+def build_reason(
+    *,
+    action: str,
+    pair: str,
+    strategy: str | None,
+    price: float | None,
+    signals: dict[str, Any],
+    notes: list[str],
+    memory_entry: dict[str, Any] | None,
+    detail: str,
+    size_pct: float | None,
+    stake: float | None,
+    risk_note: str,
+) -> str:
+    parts = [f"{action.upper()} {pair}"]
+    if action == "open":
+        parts.append(
+            f"size {size_pct:.0%} = {stake:.2f} USD paper"
+            if size_pct is not None and stake is not None
+            else "size non disponibile"
+        )
+    if price is not None:
+        parts.append(f"price {price:.2f}")
+    parts.append(detail)
+    agreed = ", ".join(name for name, value in signals.items() if value is True) or "none"
+    parts.append(f"signals agreeing: {agreed}")
+    parts.append(f"strategy: {strategy or 'non disponibile'}")
+    if memory_entry is not None:
+        parts.append(
+            f"memory: {memory_entry.get('ts', '?')} -> {memory_entry.get('outcome', '?')} "
+            f"({memory_entry.get('result_pct', '?')}%, {memory_entry.get('summary', '')})"
+        )
+    parts.append(f"risk: {risk_note}")
+    if notes:
+        parts.append("notes: " + "; ".join(notes))
+    return "; ".join(parts)
+
+
+@dataclass
+class AgentConfig:
+    min_consensus: int = 2
+    size_pct: float = 0.20
+    pair: str = "BTC/USDT"
+
+    def validate(self) -> None:
+        if self.min_consensus < 1:
+            raise ValueError("min_consensus must be at least 1")
+        if not 0 < self.size_pct <= 1:
+            raise ValueError("size_pct must be in (0, 1]")
+
+
+def _latest_dataframe(pair: str, data_dir: Path | None) -> tuple[Any, str]:
+    from .data import load_cached_ohlcv
+
+    base = Path(data_dir) if data_dir is not None else ROOT / "user_data" / "data" / "coinbase"
+    path = base / f"{pair.replace('/', '_')}-1h.feather"
+    if not path.exists():
+        return None, f"no cached candles at {path.name}"
+    try:
+        frame = load_cached_ohlcv(path)
+    except Exception as exc:  # noqa: BLE001
+        return None, f"candles unreadable: {exc.__class__.__name__}"
+    if len(frame) < 220:
+        return None, f"only {len(frame)} candles, need at least 220 for the signals"
+    return frame, ""
+
+
+def _position_view(broker: PaperBroker, price: float | None) -> dict[str, Any]:
+    pos = broker.state.position
+    if pos is None:
+        return {"open": False}
+    view: dict[str, Any] = {
+        "open": True,
+        "pair": pos.pair,
+        "entry_ts": pos.entry_ts,
+        "entry_price": pos.entry_price,
+        "amount": pos.amount,
+        "stake": pos.stake,
+        "stop_price": pos.stop_price,
+        "take_price": pos.take_price,
+    }
+    if price is not None and pos.entry_price > 0:
+        view["current_price"] = price
+        view["pnl_pct"] = (price / pos.entry_price - 1.0) * 100.0
+        view["pnl_abs"] = pos.amount * price * (1.0 - broker.fee_rate) - pos.stake
+    return view
+
+
+def _stamp() -> datetime:
+    return datetime.now(UTC)
+
+
+def propose(
+    *,
+    config: AgentConfig | None = None,
+    data_dir: Path | None = None,
+    lab: dict[str, Any] | None = None,
+    switches: dict[str, Any] | None = None,
+    memory: dict[str, Any] | None = None,
+    fear_greed: dict[str, Any] | None = None,
+    funding: dict[str, Any] | None = None,
+    price: float | None = None,
+    broker_state_path: Path | str = AGENT_STATE,
+    proposals_path: Path | str = PROPOSALS_DB,
+    memory_path: Path | str = MEMORY_PATH,
+    guard: ProtectionGuard | None = None,
+    now: datetime | None = None,
+    paused: bool = False,
+    decisions_path: Path | str | None = None,
+) -> Proposal:
+    """One cycle. Writes the proposal, applies the filters, returns it."""
+    config = config or AgentConfig()
+    config.validate()
+    stamp = now or _stamp()
+    lab_data = lab if lab is not None else lab_on_off()
+    if switches is not None:
+        lab_data = {**lab_data, "switches": switches}
+    memory_data = memory if memory is not None else load_memory(memory_path)
+    strategy = active_strategy(lab_data)
+    frame, frame_reason = _latest_dataframe(config.pair, data_dir)
+    if price is None and frame is not None and len(frame):
+        price = float(frame["close"].iloc[-1])
+    fg = fear_greed if fear_greed is not None else context_mod.fear_greed()
+    fund = funding if funding is not None else context_mod.derivatives(symbol="BTCUSDT")
+    signals, notes = collect_signals(
+        frame, fear_greed=fg, funding=fund, lab=lab_data, strategy=strategy
+    )
+    if frame_reason:
+        notes.append(frame_reason)
+    consensus = count_consensus(signals)
+    broker = PaperBroker(broker_state_path)
+    view = _position_view(broker, price)
+    entry_signal = bool(signals.get("trend")) or bool(signals.get("mean_reversion"))
+    exit_signal = False
+    if frame is not None and len(frame):
+        try:
+            exit_signal = bool(trend_exit(frame, TREND_DEFAULTS).iloc[-1])
+        except Exception:  # noqa: BLE001
+            exit_signal = False
+    action, detail = decide_action(
+        position=view if view.get("open") else None,
+        entry_signal=entry_signal,
+        exit_signal=exit_signal,
+        pnl_pct=view.get("pnl_pct"),
+        consensus=consensus,
+        min_consensus=config.min_consensus,
+    )
+    if frame is None:
+        action = "none"
+        detail = "no candles: no proposal can be made"
+    limits = load_limits()
+    own_guard = guard is None
+    if own_guard:
+        guard = ProtectionGuard(limits, PAPER / "protection_state.json")
+    equity = broker.equity
+    data_ok = frame is not None
+    data_reason = frame_reason or ""
+    size_pct = config.size_pct if action == "open" else None
+    if action in ("reduce",) and view.get("open"):
+        size_pct = 0.5
+    results, blocking = run_filters(
+        action=action,
+        pair=config.pair,
+        strategy=strategy,
+        size_pct=size_pct,
+        consensus=consensus,
+        min_consensus=config.min_consensus,
+        guard=guard,
+        equity=equity,
+        now=stamp,
+        open_positions=1 if view.get("open") else 0,
+        paused=paused,
+        data_ok=data_ok,
+        data_reason=data_reason,
+    )
+    status = blocking or "pending"
+    if action == "none":
+        status = "pending" if consensus >= config.min_consensus else "below_consensus"
+        if frame is None:
+            status = "below_consensus"
+    memory_entry = memory_lesson_for(action, memory_data) if action != "none" else None
+    if memory_entry is None and action != "none":
+        memory_entry = memory_latest(memory_data)
+    if memory_entry is not None and action == "open":
+        detail = detail + "; memory says the last open was " + str(memory_entry.get("outcome", "?"))
+    risk_note = "within limits"
+    for item in results:
+        if item.name == "risk" and not item.ok:
+            risk_note = item.reason
+    stake = equity * size_pct if size_pct is not None else None
+    reason = build_reason(
+        action=action,
+        pair=config.pair,
+        strategy=strategy,
+        price=price,
+        signals=signals,
+        notes=notes,
+        memory_entry=memory_entry,
+        detail=detail,
+        size_pct=size_pct,
+        stake=stake,
+        risk_note=risk_note,
+    )
+    proposal = Proposal(
+        ts=stamp.isoformat(),
+        action=action,
+        pair=config.pair,
+        strategy=strategy or "none",
+        size_pct=size_pct,
+        price=price,
+        reason=reason,
+        consensus=consensus,
+        consensus_needed=config.min_consensus,
+        signals={key: (None if value is None else bool(value)) for key, value in signals.items()},
+        filters=[asdict(item) for item in results],
+        memory_used=[str(memory_entry.get("ts"))] if memory_entry else [],
+        status=status,
+    )
+    log = ProposalLog(proposals_path)
+    try:
+        log.record(proposal)
+        if status == "blocked_risk":
+            try:
+                target_db = Path(decisions_path) if decisions_path is not None else PAPER / "decisions.sqlite"
+                decisions = DecisionLog(target_db)
+                decisions.record_protection(stamp, config.pair, "agent_risk", risk_note)
+                decisions.close()
+            except Exception:  # noqa: BLE001 - the proposal is already recorded
+                pass
+    finally:
+        log.close()
+    return proposal
+
+
+def _execute_open(broker: PaperBroker, proposal: Proposal, when: datetime) -> tuple[bool, str, float | None, float | None, str | None]:
+    if proposal.price is None:
+        return False, "no price recorded on the proposal", None, None, None
+    pos = broker.open(proposal.price, when, proposal.pair)
+    if pos is None:
+        return False, "paper broker refused the entry (risk guard or already open)", None, None, None
+    return True, "paper entry opened", None, None, None
+
+
+def _execute_close(broker: PaperBroker, proposal: Proposal, when: datetime) -> tuple[bool, str, float | None, float | None, str | None]:
+    if proposal.price is None:
+        return False, "no price recorded on the proposal", None, None, None
+    trade = broker.close(proposal.price, when, f"agent {proposal.action}")
+    if trade is None:
+        return False, "no open paper position to close", None, None, None
+    outcome = "win" if trade.pnl_abs > 0 else "loss"
+    return True, f"paper closed: {trade.pnl_abs:.2f} USD ({trade.pnl_pct * 100:.2f}%)", trade.pnl_pct * 100.0, trade.pnl_abs, outcome
+
+
+def _execute_reduce(broker: PaperBroker, proposal: Proposal, when: datetime) -> tuple[bool, str, float | None, float | None, str | None]:
+    if proposal.price is None or broker.state.position is None:
+        return False, "no open paper position to reduce", None, None, None
+    pos = broker.state.position
+    keep = pos.amount * 0.5
+    sell_amount = pos.amount - keep
+    fill = broker._sell_fill(proposal.price)
+    gross = sell_amount * fill
+    fee = gross * broker.fee_rate
+    proceeds = gross - fee
+    pos.amount = keep
+    pos.stake = pos.stake * 0.5
+    broker.state.cash += proceeds
+    broker.save()
+    return True, f"half closed, proceeds {proceeds:.2f} USD paper", None, None, None
+
+
+def execute_approved(
+    proposal_id: int,
+    *,
+    proposals_path: Path | str = PROPOSALS_DB,
+    broker_state_path: Path | str = AGENT_STATE,
+    memory_path: Path | str = MEMORY_PATH,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Run an approved proposal in the paper broker. Never automatic."""
+    stamp = now or _stamp()
+    log = ProposalLog(proposals_path)
+    try:
+        proposal = log.get(proposal_id)
+        if proposal is None:
+            return {"ok": False, "reason": f"proposal {proposal_id} not found"}
+        if proposal.status != "approved":
+            return {"ok": False, "reason": f"proposal {proposal_id} is {proposal.status}, not approved"}
+        broker = PaperBroker(broker_state_path)
+        if proposal.action == "open" and proposal.size_pct is not None:
+            with contextlib.suppress(Exception):
+                broker.limits = dc_replace(broker.limits, stake_pct=float(proposal.size_pct))
+        if proposal.action == "open":
+            ok, detail, pct, absolute, outcome = _execute_open(broker, proposal, stamp)
+        elif proposal.action == "close":
+            ok, detail, pct, absolute, outcome = _execute_close(broker, proposal, stamp)
+        elif proposal.action == "reduce":
+            ok, detail, pct, absolute, outcome = _execute_reduce(broker, proposal, stamp)
+        else:
+            ok, detail, pct, absolute, outcome = True, "no action to execute", None, None, None
+        if ok and proposal.action in ("open", "close", "reduce"):
+            broker.save()
+        if proposal.action == "close" and ok:
+            save_memory_entry(
+                {
+                    "ts": proposal.ts,
+                    "action": proposal.action,
+                    "strategy": proposal.strategy,
+                    "outcome": outcome,
+                    "result_pct": round(pct, 4) if pct is not None else None,
+                    "result_abs": round(absolute, 4) if absolute is not None else None,
+                    "summary": "agent close approved by a person; result measured in the paper broker",
+                    "consensus": proposal.consensus,
+                    "filters": proposal.filters,
+                    "memory_used": proposal.memory_used,
+                },
+                memory_path,
+            )
+        executed = log.mark_executed(proposal_id, ok, pct, absolute, outcome, detail)
+        return {
+            "ok": ok,
+            "reason": detail,
+            "proposal": executed.as_dict() if executed else None,
+        }
+    finally:
+        log.close()
+
+
+def agent_report_text(path: Path | str = PROPOSALS_DB, memory_path: Path | str = MEMORY_PATH) -> tuple[str, dict[str, Any]]:
+    log = ProposalLog(path)
+    try:
+        summary = log.summary()
+        rows = log.rows(limit=200)
+    finally:
+        log.close()
+    memory = load_memory(memory_path)
+    lines = [
+        "# Agent report: proposals, decisions, measured results",
+        "",
+        "Paper only. The agent never trades alone: a person approves or rejects",
+        "every proposal on the dashboard. Numbers below come from the proposal log.",
+        "",
+        f"- proposals in total: {summary['total']}",
+        f"- approved: {summary['approved']}",
+        f"- rejected: {summary['rejected']}",
+        f"- blocked by the risk filter: {summary['blocked_risk']}",
+        f"- blocked, strategy off: {summary['blocked_off']}",
+        f"- below the consensus threshold: {summary['below_consensus']}",
+        f"- pending: {summary['pending']}",
+        f"- executed in paper: {summary['executed']}",
+        f"- measured results (closed): {summary['measured']} ({summary['wins']} wins, {summary['losses']} losses)",
+        f"- total measured result: {summary['total_result_abs']:.2f} USD paper",
+        f"- first proposal: {summary['first_ts'] or 'non disponibile'}",
+        f"- last proposal: {summary['last_ts'] or 'non disponibile'}",
+        f"- memory entries: {len(memory.get('entries') or [])}",
+        "",
+        "## Last proposals",
+        "",
+    ]
+    if not rows:
+        lines.append("No proposal yet. Run `nottra-quant agent` once.")
+    for row in rows[:20]:
+        result = (
+            f"{row.result_pct:+.2f}%" if row.result_pct is not None else "not measured yet"
+        )
+        lines.append(
+            f"- {row.ts[:19]} {row.action} {row.pair} [{row.strategy}] "
+            f"status={row.status} consensus={row.consensus}/{row.consensus_needed} "
+            f"result={result} - {row.reason}"
+        )
+    if memory.get("entries"):
+        lines += ["", "## Agent memory (measured lessons)", ""]
+        for entry in memory["entries"][-20:]:
+            lines.append(
+                f"- {entry.get('ts', '?')} {entry.get('action', '?')} "
+                f"-> {entry.get('outcome', '?')} ({entry.get('result_pct', '?')}%)"
+                f" consensus={entry.get('consensus', '?')} - {entry.get('summary', '')}"
+            )
+    return "\n".join(lines) + "\n", summary
+
+
+def write_agent_report(
+    out_path: Path | str = ROOT / "reports" / "agent.md",
+    proposals_path: Path | str = PROPOSALS_DB,
+    memory_path: Path | str = MEMORY_PATH,
+) -> dict[str, Any]:
+    text, summary = agent_report_text(proposals_path, memory_path)
+    target = Path(out_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    from .files import atomic_write_text
+
+    atomic_write_text(target, text)
+    return {"path": str(target), "summary": summary}
+
+
+def regime_summary(dataframe: Any) -> dict[str, Any]:
+    if dataframe is None or len(dataframe) == 0:
+        return {"available": False, "reason": "no candles"}
+    frame = regime_indicators(dataframe.tail(400))
+    row = frame.iloc[-1]
+    blocked = bool(unstable_mask(dataframe.tail(400), RegimeLimits()).iloc[-1])
+    return {
+        "available": True,
+        "atr_pct": round(float(row["atr_pct"]), 4),
+        "adx": round(float(row["adx"]), 2),
+        "label": "instabile" if blocked else "calmo",
+    }

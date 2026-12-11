@@ -347,6 +347,81 @@ def paper_cycle(args: argparse.Namespace) -> None:
     print(f"state: {broker.state_path}")
 
 
+def agent_cmd(args: argparse.Namespace) -> None:
+    """One agent cycle: read the world, write one proposal, print it."""
+    from . import agent as agent_mod
+    from . import session as session_mod
+
+    config = agent_mod.AgentConfig(
+        min_consensus=args.min_consensus,
+        size_pct=args.size_pct,
+    )
+    try:
+        proposal = agent_mod.propose(
+            config=config,
+            paused=session_mod.is_paused(),
+        )
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    print(f"proposal #{proposal.id}: {proposal.action.upper()} {proposal.pair} [{proposal.strategy}]")
+    print(f"status: {proposal.status}  consensus: {proposal.consensus}/{proposal.consensus_needed}")
+    print(f"size: {proposal.size_pct}  price: {proposal.price}")
+    print(f"reason: {proposal.reason}")
+    for item in proposal.filters:
+        mark = "PASS" if item.get("ok") else "STOP"
+        print(f"  filter {item.get('name')}: {mark} - {item.get('reason')}")
+    if proposal.memory_used:
+        print(f"memory used: {', '.join(proposal.memory_used)}")
+    print("No order was placed. Approve or reject it on the dashboard.")
+
+
+def agent_report_cmd(args: argparse.Namespace) -> None:
+    from . import agent as agent_mod
+
+    result = agent_mod.write_agent_report(Path(args.out))
+    summary = result["summary"]
+    print(f"agent report: {result['path']}")
+    print(f"proposals: {summary['total']}  approved: {summary['approved']}")
+    print(f"rejected: {summary['rejected']}  blocked by risk: {summary['blocked_risk']}")
+    print(f"below consensus: {summary['below_consensus']}  pending: {summary['pending']}")
+    print(
+        f"measured: {summary['measured']} ({summary['wins']} wins, {summary['losses']} losses) "
+        f"total {summary['total_result_abs']:.2f} USD paper"
+    )
+
+
+def agent_approve_cmd(args: argparse.Namespace) -> None:
+    from . import agent as agent_mod
+
+    log = agent_mod.ProposalLog()
+    try:
+        decided = log.decide(args.id, True)
+        if decided is None:
+            raise SystemExit(f"proposal {args.id} not found")
+        if decided.status != "approved":
+            raise SystemExit(f"proposal {args.id} is {decided.status}, not pending")
+    finally:
+        log.close()
+    result = agent_mod.execute_approved(args.id)
+    proposal = result.get("proposal") or {}
+    status = proposal.get("status", "?")
+    print(f"proposal {args.id}: {status} - {result.get('reason', '')}")
+
+
+def agent_reject_cmd(args: argparse.Namespace) -> None:
+    from . import agent as agent_mod
+
+    log = agent_mod.ProposalLog()
+    try:
+        decided = log.decide(args.id, False, args.reason)
+        if decided is None:
+            raise SystemExit(f"proposal {args.id} not found")
+    finally:
+        log.close()
+    print(f"proposal {args.id}: {decided.status} - {decided.reject_reason}")
+
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="nottra-quant", description="Crypto research, paper trading only")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -467,6 +542,20 @@ def main(argv: list[str] | None = None) -> None:
     paper.add_argument("--last", type=int, default=2000)
     paper.add_argument("--show", type=int, default=10)
 
+    agent_cmd_parser = sub.add_parser("agent", help="one agent cycle: write one proposal, never trade alone")
+    agent_cmd_parser.add_argument("--min-consensus", type=int, default=2)
+    agent_cmd_parser.add_argument("--size-pct", type=float, default=0.20)
+
+    agent_report = sub.add_parser("agent-report", help="write reports/agent.md from the proposal log")
+    agent_report.add_argument("--out", default=str(REPORTS / "agent.md"))
+
+    agent_approve = sub.add_parser("agent-approve", help="approve one pending proposal and run it in paper")
+    agent_approve.add_argument("id", type=int)
+
+    agent_reject = sub.add_parser("agent-reject", help="reject one pending proposal with a reason")
+    agent_reject.add_argument("id", type=int)
+    agent_reject.add_argument("--reason", default="rejected at the command line")
+
     args = parser.parse_args(argv)
     if args.command == "data":
         download_data(args.start, args.end)
@@ -511,6 +600,14 @@ def main(argv: list[str] | None = None) -> None:
         paper_cycle(args)
     elif args.command == "paper-trades":
         paper_trades(args.db)
+    elif args.command == "agent":
+        agent_cmd(args)
+    elif args.command == "agent-report":
+        agent_report_cmd(args)
+    elif args.command == "agent-approve":
+        agent_approve_cmd(args)
+    elif args.command == "agent-reject":
+        agent_reject_cmd(args)
 
 
 def summary_command() -> None:

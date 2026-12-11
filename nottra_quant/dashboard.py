@@ -39,6 +39,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
+from . import agent as agent_mod
 from . import equity_history, session, tokenstore
 from .context import context_overview
 from .costs import TIMEFRAME
@@ -268,6 +269,502 @@ def comparison_note(path: Path | None = None) -> dict[str, Any]:
 
 
 LAB_PATH = REPORTS / "strategy_lab.json"
+PROPOSALS_DB = PAPER / "proposals.sqlite"
+AGENT_STATE_PATH = PAPER / "agent_state.json"
+STRATEGY_SWITCHES = PAPER / "strategy_switches.json"
+EUR_NOTE = "EUR amounts are the USD paper amounts (the paper wallet is USD)."
+POSITION_TTL_S = 30.0
+_position_cache: dict[str, Any] = {"at": 0.0, "payload": None}
+
+def _eur(value: float | None) -> float | None:
+    return None if value is None else round(float(value), 4)
+
+
+def _parse_dt(value: Any) -> datetime | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed
+
+
+def open_positions(db_path: Path | None = None, price: float | None = None) -> dict[str, Any]:
+    """Open paper trades from the Freqtrade dry-run file. Never a fake zero."""
+    path = Path(db_path) if db_path is not None else TRADES_DB
+    if not path.exists():
+        return {
+            "available": False,
+            "reason": f"non disponibile: no dry-run trades file at {path}",
+            "positions": [],
+            "ts": now_iso(),
+        }
+    try:
+        connection = sqlite3.connect(str(path))
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            "select id, pair, strategy, enter_tag, is_short, open_rate, open_date,"
+            " amount, stake_amount, close_profit_abs from trades where is_open = 1"
+            " order by open_date"
+        ).fetchall()
+        connection.close()
+    except sqlite3.Error as exc:
+        return {
+            "available": False,
+            "reason": f"non disponibile: trades file unreadable ({exc.__class__.__name__})",
+            "positions": [],
+            "ts": now_iso(),
+        }
+    now = datetime.now(UTC)
+    positions: list[dict[str, Any]] = []
+    for row in rows:
+        opened = _parse_dt(row["open_date"])
+        held_s = (now - opened).total_seconds() if opened else None
+        pnl_pct = None
+        pnl_eur = None
+        if price is not None and row["open_rate"]:
+            direction = -1.0 if row["is_short"] else 1.0
+            pnl_pct = direction * (float(price) / float(row["open_rate"]) - 1.0) * 100.0
+            amount = float(row["amount"] or 0.0)
+            entry_value = amount * float(row["open_rate"])
+            pnl_eur = direction * amount * float(price) - entry_value
+            # Entry fee already sits inside stake_amount in the dry run; the
+            # exit fee is not known yet, so the estimate is labelled.
+        positions.append(
+            {
+                "id": row["id"],
+                "pair": row["pair"],
+                "strategy": row["strategy"] or "non disponibile",
+                "direction": "short" if row["is_short"] else "long",
+                "entry_price": row["open_rate"],
+                "open_date": str(row["open_date"]) if row["open_date"] else None,
+                "current_price": price,
+                "pnl_pct": None if pnl_pct is None else round(pnl_pct, 4),
+                "pnl_eur": _eur(pnl_eur),
+                "pnl_note": (
+                    "estimate at the current price, before the exit fee"
+                    if price is not None
+                    else "current price not available, so no profit estimate"
+                ),
+                "held_hours": None if held_s is None else round(held_s / 3600.0, 2),
+                "stake": row["stake_amount"],
+                "entry_reason": row["enter_tag"] or "non disponibile: no enter_tag stored",
+            }
+        )
+    return {
+        "available": True,
+        "count": len(positions),
+        "positions": positions,
+        "price_used": price,
+        "eur_note": EUR_NOTE,
+        "ts": now_iso(),
+        "source": str(path),
+    }
+
+
+def cached_positions() -> dict[str, Any]:
+    """Positions measured with the live BTC price, cached for 30 seconds."""
+    stamp = time.monotonic()
+    if _position_cache["payload"] is not None and stamp - float(_position_cache["at"]) < POSITION_TTL_S:
+        return _position_cache["payload"]
+    price_payload = live_price()
+    price = price_payload.get("price") if price_payload.get("available") else None
+    payload = open_positions(price=price)
+    payload["price_payload"] = price_payload
+    _position_cache.update({"at": stamp, "payload": payload})
+    return payload
+
+
+def closed_trade_results(db_path: Path | None = None, limit: int = 500) -> dict[str, Any]:
+    path = Path(db_path) if db_path is not None else TRADES_DB
+    if not path.exists():
+        return {"available": False, "reason": f"non disponibile: no dry-run trades file at {path}", "results": []}
+    try:
+        connection = sqlite3.connect(str(path))
+        rows = connection.execute(
+            "select close_profit_abs from trades"
+            " where is_open = 0 and close_date is not null and close_profit_abs is not null order by close_date limit ?",
+            (int(limit),),
+        ).fetchall()
+        connection.close()
+    except sqlite3.Error as exc:
+        return {"available": False, "reason": f"non disponibile: trades file unreadable ({exc.__class__.__name__})", "results": []}
+    results = [float(row[0]) for row in rows if row[0] is not None]
+    return {"available": True, "count": len(results), "results": results, "source": str(path)}
+
+
+def risk_bars() -> dict[str, Any]:
+    """Daily loss and drawdown against their limits, as measured ratios."""
+    payload = risk_state()
+    daily = payload.get("daily_loss_pct")
+    daily_limit = payload.get("daily_limit_pct")
+    drawdown = payload.get("drawdown_pct")
+    drawdown_limit = payload.get("drawdown_limit_pct")
+
+    def bar(value: Any, limit: Any) -> dict[str, Any]:
+        if value is None or limit is None or float(limit) <= 0:
+            return {"available": False, "reason": "non disponibile: value or limit missing", "used_pct": None}
+        used = float(value) / float(limit) * 100.0
+        return {
+            "available": True,
+            "value_pct": round(float(value), 2),
+            "limit_pct": round(float(limit), 2),
+            "used_pct": round(used, 1),
+            "remaining_pct": round(max(0.0, float(limit) - float(value)), 2),
+            "state": "beyond the limit" if used >= 100 else ("close to the limit" if used >= 75 else "within the limit"),
+        }
+
+    return {
+        "available": payload.get("available", False),
+        "daily_loss": bar(daily, daily_limit),
+        "drawdown": bar(drawdown, drawdown_limit),
+        "equity": payload.get("equity"),
+        "updated_at": payload.get("updated_at"),
+        "eur_note": EUR_NOTE,
+    }
+
+
+def decision_records(
+    db_path: Path | None = None,
+    limit: int = 100,
+    strategy: str | None = None,
+    outcome: str | None = None,
+) -> dict[str, Any]:
+    """Decision register with the risk block that belongs to each row.
+
+    ``decisions`` has no strategy column. The strategy (and the entry reason)
+    come from the matching executed agent proposal when the time and pair
+    line up, so the filter never invents a strategy the log does not hold.
+    """
+    path = Path(db_path) if db_path is not None else DECISIONS_DB
+    if not path.exists():
+        return {"available": False, "reason": "non disponibile: no decision log yet", "records": []}
+    try:
+        connection = sqlite3.connect(str(path))
+        connection.row_factory = sqlite3.Row
+        rows = [
+            dict(row)
+            for row in connection.execute(
+                "select ts, pair, signal, price, reason, outcome, outcome_pct from decisions"
+                " order by ts desc limit ?",
+                (int(limit),),
+            ).fetchall()
+        ]
+        blocks = [
+            dict(row)
+            for row in connection.execute(
+                "select ts, pair, limit_name, reason from protection_events"
+                " order by ts desc limit ?",
+                (int(limit) + 50,),
+            ).fetchall()
+        ]
+        connection.close()
+    except sqlite3.Error as exc:
+        return {"available": False, "reason": f"non disponibile: decision log unreadable ({exc.__class__.__name__})", "records": []}
+    proposals = agent_proposals(limit=200).get("proposals") or []
+    executed = [item for item in proposals if item.get("status") in ("executed", "approved", "pending")]
+    records: list[dict[str, Any]] = []
+    for row in rows:
+        mine = None
+        for item in executed:
+            if item.get("pair") == row.get("pair") and str(item.get("ts", ""))[:19] == str(row.get("ts", ""))[:19]:
+                mine = item
+                break
+        block = None
+        for event in blocks:
+            if event.get("pair") == row.get("pair") and str(event.get("ts", ""))[:19] == str(row.get("ts", ""))[:19]:
+                block = event
+                break
+        records.append(
+            {
+                **row,
+                "strategy": (mine or {}).get("strategy") or "non disponibile",
+                "blocked_by_risk": block is not None,
+                "risk_block": block,
+            }
+        )
+    if strategy:
+        records = [r for r in records if r.get("strategy") == strategy]
+    if outcome:
+        wanted = "blocked" if outcome == "blocked" else outcome
+        if wanted == "blocked":
+            records = [r for r in records if r.get("blocked_by_risk")]
+        else:
+            records = [r for r in records if (r.get("outcome") or "") == wanted]
+    strategies = sorted({r["strategy"] for r in records})
+    return {"available": True, "records": records, "strategies": strategies, "source": str(path)}
+
+
+def agent_proposals(
+    limit: int = 50,
+    status: str | None = None,
+    db_path: Path | None = None,
+) -> dict[str, Any]:
+    path = Path(db_path) if db_path is not None else PROPOSALS_DB
+    if not path.exists():
+        return {"available": False, "reason": "non disponibile: no agent proposal log yet. Run nottra-quant agent.", "proposals": []}
+    log = agent_mod.ProposalLog(path)
+    try:
+        rows = log.rows(limit=limit, status=status)
+        pending = log.pending(limit=20)
+        summary = log.summary()
+    finally:
+        log.close()
+    return {
+        "available": True,
+        "proposals": [row.as_dict() for row in rows],
+        "pending": [row.as_dict() for row in pending],
+        "summary": summary,
+        "source": str(path),
+    }
+
+
+def agent_memory(path: Path | None = None) -> dict[str, Any]:
+    payload = agent_mod.load_memory(path if path is not None else agent_mod.MEMORY_PATH)
+    if not payload.get("available"):
+        return {"available": False, "reason": f"non disponibile: {payload.get('reason')}", "entries": [], "count": 0}
+    entries = list(payload.get("entries") or [])
+    return {"available": True, "count": len(entries), "entries": entries[-50:], "path": payload.get("path")}
+
+
+def strategies_with_state(path: Path | None = None) -> dict[str, Any]:
+    payload = agent_mod.lab_on_off(STRATEGY_SWITCHES)
+    memory = agent_memory()
+    return {
+        "available": payload.get("available", False),
+        "reason": payload.get("reason"),
+        "path": payload.get("path"),
+        "generated_at": payload.get("generated_at"),
+        "best_by_return": payload.get("best_by_return"),
+        "strategies": payload.get("strategies") or {},
+        "switches": payload.get("switches") or {},
+        "memory_count": memory.get("count", 0),
+    }
+
+
+def limit_values() -> dict[str, Any]:
+    limits = load_limits(PROTECTION_CONFIG)
+    return {
+        "available": PROTECTION_CONFIG.exists(),
+        "path": str(PROTECTION_CONFIG),
+        "max_daily_loss_pct": round(limits.max_daily_loss_pct * 100.0, 2),
+        "max_drawdown_pct": round(limits.max_drawdown_pct * 100.0, 2),
+        "max_stake_pct": round(limits.max_stake_pct * 100.0, 2),
+        "limits": limits.as_dict(),
+    }
+
+
+def validate_limit_values(
+    daily_pct: float | None = None,
+    drawdown_pct: float | None = None,
+    stake_pct: float | None = None,
+) -> dict[str, float]:
+    values: dict[str, float] = {}
+    if daily_pct is not None:
+        if not 0 < daily_pct < 100:
+            raise ValueError("daily loss limit must be between 0 and 100 percent")
+        values["max_daily_loss_pct"] = daily_pct / 100.0
+    if drawdown_pct is not None:
+        if not 0 < drawdown_pct < 100:
+            raise ValueError("drawdown limit must be between 0 and 100 percent")
+        values["max_drawdown_pct"] = drawdown_pct / 100.0
+    if stake_pct is not None:
+        if not 0 < stake_pct <= 100:
+            raise ValueError("stake limit must be between 0 and 100 percent")
+        values["max_stake_pct"] = stake_pct / 100.0
+    return values
+
+
+def update_limits(
+    *,
+    config_path: Path | None = None,
+    daily_pct: float | None = None,
+    drawdown_pct: float | None = None,
+    stake_pct: float | None = None,
+    confirm: bool = False,
+) -> dict[str, Any]:
+    """Change protection limits on file. Explicit confirmation is required."""
+    if not confirm:
+        return {"ok": False, "reason": "confirmation required: send confirm=true with the new values"}
+    values = validate_limit_values(daily_pct, drawdown_pct, stake_pct)
+    if not values:
+        return {"ok": False, "reason": "no limit value was sent"}
+    target = Path(config_path) if config_path is not None else PROTECTION_CONFIG
+    current: dict[str, Any] = {}
+    if target.exists():
+        try:
+            loaded = json.loads(target.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                current = loaded
+        except (OSError, ValueError) as exc:
+            return {"ok": False, "reason": f"protection config unreadable: {exc.__class__.__name__}"}
+    merged = {**current, **values}
+    limits = load_limits(target)  # validate the file we are about to change
+    patched = {**limits.as_dict(), **values}
+    from .protection import ProtectionLimits
+
+    candidate = ProtectionLimits(**patched)
+    candidate.validate()
+    atomic_write_json(  # noqa: F821 - imported at module level below
+        target, merged
+    )
+    return {"ok": True, "limits": candidate.as_dict(), "path": str(target), "changed": values}
+
+
+def exposure_series(db_path: Path | None = None) -> dict[str, Any]:
+    """Exposure over time from the dry-run trades file: stake share of equity."""
+    path = Path(db_path) if db_path is not None else TRADES_DB
+    if not path.exists():
+        return {"available": False, "reason": f"non disponibile: no dry-run trades file at {path}", "series": []}
+    try:
+        connection = sqlite3.connect(str(path))
+        rows = connection.execute(
+            "select open_date, close_date, stake_amount from trades order by open_date"
+        ).fetchall()
+        connection.close()
+    except sqlite3.Error as exc:
+        return {"available": False, "reason": f"non disponibile: trades file unreadable ({exc.__class__.__name__})", "series": []}
+    if not rows:
+        return {"available": True, "series": [], "note": "non disponibile: no trades in the file yet", "path": str(path)}
+    # Equity per date comes from the closed-profit ledger; before the first
+    # close the wallet alone is the measured equity.
+    wallet = _paper_wallet()
+    if wallet is None:
+        return {"available": False, "reason": "non disponibile: dry wallet missing in configs/paper.json", "series": []}
+    points: list[dict[str, Any]] = []
+    stamps: list[str] = []
+    for open_date, close_date, _stake in rows:
+        for stamp in (open_date, close_date):
+            if stamp and str(stamp) not in stamps:
+                stamps.append(str(stamp))
+    stamps.sort()
+    for stamp in stamps:
+        open_stake = 0.0
+        for open_date, close_date, stake in rows:
+            if str(open_date) <= stamp and (close_date is None or str(close_date) > stamp):
+                open_stake += float(stake or 0.0)
+        # closed profit up to this stamp
+        closed = 0.0
+        try:
+            conn = sqlite3.connect(str(path))
+            row = conn.execute(
+                "select coalesce(sum(close_profit_abs), 0) from trades"
+                " where close_date is not null and close_date <= ?",
+                (stamp,),
+            ).fetchone()
+            conn.close()
+            closed = float(row[0] or 0.0)
+        except sqlite3.Error:
+            closed = 0.0
+        equity = wallet + closed
+        points.append(
+            {
+                "ts": stamp,
+                "exposure_pct": round(open_stake / equity * 100.0, 2) if equity > 0 else None,
+                "open_stake": round(open_stake, 2),
+                "equity": round(equity, 2),
+            }
+        )
+    return {"available": True, "series": points, "path": str(path), "eur_note": EUR_NOTE}
+
+
+def _lab_best_curve(lab: dict[str, Any]) -> list[Any]:
+    best = lab.get("best_by_return")
+    for row in lab.get("strategies") or []:
+        if row.get("name") == best:
+            return row.get("equity_curve") or []
+    return []
+
+
+def charts_payload() -> dict[str, Any]:
+    history = equity_history.load_history("all")
+    lab = strategies_lab()
+    exposure = exposure_series()
+    results = closed_trade_results()
+    return {
+        "available": history.get("available") or lab.get("available") or exposure.get("available"),
+        "equity_history": history,
+        "lab_best_curve": _lab_best_curve(lab),
+        "lab_reference_curve": lab.get("reference_curve") or [],
+        "exposure": exposure,
+        "trade_results": results,
+    }
+
+
+def decisions_csv(db_path: Path | None = None, limit: int = 1000) -> str:
+    import csv
+    import io
+
+    payload = decision_records(db_path=db_path, limit=limit)
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["ts", "pair", "strategy", "signal", "price", "reason", "outcome", "outcome_pct", "blocked_by_risk", "risk_block"])
+    for row in payload.get("records") or []:
+        writer.writerow(
+            [
+                row.get("ts", ""),
+                row.get("pair", ""),
+                row.get("strategy", ""),
+                row.get("signal", ""),
+                row.get("price", ""),
+                row.get("reason", ""),
+                row.get("outcome", ""),
+                row.get("outcome_pct", ""),
+                row.get("blocked_by_risk", ""),
+                (row.get("risk_block") or {}).get("reason", "") if isinstance(row.get("risk_block"), dict) else "",
+            ]
+        )
+    return buffer.getvalue()
+
+
+def equity_csv(window: str = "all") -> str:
+    import csv
+    import io
+
+    payload = equity_history.load_history(window)
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["ts", "equity", "drawdown_pct"])
+    for row in payload.get("series") or []:
+        writer.writerow([row.get("ts", ""), row.get("equity", ""), row.get("drawdown_pct", "")])
+    return buffer.getvalue()
+
+
+def process_health() -> dict[str, Any]:
+    """Is the dry-run paper process alive? Age of the newest decision."""
+    status = session.status()
+    running = bool(status.get("running"))
+    last = None
+    payload = registry(limit=1)
+    decisions = payload.get("decisions") or []
+    if decisions:
+        last = decisions[0].get("ts")
+    age_s = None
+    parsed = _parse_dt(last)
+    if parsed is not None:
+        age_s = round((datetime.now(UTC) - parsed).total_seconds(), 1)
+    stale = (not running) or (age_s is not None and age_s > 600)
+    return {
+        "running": running,
+        "pid": status.get("pid"),
+        "paused": status.get("paused"),
+        "last_decision_ts": last,
+        "last_decision_age_s": age_s,
+        "stale": stale,
+        "message": (
+            "paper process not running or no recent decision: values are old, not live"
+            if stale
+            else "paper process running and decisions are recent"
+        ),
+        "checked_at": now_iso(),
+    }
+
 
 
 def strategies_lab(path: Path | None = None) -> dict[str, Any]:
@@ -516,6 +1013,15 @@ def get_supervisor() -> Supervisor:
         return _supervisor
 
 
+def _to_float(value: Any) -> float | None:
+    if value is None or value == "":
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def run_action(action: str) -> dict[str, Any]:
     """Run the real command, exactly as a person would type it."""
     if action not in ACTIONS:
@@ -571,6 +1077,11 @@ PAGE = """<!doctype html>
   input[type=number], input[type=password] { background: #0b0f14; color: #e6edf3;
     border: 1px solid #30363d; border-radius: 6px; padding: 7px 10px; margin: 0 8px 8px 0; }
   canvas { width: 100%; height: 180px; background: #0b0f14; border: 1px solid #30363d; border-radius: 6px; }
+  .bar { height: 14px; background: #21262d; border: 1px solid #30363d; border-radius: 6px; margin: 4px 0 10px; }
+  .bar > div { height: 100%; background: #3fb950; border-radius: 6px; }
+  .bar > div.warnbar { background: #d29922; }
+  .bar > div.badbar { background: #ff7b72; }
+  select { background: #0b0f14; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 7px 10px; margin: 0 8px 8px 0; }
 </style>
 </head>
 <body>
@@ -578,6 +1089,7 @@ PAGE = """<!doctype html>
   <h1>Nottra Quant - local dashboard</h1>
   <p class="banner">This system does not predict the future. All trading is simulated.</p>
   <p class="muted">127.0.0.1 only - no key - no paid service - no personal data - commands need the local token</p>
+  <p class="muted">last updated: <span id="updated-at">...</span></p>
 </header>
 <main>
   <section>
@@ -588,6 +1100,43 @@ PAGE = """<!doctype html>
   <section>
     <h2>Risk</h2>
     <div id="risk">...</div>
+    <div id="risk-bars"></div>
+  </section>
+  <section>
+    <h2>Process health</h2>
+    <div id="health">...</div>
+  </section>
+  <section>
+    <h2>Open positions</h2>
+    <div id="positions">...</div>
+  </section>
+  <section>
+    <h2>Agent proposals</h2>
+    <div id="agent">...</div>
+  </section>
+  <section>
+    <h2>Risk limits (token + confirmation)</h2>
+    <div id="limits-note" class="muted"></div>
+    <label>daily loss % <input type="number" id="limit-daily" step="0.1" min="0.1" max="99.9"></label><br>
+    <label>drawdown % <input type="number" id="limit-drawdown" step="0.1" min="0.1" max="99.9"></label><br>
+    <label>stake % <input type="number" id="limit-stake" step="1" min="1" max="100"></label><br>
+    <button onclick="saveLimits()">Save limits</button>
+    <div id="limits-out" class="muted"></div>
+  </section>
+  <section>
+    <h2>Decision register</h2>
+    <label>strategy <select id="decision-strategy"><option value="">all</option></select></label>
+    <label>outcome <select id="decision-outcome"><option value="">all</option><option value="win">win</option><option value="loss">loss</option><option value="blocked">blocked by risk</option></select></label>
+    <button onclick="loadDecisionLog()">Filter</button>
+    <div id="decision-log">...</div>
+    <div><a href="/api/export/decisions.csv">Download decisions CSV</a> - <a href="/api/export/equity.csv">Download equity CSV</a></div>
+  </section>
+  <section>
+    <h2>Charts: exposure and trade results</h2>
+    <canvas id="exposure-chart" width="640" height="180"></canvas>
+    <div id="exposure-meta" class="muted"></div>
+    <canvas id="results-chart" width="640" height="180"></canvas>
+    <div id="results-meta" class="muted"></div>
   </section>
   <section>
     <h2>Equity history</h2>
@@ -758,7 +1307,7 @@ function drawLabChart(best, reference) {
     ctx.stroke();
   }
 }
-async function loadStrategies() {
+async function loadStrategiesLegacy() {
   const host = document.getElementById("strategies");
   if (!host) return;
   try {
@@ -792,8 +1341,216 @@ async function loadStrategies() {
     host.textContent = NA + ": " + err;
   }
 }
+function tokenValue() {
+  const typed = document.getElementById("token");
+  return (typed && typed.value.trim()) || localStorage.getItem("nottra-token") || "";
+}
+async function postJson(url, body) {
+  const response = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json", "X-Nottra-Token": tokenValue()}, body: JSON.stringify(body)});
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || data.reason || ("HTTP " + response.status));
+  return data;
+}
+function drawBars(host, bars) {
+  if (!host) return;
+  const defs = [["daily loss", bars.daily_loss], ["drawdown", bars.drawdown]];
+  host.innerHTML = defs.map(function (pair) {
+    const name = pair[0], b = pair[1] || {};
+    if (!b.available) return "<div>" + esc(name) + ": " + esc(b.reason || NA) + "</div>";
+    const used = Math.min(100, Math.max(0, b.used_pct || 0));
+    const cls = used >= 100 ? "badbar" : (used >= 75 ? "warnbar" : "");
+    return "<div><strong>" + esc(name) + "</strong> " + pct(b.value_pct) + " of " + pct(b.limit_pct) +
+      " - " + num(b.used_pct, 0) + "% used, " + pct(b.remaining_pct) + " left - " + esc(b.state) +
+      "</div><div class='bar'><div class='" + cls + "' style='width:" + used + "%'></div></div>";
+  }).join("");
+}
+async function loadHealth() {
+  const host = document.getElementById("health"); if (!host) return;
+  try {
+    const h = (await getJson("/api/health")).body;
+    host.innerHTML = h.stale
+      ? "<div class='bad'>" + esc(h.message) + "</div><div class='muted'>last decision: " + esc(h.last_decision_ts || NA) +
+        " - age " + (h.last_decision_age_s == null ? NA : h.last_decision_age_s + " s") +
+        " - checked " + esc(h.checked_at) + "</div>"
+      : "<div class='ok'>" + esc(h.message) + "</div><div class='muted'>pid " + esc(h.pid || NA) +
+        " - last decision " + esc(h.last_decision_ts || NA) + "</div>";
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
+async function loadPositions() {
+  const host = document.getElementById("positions"); if (!host) return;
+  try {
+    const p = (await getJson("/api/positions")).body;
+    if (!p.available) { host.textContent = esc(p.reason || NA); return; }
+    if (!p.positions.length) { host.textContent = "no open position (measured: the trades file has no open trade)"; return; }
+    host.innerHTML = "<table><thead><tr><th>pair</th><th>direction</th><th>entry</th><th>now</th><th>pnl %</th><th>pnl EUR</th><th>held (h)</th><th>reason</th></tr></thead><tbody>" +
+      p.positions.map(function (x) {
+        const cls = x.pnl_pct == null ? "" : (x.pnl_pct >= 0 ? "ok" : "bad");
+        return "<tr><td>" + esc(x.pair) + "</td><td>" + esc(x.direction) + "</td><td>" + num(x.entry_price) +
+          "</td><td>" + num(x.current_price) + "</td><td class='" + cls + "'>" + pct(x.pnl_pct) +
+          "</td><td class='" + cls + "'>" + num(x.pnl_eur) + "</td><td>" + num(x.held_hours, 1) +
+          "</td><td>" + esc(x.entry_reason) + "</td></tr>";
+      }).join("") + "</tbody></table><div class='muted'>" + esc(p.eur_note || "") + " - " + esc(p.positions[0].pnl_note || "") + "</div>";
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
+async function loadAgent() {
+  const host = document.getElementById("agent"); if (!host) return;
+  try {
+    const a = (await getJson("/api/agent")).body;
+    if (!a.available) { host.textContent = esc(a.reason || NA); return; }
+    const rows = (a.proposals || []).slice(0, 10).map(function (x) {
+      const pending = x.status === "pending";
+      return "<tr><td>" + esc(String(x.ts).slice(0, 19)) + "</td><td>" + esc(x.action) + " " + esc(x.pair) +
+        "</td><td>" + esc(x.strategy) + "</td><td>" + esc(x.status) + "</td><td>" + esc(x.consensus) + "/" + esc(x.consensus_needed) +
+        "</td><td>" + esc(x.reason) + (x.reject_reason ? "<div class='warn'>" + esc(x.reject_reason) + "</div>" : "") +
+        (pending ? "<div><button onclick='decideAgent(" + x.id + ", true)'>Approve</button>" +
+          "<button onclick='decideAgent(" + x.id + ", false)'>Reject</button></div>" : "") + "</td></tr>";
+    }).join("");
+    host.innerHTML = (a.pending && a.pending.length ? "<div class='warn'>" + a.pending.length + " pending proposal(s): approve or reject above</div>" : "") +
+      (rows ? "<table><thead><tr><th>time</th><th>action</th><th>strategy</th><th>status</th><th>consensus</th><th>reason</th></tr></thead><tbody>" + rows + "</tbody></table>"
+        : "no proposal yet. Run nottra-quant agent.");
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
+async function decideAgent(id, approved) {
+  const out = document.getElementById("out");
+  try {
+    const data = await postJson("/api/agent-decide", {id: id, approved: approved, reason: approved ? "" : "rejected on the dashboard"});
+    if (out) out.textContent = "proposal " + id + ": " + (data.ok ? "done" : "not executed") + " - " + (data.reason || "");
+  } catch (err) { if (out) out.textContent = "proposal " + id + " failed: " + err.message; }
+  loadAgent(); loadPositions();
+}
+async function loadDecisionLog() {
+  const host = document.getElementById("decision-log"); if (!host) return;
+  const strategy = (document.getElementById("decision-strategy") || {}).value || "";
+  const outcome = (document.getElementById("decision-outcome") || {}).value || "";
+  const query = "?limit=100" + (strategy ? "&strategy=" + encodeURIComponent(strategy) : "") + (outcome ? "&outcome=" + encodeURIComponent(outcome) : "");
+  try {
+    const payload = (await getJson("/api/decisions-log" + query)).body;
+    if (!payload.available) { host.textContent = esc(payload.reason || NA); return; }
+    const select = document.getElementById("decision-strategy");
+    if (select && select.options.length <= 1) {
+      (payload.strategies || []).forEach(function (name) {
+        if (name === "non disponibile") return;
+        const option = document.createElement("option"); option.value = name; option.textContent = name; select.appendChild(option);
+      });
+    }
+    if (!payload.records.length) { host.textContent = "no decision matches this filter"; return; }
+    host.innerHTML = "<table><thead><tr><th>time</th><th>pair</th><th>strategy</th><th>signal</th><th>price</th><th>risk</th><th>outcome</th><th>reason</th></tr></thead><tbody>" +
+      payload.records.map(function (r) {
+        return "<tr><td>" + esc(String(r.ts).slice(0, 19)) + "</td><td>" + esc(r.pair) + "</td><td>" + esc(r.strategy) +
+          "</td><td>" + esc(r.signal) + "</td><td>" + num(r.price) + "</td><td>" +
+          (r.blocked_by_risk ? "<span class='bad'>blocked: " + esc((r.risk_block || {}).reason || "") + "</span>" : "allowed") +
+          "</td><td>" + esc(r.outcome || "open") + (r.outcome_pct == null ? "" : " " + pct(r.outcome_pct)) +
+          "</td><td>" + esc(r.reason) + "</td></tr>";
+      }).join("") + "</tbody></table>";
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
+function drawSimpleChart(canvasId, points, key, color) {
+  const canvas = document.getElementById(canvasId); if (!canvas) return;
+  const ctx = canvas.getContext("2d"); ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const values = (points || []).map(function (p) { return p[key]; }).filter(function (v) { return v != null; });
+  ctx.fillStyle = "#8b949e"; ctx.font = "12px sans-serif";
+  if (!values.length) { ctx.fillText("non disponibile: no measured points", 10, 24); return; }
+  let lo = Math.min.apply(null, values.concat([0])), hi = Math.max.apply(null, values);
+  if (hi === lo) { hi += 1; lo -= 1; }
+  ctx.strokeStyle = "#30363d";
+  for (let g = 0; g <= 4; g++) { const y = 10 + g * (canvas.height - 20) / 4; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
+  let started = false;
+  points.forEach(function (p, i) {
+    if (p[key] == null) return;
+    const x = points.length > 1 ? i * (canvas.width - 4) / (points.length - 1) + 2 : 2;
+    const y = canvas.height - 10 - (p[key] - lo) / (hi - lo) * (canvas.height - 20);
+    if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+}
+async function loadCharts() {
+  try {
+    const charts = (await getJson("/api/charts")).body;
+    const exposure = charts.exposure || {};
+    drawSimpleChart("exposure-chart", exposure.series || [], "exposure_pct", "#58a6ff");
+    const em = document.getElementById("exposure-meta");
+    if (em) em.textContent = exposure.available ? (exposure.series || []).length + " points - blue exposure % of equity" : esc(exposure.reason || NA);
+    const results = charts.trade_results || {};
+    const hist = (results.results || []).map(function (v, i) { return {i: i, value: v}; });
+    drawSimpleChart("results-chart", hist, "value", "#3fb950");
+    const rm = document.getElementById("results-meta");
+    if (rm) rm.textContent = results.available ? results.count + " closed trades - green EUR result per trade, in order" : esc(results.reason || NA);
+  } catch (err) {
+    const em = document.getElementById("exposure-meta");
+    if (em) em.textContent = NA + ": " + err;
+  }
+}
+async function loadLimitsView() {
+  try {
+    const limits = (await getJson("/api/limits")).body;
+    if (limits.available) {
+      document.getElementById("limit-daily").value = limits.max_daily_loss_pct;
+      document.getElementById("limit-drawdown").value = limits.max_drawdown_pct;
+      document.getElementById("limit-stake").value = limits.max_stake_pct;
+    }
+    const note = document.getElementById("limits-note");
+    if (note) note.textContent = limits.available ? ("current limits from " + limits.path) : esc(limits.reason || NA);
+  } catch (err) { /* the limits form stays empty and says nothing false */ }
+}
+async function saveLimits() {
+  const out = document.getElementById("limits-out");
+  const body = {
+    max_daily_loss_pct: document.getElementById("limit-daily").value,
+    max_drawdown_pct: document.getElementById("limit-drawdown").value,
+    max_stake_pct: document.getElementById("limit-stake").value,
+    confirm: false
+  };
+  try {
+    await postJson("/api/limits", body);
+  } catch (err) {
+    if (out) out.textContent = "first step: " + err.message;
+  }
+  if (!confirm("Save these protection limits? They apply at once.")) {
+    if (out) out.textContent = "not saved: confirmation declined";
+    return;
+  }
+  body.confirm = true;
+  try {
+    const data = await postJson("/api/limits", body);
+    if (out) out.textContent = "saved: " + JSON.stringify(data.limits || data);
+  } catch (err) { if (out) out.textContent = "not saved: " + err.message; }
+  refresh();
+}
+async function toggleStrategy(name, on) {
+  const out = document.getElementById("out");
+  try {
+    const data = await postJson("/api/strategy-switch", {name: name, on: on});
+    if (out) out.textContent = "strategy " + name + ": " + (data.on ? "on" : "off");
+  } catch (err) { if (out) out.textContent = "strategy switch failed: " + err.message; }
+  loadStrategies2();
+}
+async function loadStrategies2() {
+  const host = document.getElementById("strategies");
+  if (!host) return;
+  try {
+    const body = (await getJson("/api/strategies")).body;
+    if (!body.available) { host.textContent = esc(body.reason || NA); return; }
+    const rows = (body.strategies || []).map(function (s) {
+      const on = body.switches && body.switches[s.name] !== false;
+      const label = s.label || s.name;
+      const metrics = s.metrics || s;
+      return "<tr><td>" + esc(label) + "</td><td>" + esc(s.name) + "</td><td>" + esc(metrics.trades) +
+        "</td><td>" + pct(metrics.total_return_pct) + "</td><td>" + num(metrics.profit_factor) +
+        "</td><td>" + pct(metrics.max_drawdown_pct) + "</td><td>" +
+        (metrics.win_rate == null ? NA : (metrics.win_rate * 100).toFixed(1) + "%") + "</td><td>" +
+        (on ? "<span class='ok'>on</span> <button class='switch-btn' data-name='" + esc(s.name) + "' data-on='false'>Stop</button>"
+             : "<span class='warn'>off</span> <button class='switch-btn' data-name='" + esc(s.name) + "' data-on='true'>Start</button>") +
+        "</td></tr>";
+    }).join("");
+    host.innerHTML = "<table><thead><tr><th>strategy</th><th>name</th><th>trades</th><th>return</th><th>profit factor</th><th>max drawdown</th><th>win rate</th><th>state</th></tr></thead><tbody>" + rows + "</tbody></table>";
+    host.querySelectorAll(".switch-btn").forEach(function (b) {
+      b.addEventListener("click", function () { toggleStrategy(b.dataset.name, b.dataset.on === "true"); });
+    });
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
 async function refresh() {
-  loadStrategies();
+  loadStrategies2(); loadHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -802,7 +1559,10 @@ async function refresh() {
     (p.note ? " - " + p.note : "") +
     (Object.keys(p.errors || {}).length ? " - errors: " + JSON.stringify(p.errors) : "");
 
+  const updated = document.getElementById("updated-at");
+  if (updated) updated.textContent = new Date().toISOString();
   const risk = (await getJson("/api/risk")).body;
+  drawBars(document.getElementById("risk-bars"), (await getJson("/api/risk-bars")).body);
   const halted = risk.halted
     ? '<div class="bad">HALTED: ' + esc(risk.halt_reason || "no reason stored") + "</div>"
     : (risk.paused
@@ -942,7 +1702,7 @@ async function act(name) {
 }
 document.getElementById("token").value = localStorage.getItem("nottra-token") || "";
 refresh();
-setInterval(refresh, 10000);
+setInterval(refresh, 5000);
 </script>
 </body>
 </html>
@@ -1012,7 +1772,30 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     return
                 self._json(200, equity_history.load_history(window))
             elif path == "/api/strategies":
-                self._json(200, strategies_lab())
+                self._json(200, strategies_with_state())
+            elif path == "/api/positions":
+                self._json(200, cached_positions())
+            elif path == "/api/risk-bars":
+                self._json(200, risk_bars())
+            elif path == "/api/decisions-log":
+                strategy_filter = (query.get("strategy") or [None])[0]
+                outcome_filter = (query.get("outcome") or [None])[0]
+                limit_value = int((query.get("limit") or ["100"])[0])
+                self._json(200, decision_records(limit=limit_value, strategy=strategy_filter, outcome=outcome_filter))
+            elif path == "/api/charts":
+                self._json(200, charts_payload())
+            elif path == "/api/agent":
+                self._json(200, agent_proposals())
+            elif path == "/api/agent-memory":
+                self._json(200, agent_memory())
+            elif path == "/api/limits":
+                self._json(200, limit_values())
+            elif path == "/api/health":
+                self._json(200, process_health())
+            elif path == "/api/export/decisions.csv":
+                self._send(200, decisions_csv(), "text/csv; charset=utf-8")
+            elif path == "/api/export/equity.csv":
+                self._send(200, equity_csv(), "text/csv; charset=utf-8")
             elif path == "/api/supervisor":
                 self._json(200, get_supervisor().state())
             elif path == "/api/news":
@@ -1029,30 +1812,72 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._json(403, {"error": "local access only"})
             return
         path = urlparse(self.path).path
-        if path != "/api/action":
-            self._json(404, {"error": f"no route {path}"})
-            return
         length = int(self.headers.get("Content-Length") or 0)
         try:
             payload = json.loads(self.rfile.read(length) or b"{}")
         except ValueError:
             self._json(400, {"error": "body must be JSON"})
             return
-        action = str(payload.get("action", ""))
-        if action not in ACTIONS:
-            self._json(400, {"error": f"unknown action: {action}"})
-            return
+        if path == "/api/action":
+            action = str(payload.get("action", ""))
+            if action not in ACTIONS:
+                self._json(400, {"error": f"unknown action: {action}"})
+                return
         expected = getattr(self.server, "token", "") or tokenstore.read_token()
         provided = self._provided_token(payload)
         if not tokenstore.token_ok(provided, expected):
             tokenstore.audit(
                 "action_denied",
-                f"action={action} from {self.client_address[0]} (token missing or wrong)",
+                f"route={path} from {self.client_address[0]} (token missing or wrong)",
             )
             self._json(401, {"error": "unauthorized: local token required for commands"})
             return
-        tokenstore.audit("action_allowed", f"action={action} from {self.client_address[0]}")
-        self._json(200, run_action(action))
+        tokenstore.audit("action_allowed", f"route={path} from {self.client_address[0]}")
+        if path == "/api/action":
+            action = str(payload.get("action", ""))
+            if action not in ACTIONS:
+                self._json(400, {"error": f"unknown action: {action}"})
+                return
+            self._json(200, run_action(action))
+            return
+        if path == "/api/strategy-switch":
+            name = str(payload.get("name", ""))
+            on = bool(payload.get("on"))
+            result = agent_mod.set_switch(name, on, STRATEGY_SWITCHES)
+            self._json(200 if result.get("ok") else 400, result)
+            return
+        if path == "/api/agent-decide":
+            proposal_id = int(payload.get("id") or 0)
+            approved = bool(payload.get("approved"))
+            reason = str(payload.get("reason", ""))
+            log = agent_mod.ProposalLog(PROPOSALS_DB)
+            try:
+                decided = log.decide(proposal_id, approved, reason)
+            finally:
+                log.close()
+            if decided is None:
+                self._json(404, {"error": f"proposal {proposal_id} not found"})
+                return
+            if approved and decided.status == "approved":
+                executed = agent_mod.execute_approved(
+                    proposal_id,
+                    proposals_path=PROPOSALS_DB,
+                    broker_state_path=AGENT_STATE_PATH,
+                )
+                self._json(200, {"ok": executed.get("ok"), "reason": executed.get("reason"), "proposal": (executed.get("proposal") or decided.as_dict())})
+                return
+            self._json(200, {"ok": True, "proposal": decided.as_dict()})
+            return
+        if path == "/api/limits":
+            result = update_limits(
+                daily_pct=_to_float(payload.get("max_daily_loss_pct")),
+                drawdown_pct=_to_float(payload.get("max_drawdown_pct")),
+                stake_pct=_to_float(payload.get("max_stake_pct")),
+                confirm=bool(payload.get("confirm")),
+            )
+            self._json(200 if result.get("ok") else 400, result)
+            return
+        self._json(404, {"error": f"no route {path}"})
 
 
 def make_server(
