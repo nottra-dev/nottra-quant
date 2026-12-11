@@ -1,0 +1,468 @@
+{
+  "method": "Entry rule events on the training window, outcome simulated with the same stop, take profit and holding limit as the engine, monotone calibrator fit on train only, Brier score and gate measured on the later test window.",
+  "stop": 0.05,
+  "take": 0.1,
+  "max_hold_candles": 168,
+  "pairs": [
+    "BTC/USDT",
+    "ETH/USDT"
+  ],
+  "folds": [
+    {
+      "params": {
+        "ema_fast": 50,
+        "ema_slow": 200,
+        "atr_min_pct": 0.5,
+        "atr_max_pct": 6.0,
+        "rsi_max": 70.0,
+        "rsi_exit": 75.0
+      },
+      "train_events": 1911,
+      "train_win_rate_pct": 56.67,
+      "calibrator": {
+        "edges": [
+          7.103911
+        ],
+        "probabilities": [
+          0.5666434054431263,
+          0.5669456066945606
+        ],
+        "base_rate": 0.5667189952904239
+      },
+      "train_evaluation": {
+        "test_events": 1911,
+        "test_wins": 1083,
+        "brier_base_rate": 0.245549,
+        "brier_calibrated": 0.245548,
+        "improved": true,
+        "gate": 0.5,
+        "kept_events": 1911,
+        "kept_wins": 1083,
+        "skipped_events": 0,
+        "skipped_wins": 0,
+        "skipped_wins_pct": null,
+        "kept_win_rate_pct": 56.67
+      },
+      "test": {
+        "test_events": 1271,
+        "test_wins": 414,
+        "brier_base_rate": 0.277706,
+        "brier_calibrated": 0.277687,
+        "improved": true,
+        "gate": 0.5,
+        "kept_events": 1271,
+        "kept_wins": 414,
+        "skipped_events": 0,
+        "skipped_wins": 0,
+        "skipped_wins_pct": null,
+        "kept_win_rate_pct": 32.57
+      },
+      "pair": "BTC/USDT",
+      "fold": 0,
+      "train_start": "2023-06-01T00:00:00+00:00",
+      "test_start": "2024-02-26T00:00:00+00:00",
+      "test_end": "2024-08-24T00:00:00+00:00"
+    },
+    {
+      "params": {
+        "ema_fast": 50,
+        "ema_slow": 200,
+        "atr_min_pct": 0.5,
+        "atr_max_pct": 6.0,
+        "rsi_max": 70.0,
+        "rsi_exit": 75.0
+      },
+      "train_events": 2200,
+      "train_win_rate_pct": 42.09,
+      "calibrator": {
+        "edges": [
+          6.858321
+        ],
+        "probabilities": [
+          0.4066666666666667,
+          0.4636363636363636
+        ],
+        "base_rate": 0.4209090909090909
+      },
+      "train_evaluation": {
+        "test_events": 2200,
+        "test_wins": 926,
+        "brier_base_rate": 0.243745,
+        "brier_calibrated": 0.243159,
+        "improved": true,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 2200,
+        "skipped_wins": 926,
+        "skipped_wins_pct": 42.09,
+        "kept_win_rate_pct": null
+      },
+      "test": {
+        "test_events": 1520,
+        "test_wins": 753,
+        "brier_base_rate": 0.255527,
+        "brier_calibrated": 0.254159,
+        "improved": true,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 1520,
+        "skipped_wins": 753,
+        "skipped_wins_pct": 49.54,
+        "kept_win_rate_pct": null
+      },
+      "pair": "BTC/USDT",
+      "fold": 1,
+      "train_start": "2023-11-28T00:00:00+00:00",
+      "test_start": "2024-08-24T00:00:00+00:00",
+      "test_end": "2025-02-20T00:00:00+00:00"
+    },
+    {
+      "params": {
+        "ema_fast": 50,
+        "ema_slow": 200,
+        "atr_min_pct": 0.5,
+        "atr_max_pct": 6.0,
+        "rsi_max": 70.0,
+        "rsi_exit": 75.0
+      },
+      "train_events": 2079,
+      "train_win_rate_pct": 44.83,
+      "calibrator": {
+        "edges": [
+          6.636121
+        ],
+        "probabilities": [
+          0.37884615384615383,
+          0.48747591522157996,
+          0.5480769230769231
+        ],
+        "base_rate": 0.4482924482924483
+      },
+      "train_evaluation": {
+        "test_events": 2079,
+        "test_wins": 932,
+        "brier_base_rate": 0.247326,
+        "brier_calibrated": 0.245845,
+        "improved": true,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 2079,
+        "skipped_wins": 932,
+        "skipped_wins_pct": 44.83,
+        "kept_win_rate_pct": null
+      },
+      "test": {
+        "test_events": 1058,
+        "test_wins": 562,
+        "brier_base_rate": 0.255899,
+        "brier_calibrated": 0.265165,
+        "improved": false,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 1058,
+        "skipped_wins": 562,
+        "skipped_wins_pct": 53.12,
+        "kept_win_rate_pct": null
+      },
+      "pair": "BTC/USDT",
+      "fold": 2,
+      "train_start": "2024-05-26T00:00:00+00:00",
+      "test_start": "2025-02-20T00:00:00+00:00",
+      "test_end": "2025-08-19T00:00:00+00:00"
+    },
+    {
+      "params": {
+        "ema_fast": 50,
+        "ema_slow": 200,
+        "atr_min_pct": 0.5,
+        "atr_max_pct": 6.0,
+        "rsi_max": 70.0,
+        "rsi_exit": 75.0
+      },
+      "train_events": 1623,
+      "train_win_rate_pct": 42.7,
+      "calibrator": {
+        "edges": [
+          5.36589
+        ],
+        "probabilities": [
+          0.3645320197044335,
+          0.39408866995073893,
+          0.41728395061728396,
+          0.5320197044334976
+        ],
+        "base_rate": 0.4269870609981516
+      },
+      "train_evaluation": {
+        "test_events": 1623,
+        "test_wins": 693,
+        "brier_base_rate": 0.244669,
+        "brier_calibrated": 0.246325,
+        "improved": false,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 1623,
+        "skipped_wins": 693,
+        "skipped_wins_pct": 42.7,
+        "kept_win_rate_pct": null
+      },
+      "test": {
+        "test_events": 465,
+        "test_wins": 115,
+        "brier_base_rate": 0.218432,
+        "brier_calibrated": 0.202971,
+        "improved": true,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 465,
+        "skipped_wins": 115,
+        "skipped_wins_pct": 24.73,
+        "kept_win_rate_pct": null
+      },
+      "pair": "BTC/USDT",
+      "fold": 3,
+      "train_start": "2024-11-22T00:00:00+00:00",
+      "test_start": "2025-08-19T00:00:00+00:00",
+      "test_end": "2026-02-15T00:00:00+00:00"
+    },
+    {
+      "params": {
+        "ema_fast": 50,
+        "ema_slow": 200,
+        "atr_min_pct": 0.5,
+        "atr_max_pct": 6.0,
+        "rsi_max": 70.0,
+        "rsi_exit": 75.0
+      },
+      "train_events": 1979,
+      "train_win_rate_pct": 53.82,
+      "calibrator": {
+        "edges": [
+          6.455502
+        ],
+        "probabilities": [
+          0.503030303030303,
+          0.5498652291105122
+        ],
+        "base_rate": 0.5381505811015664
+      },
+      "train_evaluation": {
+        "test_events": 1979,
+        "test_wins": 1065,
+        "brier_base_rate": 0.248545,
+        "brier_calibrated": 0.249784,
+        "improved": false,
+        "gate": 0.5,
+        "kept_events": 1979,
+        "kept_wins": 1065,
+        "skipped_events": 0,
+        "skipped_wins": 0,
+        "skipped_wins_pct": null,
+        "kept_win_rate_pct": 53.82
+      },
+      "test": {
+        "test_events": 1155,
+        "test_wins": 268,
+        "brier_base_rate": 0.271902,
+        "brier_calibrated": 0.259648,
+        "improved": true,
+        "gate": 0.5,
+        "kept_events": 1155,
+        "kept_wins": 268,
+        "skipped_events": 0,
+        "skipped_wins": 0,
+        "skipped_wins_pct": null,
+        "kept_win_rate_pct": 23.2
+      },
+      "pair": "ETH/USDT",
+      "fold": 0,
+      "train_start": "2023-06-01T00:00:00+00:00",
+      "test_start": "2024-02-26T00:00:00+00:00",
+      "test_end": "2024-08-24T00:00:00+00:00"
+    },
+    {
+      "params": {
+        "ema_fast": 50,
+        "ema_slow": 200,
+        "atr_min_pct": 0.5,
+        "atr_max_pct": 6.0,
+        "rsi_max": 70.0,
+        "rsi_exit": 75.0
+      },
+      "train_events": 2249,
+      "train_win_rate_pct": 39.35,
+      "calibrator": {
+        "edges": [
+          6.986594
+        ],
+        "probabilities": [
+          0.24733096085409254,
+          0.35765124555160144,
+          0.48444444444444446
+        ],
+        "base_rate": 0.3935082258781681
+      },
+      "train_evaluation": {
+        "test_events": 2249,
+        "test_wins": 885,
+        "brier_base_rate": 0.23866,
+        "brier_calibrated": 0.250344,
+        "improved": false,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 2249,
+        "skipped_wins": 885,
+        "skipped_wins_pct": 39.35,
+        "kept_win_rate_pct": null
+      },
+      "test": {
+        "test_events": 1451,
+        "test_wins": 494,
+        "brier_base_rate": 0.22736,
+        "brier_calibrated": 0.228882,
+        "improved": false,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 1451,
+        "skipped_wins": 494,
+        "skipped_wins_pct": 34.05,
+        "kept_win_rate_pct": null
+      },
+      "pair": "ETH/USDT",
+      "fold": 1,
+      "train_start": "2023-11-28T00:00:00+00:00",
+      "test_start": "2024-08-24T00:00:00+00:00",
+      "test_end": "2025-02-20T00:00:00+00:00"
+    },
+    {
+      "params": {
+        "ema_fast": 50,
+        "ema_slow": 200,
+        "atr_min_pct": 0.5,
+        "atr_max_pct": 6.0,
+        "rsi_max": 70.0,
+        "rsi_exit": 75.0
+      },
+      "train_events": 1784,
+      "train_win_rate_pct": 30.38,
+      "calibrator": {
+        "edges": [
+          6.214173
+        ],
+        "probabilities": [
+          0.28699551569506726,
+          0.3004484304932735,
+          0.34080717488789236
+        ],
+        "base_rate": 0.3038116591928251
+      },
+      "train_evaluation": {
+        "test_events": 1784,
+        "test_wins": 542,
+        "brier_base_rate": 0.21151,
+        "brier_calibrated": 0.211466,
+        "improved": true,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 1784,
+        "skipped_wins": 542,
+        "skipped_wins_pct": 30.38,
+        "kept_win_rate_pct": null
+      },
+      "test": {
+        "test_events": 1847,
+        "test_wins": 929,
+        "brier_base_rate": 0.289658,
+        "brier_calibrated": 0.294379,
+        "improved": false,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 1847,
+        "skipped_wins": 929,
+        "skipped_wins_pct": 50.3,
+        "kept_win_rate_pct": null
+      },
+      "pair": "ETH/USDT",
+      "fold": 2,
+      "train_start": "2024-05-26T00:00:00+00:00",
+      "test_start": "2025-02-20T00:00:00+00:00",
+      "test_end": "2025-08-19T00:00:00+00:00"
+    },
+    {
+      "params": {
+        "ema_fast": 50,
+        "ema_slow": 200,
+        "atr_min_pct": 0.5,
+        "atr_max_pct": 6.0,
+        "rsi_max": 70.0,
+        "rsi_exit": 75.0
+      },
+      "train_events": 2493,
+      "train_win_rate_pct": 39.71,
+      "calibrator": {
+        "edges": [
+          6.301778
+        ],
+        "probabilities": [
+          0.36684491978609624,
+          0.48796147672552165
+        ],
+        "base_rate": 0.3971119133574007
+      },
+      "train_evaluation": {
+        "test_events": 2493,
+        "test_wins": 990,
+        "brier_base_rate": 0.239414,
+        "brier_calibrated": 0.236706,
+        "improved": true,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 2493,
+        "skipped_wins": 990,
+        "skipped_wins_pct": 39.71,
+        "kept_win_rate_pct": null
+      },
+      "test": {
+        "test_events": 882,
+        "test_wins": 177,
+        "brier_base_rate": 0.198993,
+        "brier_calibrated": 0.207227,
+        "improved": false,
+        "gate": 0.5,
+        "kept_events": 0,
+        "kept_wins": 0,
+        "skipped_events": 882,
+        "skipped_wins": 177,
+        "skipped_wins_pct": 20.07,
+        "kept_win_rate_pct": null
+      },
+      "pair": "ETH/USDT",
+      "fold": 3,
+      "train_start": "2024-11-22T00:00:00+00:00",
+      "test_start": "2025-08-19T00:00:00+00:00",
+      "test_end": "2026-02-15T00:00:00+00:00"
+    }
+  ],
+  "summary": {
+    "fold_pair_combinations": 8,
+    "with_test_events": 8,
+    "brier_improved": 4,
+    "test_events": 9649,
+    "test_wins": 3712,
+    "kept_events": 2426,
+    "skipped_events": 7223,
+    "kept_win_rate_pct": 28.11,
+    "skipped_win_rate_pct": 41.95
+  }
+}

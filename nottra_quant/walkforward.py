@@ -33,6 +33,8 @@ RESULTS_DIR = ROOT / "user_data" / "backtest_results"
 DATA_DIR = ROOT / "user_data" / "data" / "coinbase"
 
 STRATEGIES = ["TrendVol", "MeanRevRegime", "BuyHold"]
+# Extra strategies that only run when asked, so the main study stays comparable.
+EXTRA_STRATEGIES = ["TrendRegime", "TrendFreqAI"]
 
 GRIDS: dict[str, list[dict[str, Any]]] = {
     "TrendVol": [
@@ -41,6 +43,13 @@ GRIDS: dict[str, list[dict[str, Any]]] = {
         {"ema_fast": 50, "ema_slow": 100},
         {"ema_fast": 50, "ema_slow": 200},
     ],
+    "TrendRegime": [
+        {"ema_fast": 20, "ema_slow": 100},
+        {"ema_fast": 20, "ema_slow": 200},
+        {"ema_fast": 50, "ema_slow": 100},
+        {"ema_fast": 50, "ema_slow": 200},
+    ],
+    "TrendFreqAI": [{}],
     "MeanRevRegime": [
         {"rsi_buy": 25, "adx_max": 20},
         {"rsi_buy": 25, "adx_max": 25},
@@ -120,6 +129,7 @@ def _run_backtest(
     timerange: str,
     start_balance: float,
     name: str,
+    freqai: bool = False,
 ) -> dict[str, Any]:
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     out_dir = RESULTS_DIR / name
@@ -131,6 +141,7 @@ def _run_backtest(
         "params": params,
         "timerange": timerange,
         "start_balance": start_balance,
+        "freqai": freqai,
     }
     if (
         os.environ.get("NOTTRA_RESUME") == "1"
@@ -175,6 +186,15 @@ def _run_backtest(
         "--cache",
         "none",
     ]
+    if freqai:
+        command.extend(
+            [
+                "--config",
+                str(ROOT / "configs" / "freqai.json"),
+                "--freqaimodel",
+                "NottraGradientModel",
+            ]
+        )
     completed = subprocess.run(
         command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=900, check=False
     )
@@ -218,8 +238,10 @@ def run_walkforward(
     train_days: int = 270,
     test_days: int = 180,
     count: int = 4,
+    strategies: list[str] | None = None,
 ) -> dict[str, Any]:
     folds = make_folds(start, end, train_days, test_days, count)
+    strategies = strategies or STRATEGIES
     output: dict[str, Any] = {
         "generated_at": datetime.now(UTC).isoformat(),
         "timeframe": TIMEFRAME,
@@ -232,7 +254,7 @@ def run_walkforward(
         "folds": [asdict(f) for f in folds],
         "strategies": {},
     }
-    for strategy in STRATEGIES:
+    for strategy in strategies:
         balance = START_BALANCE
         all_trades: list[Trade] = []
         fold_records: list[dict[str, Any]] = []
@@ -249,6 +271,7 @@ def run_walkforward(
                     fold.train_range,
                     START_BALANCE,
                     f"{strategy}_f{fold.index}_train",
+                    freqai=strategy == "TrendFreqAI",
                 )
                 metrics = result_summary(stats, START_BALANCE, train_start, train_end)
                 candidates.append((params, metrics))
@@ -259,6 +282,7 @@ def run_walkforward(
                 fold.test_range,
                 balance,
                 f"{strategy}_f{fold.index}_test",
+                freqai=strategy == "TrendFreqAI",
             )
             test_metrics = result_summary(test_stats, balance, test_start, test_end)
             test_trades = [Trade.from_freqtrade(t) for t in test_stats.get("trades", [])]

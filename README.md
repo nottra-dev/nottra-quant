@@ -15,6 +15,12 @@ costs.** Buy & hold with the whole balance returned +33.85% in the same period.
 This is research, not a system to make money. Past results do not guarantee
 future results.
 
+Phase 2 adds a learning loop on paper trading. It did not turn a loss into a
+gain: the FreqAI model returned **-16.85%** and the trend strategy with a
+regime filter returned **-18.33%**. The plain trend rules (-11.15%) and
+buy & hold (+10.21% on the same 20% stake) both did better. The numbers are in
+[Phase 2](#phase-2-learning-from-paper-trading).
+
 **Paper trading and backtest only.** There is no live trading code, no exchange
 order endpoint, and no API key. The Freqtrade configuration runs in `dry_run`
 mode and the exchange credentials are empty strings. The author is 17 years old
@@ -33,6 +39,13 @@ and cannot trade with real money, so the system is built to stay simulated.
   trades that Freqtrade recorded out of sample.
 - Runs a Freqtrade dry run with a persistent SQLite state, so a paper cycle can
   be inspected after the process stops.
+- Logs every paper decision (enter, exit, hold) to SQLite, with the reason and
+  the outcome once the trade closes.
+- Calibrates the entry signal on past windows only, then checks it on the next
+  window, and reports the gate as bad when the gate is bad.
+- Trains a small FreqAI model locally and compares it with the fixed rules and
+  with buy & hold on the same folds.
+- Writes a weekly review from the stored data.
 
 ## Results
 
@@ -66,6 +79,117 @@ The numbers are in [reports/report.md](reports/report.md) and
 
 Out-of-sample means out of the parameter search. It does not mean the result
 will repeat. If a strategy lost money after costs, the table says so.
+
+## Phase 2: learning from paper trading
+
+The system now learns from paper trading. It stays dry-run: no exchange key, no
+order endpoint. It also stays honest. The learning made the result worse, and
+the tables say so.
+
+| Out of sample, 4 folds, 2024-02-26 to 2026-02-15 | Trades | Return | Profit factor | Max drawdown |
+|---|---|---|---|---|
+| Trend following, fixed rules | 156 | -11.15% | 0.81 | 14.86% |
+| Trend following + regime gate | 157 | -18.33% | 0.67 | 20.16% |
+| FreqAI model | 387 | -16.85% | 0.71 | 20.10% |
+| Buy & hold baseline (20% stake) | 4 | +10.21% | 2.05 | 8.07% |
+| Buy & hold, whole balance | 1 | +33.85% | n/a | n/a |
+
+**Every active strategy lost money. Buy & hold won. The regime gate made the
+trend strategy worse, and the FreqAI model lost more than the fixed rules.**
+The full table is in [reports/comparison.md](reports/comparison.md).
+
+### 1. Decision log
+
+`nottra_quant/decisions.py` writes every decision to SQLite: `enter`, `exit` or
+`hold`, with timestamp, pair, price, the indicators used, the reason and, when
+the trade closes, the outcome in percent. A unique index on (timestamp, pair)
+makes the writer idempotent. The log is off by default; `NOTTRA_LOG_DECISIONS=1`
+turns it on and `NOTTRA_DECISIONS_DB` sets the file.
+
+A real dry run on 2026-12-10 wrote this log in `paper/decisions.sqlite`:
+
+```
+decisions          {enter: 8, exit: 13}
+entries_by_outcome {loss: 5, win: 3}
+mean_outcome_pct   -0.0199
+first_ts           2026-12-10T20:04:00+00:00
+last_ts            2026-12-10T20:24:00+00:00
+```
+
+### 2. Honest learning loop
+
+`nottra_quant/learning.py`. For every fold:
+
+1. take the entry rule events in the training window only;
+2. simulate each one with the same stop (5%), take profit (10%) and holding
+   limit (168 candles) as the engine, and label it win or loss;
+3. fit a monotone calibrator (pool adjacent violators, 4 bins of the signal
+   score) from score to win probability, on the training window only;
+4. apply it to the next test window, which is later in time, and compare the
+   Brier score with the plain base rate.
+
+No step reads the future. The test window never touches the fit.
+
+Real result from `reports/learning.json`, 8 pair-fold combinations:
+
+- 8 of 8 windows had test events, 9,649 test entries in total;
+- the calibrated score beat the base rate in **4 of 8** windows: a coin flip;
+- the probability gate at 0.5 kept 2,426 entries that win **28.11%** of the
+  time and skipped 7,223 that win **41.95%** of the time.
+
+So the learned gate selects *worse* entries than the ones it throws away. The
+repository does not use it to filter entries, and does not claim that it works.
+
+### 3. FreqAI, local and free
+
+`strategies/TrendFreqAI.py` and `freqai_models/NottraGradientModel.py`, a
+scikit-learn `HistGradientBoostingRegressor` wrapped for FreqAI. The model
+trains on this machine on the training window and predicts the return of the
+next 24 candles. The strategy enters when the prediction is above the round trip
+cost (0.30%) and the market is calm. No paid API, no key, no remote service.
+LightGBM was the first choice; it fails on this machine with
+`OSError: libgomp.so.1`, so the model is gradient boosting from scikit-learn.
+
+`configs/freqai.json` holds the settings: 270 training days, 180 backtest days,
+identifier `nottra-quant-v1`. Freqtrade imports `xgboost` even when the model
+does not use it, so `xgboost` is in `requirements-dev.txt`.
+
+Result: 387 trades, **-16.85%** over the four test windows, profit factor 0.71,
+maximum drawdown 20.10%, win rate 34.6%. Fold by fold: -5.36%, -4.77%, +0.92%,
+-8.59%. The model traded more than the rules (387 against 156) and lost more
+after costs.
+
+### 4. Regime filter, with and without
+
+`nottra_quant/regime.py` measures volatility, candle width and trend strength.
+`TrendRegime` stays out of the market, and leaves an open position, when those
+measures pass a limit. Same folds, same costs, same 270/180 day windows:
+
+| Window | TrendVol, no gate | TrendRegime, gate |
+|---|---|---|
+| Fold 1 | -0.98% | -5.99% |
+| Fold 2 | -1.79% | -2.84% |
+| Fold 3 | -3.34% | -5.02% |
+| Fold 4 | -5.49% | -5.86% |
+
+The gate lost in all four windows. It made 157 trades against 156, so it
+blocked almost nothing, and the entries it blocked were better than the ones it
+kept. That is a measured negative result, not a feature.
+
+### 5. Weekly report
+
+`python -m nottra_quant.cli weekly` reads the decision log, `learning.json` and
+the walk-forward results, then writes `reports/weekly_report.md`: what the
+system saw, what it learned, where it was wrong, what it would change. It never
+invents a number: a missing file becomes a line that says so. The report from
+the dry run says 21 decisions, 8 closed entries, win rate 37.5%, mean -0.02%,
+and it recommends dropping the probability gate, because the gate throws away
+better entries than it keeps.
+
+`tools/ci_smoke.py` runs `learn`, `weekly` and `compare` in CI on a small
+synthetic candle set, so a change that breaks them fails the build. Those
+numbers are synthetic: the step proves that the code runs, not that a strategy
+works.
 
 ## Engine
 
@@ -167,6 +291,24 @@ mkdir -p paper
 
 # 6. Offline paper cycle on cached candles (deterministic harness)
 .venv-linux/bin/python -m nottra_quant.cli paper-cycle --last 2000
+
+# 7. Learning loop: calibrate on the past, score the next window
+.venv-linux/bin/python -m nottra_quant.cli learn
+
+# 8. Read the decision log
+.venv-linux/bin/python -m nottra_quant.cli decisions
+
+# 9. Compare the strategies on the same folds
+.venv-linux/bin/python -m nottra_quant.cli compare
+
+# 10. Weekly review from the log and the stored results
+.venv-linux/bin/python -m nottra_quant.cli weekly
+
+# 11. Regime and FreqAI studies (separate result files)
+.venv-linux/bin/python -m nottra_quant.cli walkforward --strategies TrendRegime \
+  --out reports/walkforward_regime.json
+.venv-linux/bin/python -m nottra_quant.cli walkforward --strategies TrendFreqAI \
+  --out reports/walkforward_freqai.json
 ```
 
 The same steps with Windows PowerShell syntax, if your machine can import
@@ -207,12 +349,20 @@ nottra_quant/
   risk.py          fixed sizing, stop/take, daily and weekly loss stops
   paper.py         offline paper broker with persistent JSON state
   report.py        Markdown/HTML report, CSV trades, equity chart
-  cli.py           data, audit, walkforward, report, paper-cycle, paper-trades
-strategies/        TrendVol, MeanRevRegime, BuyHold, PaperSmoke
-configs/           backtest.json and paper.json (dry_run, no keys)
-tests/             metrics, data, lookahead, risk, paper, report, config, folds
-reports/           walkforward.json, data_integrity.json, report.md, report.html
-.github/workflows/ CI: install, ruff, pytest, report regeneration
+  decisions.py     SQLite log of every enter, exit and hold
+  learning.py      honest calibration loop on past windows only
+  regime.py        volatility, candle width and trend limits
+  weekly.py        weekly review from the log and the stored results
+  compare.py       one table for strategies that ran on the same folds
+  cli.py           data, audit, walkforward, report, decisions, learn, weekly, compare
+strategies/        TrendVol, MeanRevRegime, BuyHold, PaperSmoke, TrendRegime, TrendFreqAI
+freqai_models/     NottraGradientModel, a small scikit-learn model for FreqAI
+configs/           backtest.json, paper.json and freqai.json (dry_run, no keys)
+tools/             ci_smoke.py, the learn/weekly/compare run for CI
+tests/             metrics, data, lookahead, risk, paper, report, config, folds,
+                   decisions, learning, regime, weekly, compare
+reports/           walkforward*.json, learning.json, comparison.md, weekly_report.md
+.github/workflows/ CI: install, ruff, pytest, report, learning smoke run
 ```
 
 ## Method
@@ -306,11 +456,12 @@ Two layers:
 .venv-linux/bin/python -m pytest -q
 ```
 
-Coverage is enforced at 80% by `pyproject.toml`. Measured on 2026-12-10 in WSL
-with Python 3.14.4: **56 tests passed, total coverage 88.21%**, `ruff` clean.
+Coverage is enforced at 80% by `pyproject.toml`. Measured on 2026-12-11 in WSL
+with Python 3.14.4: **80 tests passed, total coverage 88.31%**, `ruff` clean.
 CI (`.github/workflows/ci.yml`) installs the pinned requirements, runs `ruff`,
-runs `pytest`, regenerates the report from the committed walk-forward results
-and uploads `reports/`.
+runs `pytest`, regenerates the report from the committed walk-forward results,
+runs `learn`, `weekly` and `compare` on a synthetic candle set
+(`tools/ci_smoke.py`), and uploads `reports/` and `ci_out/`.
 
 ## Limits
 
@@ -325,6 +476,14 @@ and uploads `reports/`.
 - The dry run is simulated. It does not model exchange outages, partial fills or
   latency.
 - No result is a forecast. The system measures what happened after costs.
+
+- The learning loop found no usable edge: its gate selects entries that win
+  less than the ones it skips. The FreqAI model and the regime gate lost more
+  than the plain rules in this sample.
+- The decision log records the signal candle at its close, not the fill. The
+  outcome comes from the next logged exit of the same pair.
+- FreqAI training is local and small: one model per fold, default scikit-learn
+  settings, no tuning. A different model can give a different result.
 
 ## Licenses
 

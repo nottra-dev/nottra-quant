@@ -8,13 +8,12 @@ are not part of the walk-forward study and say nothing about edge.
 from __future__ import annotations
 
 import talib.abstract as ta
-from freqtrade.strategy import IStrategy
 from pandas import DataFrame
 
-from nottra_quant.strategy_base import PROTECTIONS
+from nottra_quant.strategy_base import PROTECTIONS, NottraStrategy
 
 
-class PaperSmoke(IStrategy):
+class PaperSmoke(NottraStrategy):
     INTERFACE_VERSION = 3
     timeframe = "1m"
     can_short = False
@@ -39,14 +38,26 @@ class PaperSmoke(IStrategy):
         return dataframe
 
     def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        condition = (dataframe["close"] > dataframe["ema_fast"]) & (dataframe["volume"] > 0)
-        dataframe.loc[condition.fillna(False), "enter_long"] = 1
-        dataframe.loc[condition.fillna(False), "enter_tag"] = "smoke"
+        condition = ((dataframe["close"] > dataframe["ema_fast"]) & (dataframe["volume"] > 0)).fillna(
+            False
+        )
+        exit_condition = (dataframe["close"] < dataframe["ema_fast"]).fillna(False)
+        dataframe.loc[condition, "enter_long"] = 1
+        dataframe.loc[condition, "enter_tag"] = "smoke"
+        if len(dataframe):
+            self.record_decisions(
+                dataframe,
+                metadata["pair"],
+                bool(condition.iloc[-1]),
+                bool(exit_condition.iloc[-1]),
+                entry_reason="close above EMA3 on a 1m candle",
+                exit_reason="close below EMA3 on a 1m candle",
+            )
         return dataframe
 
     def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        condition = dataframe["close"] < dataframe["ema_fast"]
-        dataframe.loc[condition.fillna(False), "exit_long"] = 1
+        condition = (dataframe["close"] < dataframe["ema_fast"]).fillna(False)
+        dataframe.loc[condition, "exit_long"] = 1
         return dataframe
 
     def leverage(

@@ -17,6 +17,7 @@ from typing import Any
 from freqtrade.strategy import IStrategy
 
 from nottra_quant.costs import TIMEFRAME
+from nottra_quant.decisions import DecisionLog
 from nottra_quant.risk import RiskLimits
 
 LIMITS = RiskLimits()
@@ -67,6 +68,46 @@ class NottraStrategy(IStrategy):
 
     DEFAULT_PARAMS: dict[str, Any] = {}
     protections = PROTECTIONS
+
+    def _decision_log(self) -> DecisionLog:
+        log = getattr(self, "_dlog", None)
+        if log is None:
+            log = DecisionLog(os.environ.get("NOTTRA_DECISIONS_DB", "paper/decisions.sqlite"))
+            self._dlog = log
+        return log
+
+    def record_decisions(
+        self,
+        dataframe: Any,
+        pair: str,
+        enter: bool,
+        exit_signal: bool,
+        entry_reason: str = "entry rule matched",
+        exit_reason: str = "exit rule matched",
+    ) -> None:
+        """Write one row for the last closed candle when logging is enabled.
+
+        Set ``NOTTRA_LOG_DECISIONS=1`` to turn the log on. Backtests stay quiet
+        by default; the dry run and the paper loop turn it on.
+        """
+        if not os.environ.get("NOTTRA_LOG_DECISIONS") or len(dataframe) == 0:
+            return
+        row = dataframe.iloc[-1]
+        signal = "enter" if enter else ("exit" if exit_signal else "hold")
+        reason = entry_reason if enter else (exit_reason if exit_signal else "no rule matched")
+        indicators = {
+            name: round(float(row[name]), 6)
+            for name in ("close", "rsi", "atr_pct", "adx", "ema_fast", "ema_slow", "volume")
+            if name in dataframe.columns and row[name] == row[name]
+        }
+        self._decision_log().record(
+            ts=row["date"],
+            pair=pair,
+            signal=signal,
+            price=float(row["close"]),
+            indicators=indicators,
+            reason=reason,
+        )
 
     def signal_params(self, defaults: dict[str, Any] | None = None) -> dict[str, Any]:
         base = dict(defaults if defaults is not None else self.DEFAULT_PARAMS)

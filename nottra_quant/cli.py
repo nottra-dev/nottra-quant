@@ -70,14 +70,16 @@ def audit_data() -> dict[str, Any]:
 
 
 def walkforward(args: argparse.Namespace) -> None:
+    strategies = [name.strip() for name in args.strategies.split(",")] if args.strategies else None
     result = run_walkforward(
         datetime.fromisoformat(args.start),
         datetime.fromisoformat(args.end),
         train_days=args.train_days,
         test_days=args.test_days,
         count=args.folds,
+        strategies=strategies,
     )
-    path = save_results(result, REPORTS / "walkforward.json")
+    path = save_results(result, Path(args.out))
     print(f"walk-forward results: {path}")
     for strategy, data in result["strategies"].items():
         m = data["aggregate"]
@@ -85,6 +87,66 @@ def walkforward(args: argparse.Namespace) -> None:
             f"{strategy}: {m['trades']} trades, return {m['total_return_pct']:.2f}%, "
             f"profit factor {m['profit_factor']}, max drawdown {m['max_drawdown_pct']:.2f}%"
         )
+
+
+def decisions(args: argparse.Namespace) -> None:
+    from .decisions import DecisionLog
+
+    log = DecisionLog(args.db)
+    try:
+        log.attach_outcomes()
+        summary = log.summary()
+        print(json.dumps(summary, indent=2, default=str))
+        rows = log.rows(limit=args.limit)
+        for row in reversed(rows):
+            outcome = f"{row.outcome} {row.outcome_pct:.2f}%" if row.outcome_pct is not None else "open"
+            print(f"{row.ts[:19]} {row.pair} {row.signal:5s} {row.price} {row.reason} -> {outcome}")
+    finally:
+        log.close()
+
+
+def learn(args: argparse.Namespace) -> None:
+    from .learning import run_learning, save_learning
+
+    result = run_learning(
+        datetime.fromisoformat(args.start),
+        datetime.fromisoformat(args.end),
+        train_days=args.train_days,
+        test_days=args.test_days,
+        count=args.folds,
+        data_dir=Path(args.data_dir) if args.data_dir else None,
+    )
+    path = save_learning(result, Path(args.out))
+    summary = result["summary"]
+    print(f"learning results: {path}")
+    print(
+        f"windows: {summary['with_test_events']}/{summary['fold_pair_combinations']} with events, "
+        f"calibration better in {summary['brier_improved']}, "
+        f"kept win rate {summary['kept_win_rate_pct']}%, "
+        f"skipped win rate {summary['skipped_win_rate_pct']}% "
+        f"({summary['skipped_events']} skipped)"
+    )
+
+
+def compare(args: argparse.Namespace) -> None:
+    from .compare import build_comparison
+
+    paths = [Path(name.strip()) for name in args.results.split(",") if name.strip()]
+    path = build_comparison(paths, Path(args.out))
+    print(f"comparison: {path}")
+
+
+def weekly(args: argparse.Namespace) -> None:
+    from .weekly import build_weekly
+
+    path = build_weekly(
+        db_path=Path(args.db),
+        learning_path=Path(args.learning),
+        walkforward_path=Path(args.walkforward),
+        out_path=Path(args.out),
+        days=args.days,
+    )
+    print(f"weekly report: {path}")
 
 
 def report(args: argparse.Namespace) -> None:
@@ -181,6 +243,44 @@ def main(argv: list[str] | None = None) -> None:
     wf.add_argument("--train-days", type=int, default=270)
     wf.add_argument("--test-days", type=int, default=180)
     wf.add_argument("--folds", type=int, default=4)
+    wf.add_argument("--strategies", default="", help="comma separated, default: the three study strategies")
+    wf.add_argument("--out", default=str(REPORTS / "walkforward.json"))
+
+    dec = sub.add_parser("decisions", help="print the decision log")
+    dec.add_argument("--db", default=str(ROOT / "paper" / "decisions.sqlite"))
+    dec.add_argument("--limit", type=int, default=20)
+
+    learn_cmd = sub.add_parser("learn", help="calibrate the entry signal on past data")
+    learn_cmd.add_argument("--start", default="2023-06-01")
+    learn_cmd.add_argument("--end", default="2026-06-01")
+    learn_cmd.add_argument("--train-days", type=int, default=270)
+    learn_cmd.add_argument("--test-days", type=int, default=180)
+    learn_cmd.add_argument("--folds", type=int, default=4)
+    learn_cmd.add_argument(
+        "--data-dir", default="", help="candle cache to read, default: the local download"
+    )
+    learn_cmd.add_argument("--out", default=str(REPORTS / "learning.json"))
+
+    cmp_cmd = sub.add_parser("compare", help="compare strategies on the same folds")
+    cmp_cmd.add_argument(
+        "--results",
+        default=",".join(
+            str(REPORTS / name)
+            for name in (
+                "walkforward.json",
+                "walkforward_regime.json",
+                "walkforward_freqai.json",
+            )
+        ),
+    )
+    cmp_cmd.add_argument("--out", default=str(REPORTS / "comparison.md"))
+
+    wk = sub.add_parser("weekly", help="write the weekly paper review")
+    wk.add_argument("--db", default=str(ROOT / "paper" / "decisions.sqlite"))
+    wk.add_argument("--learning", default=str(REPORTS / "learning.json"))
+    wk.add_argument("--walkforward", default=str(REPORTS / "walkforward.json"))
+    wk.add_argument("--out", default=str(REPORTS / "weekly_report.md"))
+    wk.add_argument("--days", type=int, default=7)
 
     rep = sub.add_parser("report", help="build the report from the walk-forward results")
     rep.add_argument("--results", default=str(REPORTS / "walkforward.json"))
@@ -204,6 +304,14 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(0 if audit["ok"] else 1)
     if args.command == "walkforward":
         walkforward(args)
+    elif args.command == "decisions":
+        decisions(args)
+    elif args.command == "learn":
+        learn(args)
+    elif args.command == "weekly":
+        weekly(args)
+    elif args.command == "compare":
+        compare(args)
     elif args.command == "report":
         report(args)
     elif args.command == "paper-cycle":

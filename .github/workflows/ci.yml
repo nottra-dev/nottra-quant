@@ -22,8 +22,12 @@ jobs:
         run: pytest
       - name: Regenerate report from committed walk-forward results
         run: python -m nottra_quant.cli report
+      - name: Learning loop, weekly report and comparison on test data
+        run: python -m tools.ci_smoke
       - name: Upload report
         uses: actions/upload-artifact@v4
         with:
           name: nottra-quant-report
-          path: reports/
+          path: |
+            reports/
+            ci_out/

@@ -27,9 +27,25 @@ class MeanRevRegime(NottraStrategy):
         return meanrev_indicators(dataframe, self.signal_params())
 
     def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        mask = meanrev_entry(dataframe, self.signal_params())
+        params = self.signal_params()
+        mask = meanrev_entry(dataframe, params)
+        exit_mask = meanrev_exit(dataframe, params)
         dataframe.loc[mask, "enter_long"] = 1
         dataframe.loc[mask, "enter_tag"] = "meanrev"
+        if len(dataframe):
+            self.record_decisions(
+                dataframe,
+                metadata["pair"],
+                bool(mask.iloc[-1]),
+                bool(exit_mask.iloc[-1]),
+                entry_reason=(
+                    f"close below lower Bollinger band, RSI below {params['rsi_buy']}, "
+                    f"ADX below {params['adx_max']}, price above EMA{params['trend_ema']}"
+                ),
+                exit_reason=(
+                    f"close above middle band or RSI above {params['rsi_sell']}"
+                ),
+            )
         return dataframe
 
     def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:

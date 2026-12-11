@@ -81,8 +81,10 @@ def _fake_stats(timerange: str) -> dict:
 def test_run_walkforward_selects_on_train_and_reports_test(monkeypatch):
     calls = []
 
-    def fake_backtest(strategy, params, timerange, start_balance, name):
-        calls.append((strategy, tuple(sorted(params.items())), timerange, start_balance, name))
+    def fake_backtest(strategy, params, timerange, start_balance, name, freqai=False):
+        calls.append(
+            (strategy, tuple(sorted(params.items())), timerange, start_balance, name, freqai)
+        )
         return _fake_stats(timerange)
 
     monkeypatch.setattr(walkforward, "_run_backtest", fake_backtest)
@@ -110,6 +112,8 @@ def test_run_walkforward_selects_on_train_and_reports_test(monkeypatch):
         walkforward.GRIDS["MeanRevRegime"]
     ) + 1
     assert len(test_calls) == 3
+    # No strategy of the main study asks for the local model.
+    assert all(call[5] is False for call in calls)
 
 
 def test_timerange_format():
@@ -122,3 +126,22 @@ def test_timerange_format():
     )
     assert fold.train_range == "20230101-20230301"
     assert fold.test_range == "20230301-20230401"
+
+
+def test_freqai_strategy_asks_for_the_local_model(monkeypatch):
+    seen = {}
+
+    def fake_backtest(strategy, params, timerange, start_balance, name, freqai=False):
+        seen[name] = freqai
+        return _fake_stats(timerange)
+
+    monkeypatch.setattr(walkforward, "_run_backtest", fake_backtest)
+    run_walkforward(
+        datetime(2023, 1, 1, tzinfo=UTC),
+        datetime(2023, 2, 25, tzinfo=UTC),
+        train_days=40,
+        test_days=15,
+        count=1,
+        strategies=["TrendFreqAI"],
+    )
+    assert seen == {"TrendFreqAI_f0_train": True, "TrendFreqAI_f0_test": True}

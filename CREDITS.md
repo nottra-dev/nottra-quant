@@ -18,6 +18,13 @@
 - **Matplotlib**, PSF-based license: https://github.com/matplotlib/matplotlib
 - **ccxt**, MIT: https://github.com/ccxt/ccxt
 - **PyArrow**, Apache-2.0: https://github.com/apache/arrow
+- **scikit-learn**, BSD-3-Clause: https://github.com/scikit-learn/scikit-learn
+  Used for the FreqAI model (`HistGradientBoostingRegressor`) and for the
+  calibrator check.
+- **DataSieve**, MIT: https://github.com/rt-sl/datasieve
+  FreqAI data cleaning. Imported by Freqtrade's FreqAI module.
+- **XGBoost**, Apache-2.0: https://github.com/dmlc/xgboost
+  Freqtrade's FreqAI module imports it. This project does not use its model.
 - **pytest**, MIT: https://github.com/pytest-dev/pytest
 - **Ruff**, MIT: https://github.com/astral-sh/ruff
 

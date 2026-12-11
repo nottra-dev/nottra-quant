@@ -21,9 +21,25 @@ class TrendVol(NottraStrategy):
         return trend_indicators(dataframe, self.signal_params())
 
     def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        mask = trend_entry(dataframe, self.signal_params())
+        params = self.signal_params()
+        mask = trend_entry(dataframe, params)
+        exit_mask = trend_exit(dataframe, params)
         dataframe.loc[mask, "enter_long"] = 1
         dataframe.loc[mask, "enter_tag"] = "trend_vol"
+        if len(dataframe):
+            self.record_decisions(
+                dataframe,
+                metadata["pair"],
+                bool(mask.iloc[-1]),
+                bool(exit_mask.iloc[-1]),
+                entry_reason=(
+                    f"EMA{params['ema_fast']} above EMA{params['ema_slow']}, price above slow "
+                    f"EMA, ATR inside band, RSI below {params['rsi_max']}"
+                ),
+                exit_reason=(
+                    f"EMA cross down or RSI above {params['rsi_exit']}"
+                ),
+            )
         return dataframe
 
     def populate_exit_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:

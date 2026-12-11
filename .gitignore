@@ -12,6 +12,11 @@ htmlcov/
 # Local market data cache (large, downloadable with one command)
 user_data/data/
 user_data/backtest_results/
+# FreqAI trained models and prediction cache
+user_data/models/
+
+# CI smoke run output
+ci_out/
 user_data/logs/
 user_data/hyperopt_results/
 
