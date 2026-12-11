@@ -315,6 +315,11 @@ mkdir -p paper
 # 12. Capital protection: limits, state, and the way back after a halt
 .venv-linux/bin/python -m nottra_quant.cli risk
 .venv-linux/bin/python -m nottra_quant.cli risk-resume --note 'why it is back on'
+
+# 13. Real context: supervisor, equity history, context measurement
+.venv-linux/bin/python -m nottra_quant.cli supervisor --status
+.venv-linux/bin/python -m nottra_quant.cli equity-history --window 7d
+.venv-linux/bin/python -m nottra_quant.cli compare-context
 ```
 
 The same steps with Windows PowerShell syntax, if your machine can import
@@ -360,11 +365,20 @@ nottra_quant/
   regime.py        volatility, candle width and trend limits
   protection.py    daily loss, drawdown kill switch, data and stake limits
   dashboard.py     local page on 127.0.0.1: prices, risk, registry, regime, news
+  context.py       free public context sources: Fear & Greed, dominance, derivatives
+  trends.py        variations, MA distance, volatility, BTC vs ETH, regime changes
+  equity_history.py measured equity points in reports/equity_history.jsonl
+  supervisor.py    restarts a dead dry run, with a ceiling and a reasoned log
+  tokenstore.py    local dashboard token (0600) and the action audit
+  net.py           shared HTTP calls with retry and growing waits
+  files.py         atomic writes for every state file
+  context_eval.py  measures whether the context gate helps, on the stored folds
   session.py       pause, stop and restart of the paper dry run
   weekly.py        weekly review from the log and the stored results
   compare.py       one table for strategies that ran on the same folds
   cli.py           data, audit, walkforward, report, decisions, learn, weekly, compare,
-                   risk, risk-resume, dashboard, pause, stop, restart
+                   risk, risk-resume, dashboard, pause, stop, restart, supervisor,
+                   equity-history, compare-context
 strategies/        TrendVol, MeanRevRegime, BuyHold, PaperSmoke, TrendRegime,
                    TrendRegimeStake, TrendFreqAI
 freqai_models/     NottraGradientModel, a small scikit-learn model for FreqAI
@@ -373,8 +387,10 @@ configs/           backtest.json, paper.json, freqai.json and protection.json
 tools/             ci_smoke.py (learn, weekly and compare in CI) and
                    stake_check.py (the stake comparison on the test windows)
 tests/             metrics, data, lookahead, risk, paper, report, config, folds,
-                   decisions, learning, regime, weekly, compare
-reports/           walkforward*.json, learning.json, comparison.md, weekly_report.md
+                   decisions, learning, regime, weekly, compare, context, trends,
+                   supervisor, context_eval, equity_history, dashboard
+reports/           walkforward*.json, learning.json, comparison.md, weekly_report.md,
+                   risk_state.json, equity_history.jsonl (local only)
 .github/workflows/ CI: install, ruff, pytest, report, learning smoke run
 ```
 
@@ -592,8 +608,12 @@ Options: `--port`, `--host` (only `127.0.0.1` or `localhost` are accepted),
 Rules the page follows:
 
 - it binds `127.0.0.1` only; `make_server` raises `ValueError` for any other host;
+- commands need the local token (`paper/dashboard_token.txt`, mode 0600);
+  reads do not; a wrong token is 401 and lands in `paper/dashboard_audit.jsonl`
+  without the token;
 - no key, no paid service, no personal data;
-- when a value is missing the page prints `non disponibile`, never a guess;
+- when a value is missing the page prints `non disponibile` with the reason
+  and the attempt time, never a guess;
 - the banner at the top says in one line: "This system does not predict the
   future. All trading is simulated.";
 - the headlines are marked "context only" and no strategy reads them;
@@ -601,8 +621,11 @@ Rules the page follows:
   shows stdout, stderr and the exit code.
 
 API on the same port: `/api/price`, `/api/risk`, `/api/registry`, `/api/regime`,
-`/api/news`, `/api/status`, and `POST /api/action` with `{"action": "pause"}`.
-An unknown action answers 400, and anything that is not localhost answers 403.
+`/api/trends`, `/api/context`, `/api/context-note`, `/api/equity-history`,
+`/api/supervisor`, `/api/news`, `/api/status`, and `POST /api/action` with
+`{"action": "pause", "token": "..."}` (or the `X-Nottra-Token` header).
+An unknown action answers 400, a missing or wrong token answers 401, anything
+that is not localhost answers 403, and reads need no token.
 
 Measured on 2026-12-11 with the server on port 8907:
 
@@ -647,6 +670,84 @@ down, the RSS parser, the registry, the risk merge, the pause flag, the
 protection state archive, the local-only bind, and the HTTP routes through real
 requests to a server on a free port.
 
+### Real context around the market
+
+The dashboard also shows what happens around the price, from free public
+sources, no account and no key. Every source reports its name, the value, the
+UTC time of the read, the latency and a status: `ok`, `in ritardo` (slow) or
+`caduta` (down). A source that falls stays visible as down, with the reason
+and the attempt time. Nothing is estimated.
+
+| Source | What it gives | Reserve |
+|---|---|---|
+| Alternative.me | Fear & Greed Index, one value per day | none needed: retry with a growing wait |
+| CoinGecko `/global` | BTC dominance, total capitalisation | CoinLore global |
+| Bybit linear ticker | funding rate, open interest in contracts and in USD | Binance futures premium index + open interest (USD value not exposed there, so it stays `non disponibile`) |
+| CoinDesk / Cointelegraph RSS | headlines, date and link | context only, never a decision input |
+
+Trends are computed only from the candles already downloaded, and the page
+names the file and the last candle used: variation at 1h / 24h / 7d, distance
+from the 20- and 50-candle means, realised volatility over 24h, BTC against
+ETH on the same 24h window, and how many times the regime changed in the last
+24 hours, with the list of the changes. A hole in the cache makes the affected
+variation `non disponibile` instead of a guess.
+
+The equity chart reads `reports/equity_history.jsonl`, one measured point per
+risk cycle and per offline paper cycle, with windows 24h / 7d / all. Before
+the first point exists the chart is empty and says `nessuno storico`, with the
+note that recording starts at the first cycle.
+
+Reliability pieces, all local:
+
+- the supervisor (`nottra-quant supervisor`, also inside the dashboard
+  process) restarts the dry run when the process dies, with a ceiling of 5
+  restarts per hour; every restart and every refusal carries its reason in
+  `paper/supervisor.log.jsonl`, and past the ceiling it stops for good;
+- network calls and feeds retry with a growing wait and a cap on attempts;
+- every state file (control, protection state, pid file, risk state, offline
+  paper state, supervisor state) is written atomically: temporary file,
+  flush, rename.
+
+Security: the page still binds `127.0.0.1` only. Reading needs no token.
+Commands (pause, stop, restart, risk-resume) need the local token generated at
+the first start in `paper/dashboard_token.txt` with mode 0600: never in the
+repo, never in a log. A wrong or missing token answers 401, and the attempt is
+written to `paper/dashboard_audit.jsonl` without the token. On Windows over
+WSL the mode shows as 777 because the filesystem does not carry POSIX modes;
+the file itself is created with 0600 and never copied anywhere.
+
+Does the context help? Measured, not guessed:
+
+```bash
+.venv-linux/bin/python -m nottra_quant.cli compare-context
+```
+
+It applies one fixed rule to the stored out-of-sample TrendVol trades — block
+the entry when the daily Fear & Greed value is at most 20 — and writes
+`reports/comparison.md` with the same folds, both columns computed from the
+same trades. Measured on 2026-12-11 across the four stored folds: 151 trades
+kept, 5 blocked; compounded return -11.15% without context, -9.50% with
+context. The file states the verdict in plain words, and the dashboard shows
+that same line under the context card. No strategy reads the context: it
+stays informative until a measurement says otherwise on more data.
+
+Measured on 2026-12-11 with the server on port 8907:
+
+```
+GET /api/context        -> 200, three sources, each with name, status, fetch time, latency
+GET /api/trends         -> 200, variations 1h/24h/7d, MA20/MA50 distance, volatility 24h,
+                           BTC vs ETH spread, regime changes in 24h, with the candle used
+GET /api/equity-history -> 200, points from reports/equity_history.jsonl (24h/7d/all)
+GET /api/supervisor     -> 200, process, restarts in the last hour, last events
+POST /api/action        -> 401 without token, 401 with a wrong token, 200 with the token
+```
+
+Supervisor tried for real: the dry-run process (pid 18636) was killed with
+SIGKILL; within one 5-second watch step the supervisor started a new one
+(pid 18741) and wrote the restart with its reason in
+`paper/supervisor.log.jsonl`. While the session is paused the supervisor does
+not restart anything, and says so in the log.
+
 ## Tests and CI
 
 ```bash
@@ -656,7 +757,7 @@ requests to a server on a free port.
 
 Coverage is enforced at 80% by `pyproject.toml`. The suite includes
 `tests/test_protection.py`, which makes every limit fire. Measured on 2026-12-11 in WSL
-with Python 3.14.4: **110 tests passed, total coverage 83.53%**, `ruff` clean.
+with Python 3.14.4: **161 tests passed, total coverage 85.64%**, `ruff` clean.
 CI (`.github/workflows/ci.yml`) installs the pinned requirements, runs `ruff`,
 runs `pytest`, regenerates the report from the committed walk-forward results,
 runs `learn`, `weekly` and `compare` on a synthetic candle set

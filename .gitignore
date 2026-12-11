@@ -22,6 +22,7 @@ user_data/hyperopt_results/
 
 # Paper trading state and dry-run database
 paper/
+reports/equity_history.jsonl
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal

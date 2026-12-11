@@ -193,6 +193,45 @@ def dashboard(args: argparse.Namespace) -> None:
     serve(host=args.host, port=args.port, coinbase_url=args.coinbase_url, open_browser=not args.no_open)
 
 
+def supervisor(args: argparse.Namespace) -> None:
+    from .supervisor import Supervisor
+
+    watch = Supervisor(max_restarts=args.max_restarts, interval_seconds=args.interval)
+    if args.once:
+        print(json.dumps(watch.check_once(), indent=2, default=str))
+    elif args.status:
+        print(json.dumps(watch.state(), indent=2, default=str))
+    else:
+        print(f"supervisor watching every {args.interval:g}s, ceiling {args.max_restarts} restarts/hour")
+        try:
+            watch.run_forever()
+        except KeyboardInterrupt:
+            print("supervisor stopped")
+
+
+def compare_context(args: argparse.Namespace) -> None:
+    from .context_eval import write_comparison
+
+    path = write_comparison(Path(args.out))
+    print(f"context comparison: {path}")
+
+
+def equity_history_cmd(args: argparse.Namespace) -> None:
+    from .equity_history import load_history
+
+    payload = load_history(args.window)
+    if args.json:
+        print(json.dumps(payload, indent=2, default=str))
+        return
+    if not payload["available"]:
+        print(f"non disponibile: {payload['reason']}")
+        print(f"starts from: {payload['starts_from']}")
+        return
+    print(f"points: {payload['points']}, from {payload['first_ts']} to {payload['last_ts']}")
+    for point in payload["series"][-5:]:
+        print(f"{point['ts']} equity {point['equity']} drawdown {point['drawdown_pct']:.2f}%")
+
+
 def session_pause(args: argparse.Namespace) -> None:
     from .session import set_paused
 
@@ -368,6 +407,19 @@ def main(argv: list[str] | None = None) -> None:
     )
     dash.add_argument("--no-open", action="store_true", help="do not open the browser")
 
+    sup = sub.add_parser("supervisor", help="restart the dry run when it dies, with a ceiling")
+    sup.add_argument("--once", action="store_true", help="one watch step, then exit")
+    sup.add_argument("--status", action="store_true", help="print the supervisor state")
+    sup.add_argument("--max-restarts", type=int, default=5)
+    sup.add_argument("--interval", type=float, default=5.0)
+
+    cc = sub.add_parser("compare-context", help="measure whether the context gate helps")
+    cc.add_argument("--out", default=str(REPORTS / "comparison.md"))
+
+    eh = sub.add_parser("equity-history", help="print the recorded equity history")
+    eh.add_argument("--window", default="all", choices=("24h", "7d", "all"))
+    eh.add_argument("--json", action="store_true")
+
     pause_cmd = sub.add_parser("pause", help="stop opening new paper positions")
     pause_cmd.add_argument("--reason", default="")
 
@@ -408,6 +460,12 @@ def main(argv: list[str] | None = None) -> None:
         compare(args)
     elif args.command == "dashboard":
         dashboard(args)
+    elif args.command == "supervisor":
+        supervisor(args)
+    elif args.command == "compare-context":
+        compare_context(args)
+    elif args.command == "equity-history":
+        equity_history_cmd(args)
     elif args.command == "pause":
         session_pause(args)
     elif args.command == "stop":

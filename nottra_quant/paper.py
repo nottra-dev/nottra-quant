@@ -13,6 +13,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from .equity_history import record_point
+from .files import atomic_write_json
 from .metrics import parse_ts
 from .risk import RiskGuard, RiskLimits, position_size, stop_price, take_profit_price
 
@@ -102,7 +104,10 @@ class PaperBroker:
 
     def save(self) -> None:
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
-        self.state_path.write_text(json.dumps(asdict(self.state), indent=2), encoding="utf-8")
+        atomic_write_json(self.state_path, asdict(self.state))
+        # One measured point per saved cycle, for the dashboard chart. The
+        # peak is the equity of the best closed-trade point, never estimated.
+        record_point(self.equity, min_interval_seconds=0)
 
     @property
     def equity(self) -> float:
@@ -243,4 +248,4 @@ class PaperBroker:
     def reset_state(cls, state_path: Path | str, start_balance: float = 10_000.0) -> None:
         path = Path(state_path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(asdict(PaperState(cash=start_balance)), indent=2), encoding="utf-8")
+        atomic_write_json(path, asdict(PaperState(cash=start_balance)))

@@ -30,6 +30,7 @@ from typing import Any
 import pandas as pd
 
 from .decisions import DecisionLog
+from .files import atomic_write_json
 from .metrics import parse_ts
 
 CONFIG_PATH = Path("configs/protection.json")
@@ -171,7 +172,7 @@ class ProtectionGuard:
         if self.state_path is None:
             return
         self.state_path.parent.mkdir(parents=True, exist_ok=True)
-        self.state_path.write_text(json.dumps(self.state.as_dict(), indent=2), encoding="utf-8")
+        atomic_write_json(self.state_path, self.state.as_dict())
 
     def observe(self, equity: float, now: datetime) -> None:
         """Update the day start, the peak equity and the last equity seen."""

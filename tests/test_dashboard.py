@@ -172,10 +172,37 @@ def test_server_refuses_a_public_host():
 
 
 @pytest.fixture
-def server(monkeypatch):
+def server(monkeypatch, tmp_path):
     monkeypatch.setattr(dashboard, "_http_json", lambda url, timeout=6.0: {"price": "100.0"})
     monkeypatch.setattr(dashboard, "_http_text", lambda url, timeout=6.0: "<rss><channel></channel></rss>")
-    instance = dashboard.make_server(port=0)
+    monkeypatch.setattr(dashboard.tokenstore, "TOKEN_PATH", tmp_path / "dashboard_token.txt")
+    monkeypatch.setattr(dashboard.tokenstore, "AUDIT_LOG", tmp_path / "dashboard_audit.jsonl")
+    monkeypatch.setattr(dashboard.session, "CONTROL", tmp_path / "control.json")
+    monkeypatch.setattr(dashboard.session, "PID_FILE", tmp_path / "dryrun.pid")
+    monkeypatch.setattr(dashboard, "RISK_STATE", tmp_path / "risk_state.json")
+    monkeypatch.setattr(dashboard, "PROTECTION_STATE", tmp_path / "protection_state.json")
+    monkeypatch.setattr(dashboard, "DECISIONS_DB", tmp_path / "missing.sqlite")
+    monkeypatch.setattr(dashboard, "TRADES_DB", tmp_path / "missing_trades.sqlite")
+    monkeypatch.setattr(dashboard.equity_history, "HISTORY_PATH", tmp_path / "equity_history.jsonl")
+    fake_context = {
+        "available": True,
+        "fetched_at": "2026-12-11T00:00:00+00:00",
+        "sources": [
+            {
+                "name": "Fear & Greed Index",
+                "available": True,
+                "status": "ok",
+                "value": {"value": 33, "classification": "Fear"},
+                "fetched_at": "2026-12-11T00:00:00+00:00",
+                "latency_ms": 120.0,
+                "attempts": 1,
+                "source_ts": None,
+                "errors": {},
+            }
+        ],
+    }
+    monkeypatch.setattr(dashboard, "context_overview", lambda **kwargs: fake_context)
+    instance = dashboard.make_server(port=0, token="test-token")
     thread = threading.Thread(target=instance.serve_forever, daemon=True)
     thread.start()
     yield instance
@@ -194,7 +221,12 @@ def test_page_has_the_warning_and_the_apis_answer(server):
         assert response.status == 200
         assert "does not predict the future" in body
         assert "simulated" in body
-    for route in ("/api/price", "/api/risk", "/api/regime", "/api/registry", "/api/news", "/api/status"):
+    routes = (
+        "/api/price", "/api/risk", "/api/regime", "/api/registry", "/api/news",
+        "/api/status", "/api/trends", "/api/context", "/api/context-note",
+        "/api/supervisor", "/api/equity-history?window=all",
+    )
+    for route in routes:
         with urllib.request.urlopen(base + route, timeout=20) as response:
             assert response.status == 200
             json.loads(response.read().decode("utf-8"))
@@ -213,7 +245,7 @@ def test_buttons_call_the_real_command(server, monkeypatch):
     request = urllib.request.Request(
         _base(server) + "/api/action",
         data=json.dumps({"action": "pause"}).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "X-Nottra-Token": "test-token"},
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=10) as response:
@@ -244,3 +276,105 @@ def test_restart_archives_the_old_protection_state(tmp_path):
     assert Path(archived).exists()
     assert not state.exists()
     assert session.reset_protection_state(state) is None
+
+
+def test_reading_needs_no_token_but_a_command_does(server):
+    base = _base(server)
+    with urllib.request.urlopen(base + "/api/status", timeout=10) as response:
+        assert response.status == 200
+    request = urllib.request.Request(
+        base + "/api/action",
+        data=json.dumps({"action": "pause"}).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with pytest.raises(urllib.error.HTTPError) as error:
+        urllib.request.urlopen(request, timeout=10)
+    assert error.value.code == 401
+
+
+def test_wrong_token_is_401_and_the_attempt_is_logged(server, tmp_path):
+    request = urllib.request.Request(
+        _base(server) + "/api/action",
+        data=json.dumps({"action": "stop"}).encode(),
+        headers={"Content-Type": "application/json", "X-Nottra-Token": "wrong-token-value"},
+        method="POST",
+    )
+    with pytest.raises(urllib.error.HTTPError) as error:
+        urllib.request.urlopen(request, timeout=10)
+    assert error.value.code == 401
+    audit = tmp_path / "dashboard_audit.jsonl"
+    assert audit.exists()
+    text = audit.read_text(encoding="utf-8")
+    assert "action_denied" in text
+    assert "wrong-token-value" not in text
+    assert "test-token" not in text
+
+
+def test_token_in_the_body_also_works(server, monkeypatch):
+    monkeypatch.setattr(
+        dashboard, "run_action",
+        lambda action: {"code": 0, "output": "ok", "action": action},
+    )
+    request = urllib.request.Request(
+        _base(server) + "/api/action",
+        data=json.dumps({"action": "pause", "token": "test-token"}).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:
+        assert response.status == 200
+
+
+def test_equity_history_route_without_history(tmp_path, server):
+    payload = dashboard.equity_history.load_history("all")
+    assert payload["available"] is False
+    base = _base(server)
+    with urllib.request.urlopen(base + "/api/equity-history?window=7d", timeout=10) as response:
+        body = json.loads(response.read().decode("utf-8"))
+    assert body["available"] is False
+    assert body["reason"] == "nessuno storico"
+
+
+def test_equity_history_route_with_points(server):
+    dashboard.equity_history.record_point(1000.0, 1000.0, min_interval_seconds=0)
+    with urllib.request.urlopen(_base(server) + "/api/equity-history?window=all", timeout=10) as response:
+        body = json.loads(response.read().decode("utf-8"))
+    assert body["available"] is True
+    assert body["points"] == 1
+
+
+def test_unknown_history_window_is_400(server):
+    with pytest.raises(urllib.error.HTTPError) as error:
+        urllib.request.urlopen(_base(server) + "/api/equity-history?window=year", timeout=10)
+    assert error.value.code == 400
+
+
+def test_context_note_without_measurement_says_so(server, tmp_path):
+    payload = dashboard.comparison_note(tmp_path / "comparison.md")
+    assert payload["available"] is False
+    assert "non disponibile" in payload["text"]
+
+
+def test_context_note_reads_the_verdict_line(tmp_path):
+    target = tmp_path / "comparison.md"
+    target.write_text("# t\n\n**Verdict: the context gate did not improve it.**\n", encoding="utf-8")
+    payload = dashboard.comparison_note(target)
+    assert payload["available"] is True
+    assert "did not improve" in payload["text"]
+
+
+def test_token_file_is_created_with_mode_600(tmp_path, monkeypatch):
+    target = tmp_path / "dashboard_token.txt"
+    monkeypatch.setattr(dashboard.tokenstore, "TOKEN_PATH", target)
+    token = dashboard.tokenstore.ensure_token()
+    assert token
+    assert dashboard.tokenstore.file_mode() == 0o600
+    assert dashboard.tokenstore.ensure_token() == token
+
+
+def test_context_route_answers_with_sources(server):
+    with urllib.request.urlopen(_base(server) + "/api/context", timeout=10) as response:
+        body = json.loads(response.read().decode("utf-8"))
+    assert body["available"] is True
+    assert body["sources"][0]["status"] == "ok"

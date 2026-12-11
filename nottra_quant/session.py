@@ -15,6 +15,8 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from .files import atomic_write_json, atomic_write_text
+
 ROOT = Path(__file__).resolve().parents[1]
 PAPER = ROOT / "paper"
 CONTROL = PAPER / "control.json"
@@ -46,7 +48,7 @@ def set_paused(paused: bool, reason: str = "", path: Path | None = None) -> str:
     target = Path(path) if path is not None else CONTROL
     target.parent.mkdir(parents=True, exist_ok=True)
     payload = {"paused": paused, "reason": reason, "changed_at": now_iso()}
-    target.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    atomic_write_json(target, payload)
     state = "paused" if paused else "resumed"
     suffix = f": {reason}" if reason else ""
     return f"session {state}{suffix}"
@@ -118,7 +120,7 @@ def start(pid_file: Path | None = None, log_file: Path | None = None) -> str:
             env=environment,
             start_new_session=True,
         )
-    target_pid.write_text(str(process.pid), encoding="utf-8")
+    atomic_write_text(target_pid, str(process.pid))
     return f"started pid {process.pid}, log {target_log}"
 
 

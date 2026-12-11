@@ -1,20 +1,22 @@
 {
   "available": true,
-  "equity": 996.1199,
-  "peak_equity": 996.1199,
+  "equity": 995.4736,
+  "peak_equity": 995.4736,
   "drawdown_pct": 0.0,
   "drawdown_limit_pct": 15.0,
-  "daily_loss_pct": null,
+  "daily_loss_pct": 0.0,
   "daily_limit_pct": 2.0,
   "halted": false,
   "halt_reason": null,
-  "day": null,
-  "paused": true,
+  "day": "2026-12-11",
+  "state_day": "2026-12-11",
+  "state_stale": false,
+  "paused": false,
   "session": {
-    "running": false,
-    "pid": null,
-    "paused": true,
-    "reason": "stopped by the operator"
+    "running": true,
+    "pid": 18741,
+    "paused": false,
+    "reason": "restart"
   },
   "limits": {
     "max_daily_loss_pct": 0.02,
@@ -25,7 +27,7 @@
     "max_stake_pct": 0.2,
     "unstable_stake_factor": 0.5
   },
-  "updated_at": "2026-12-11T15:56:55.768761+00:00",
+  "updated_at": "2026-12-11T16:43:11.327631+00:00",
   "sources": {
     "protection_state": "/mnt/c/Users/anelk/Desktop/nottra-quant/paper/protection_state.json",
     "trades_db": "/mnt/c/Users/anelk/Desktop/nottra-quant/paper/trades.sqlite",
