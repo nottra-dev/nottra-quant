@@ -1,7 +1,7 @@
 {
   "available": true,
-  "equity": 995.4736,
-  "peak_equity": 995.4736,
+  "equity": 993.2878,
+  "peak_equity": 993.2878,
   "drawdown_pct": 0.0,
   "drawdown_limit_pct": 15.0,
   "daily_loss_pct": 0.0,
@@ -27,7 +27,7 @@
     "max_stake_pct": 0.2,
     "unstable_stake_factor": 0.5
   },
-  "updated_at": "2026-12-11T16:43:11.327631+00:00",
+  "updated_at": "2026-12-11T18:46:17.200626+00:00",
   "sources": {
     "protection_state": "/mnt/c/Users/anelk/Desktop/nottra-quant/paper/protection_state.json",
     "trades_db": "/mnt/c/Users/anelk/Desktop/nottra-quant/paper/trades.sqlite",

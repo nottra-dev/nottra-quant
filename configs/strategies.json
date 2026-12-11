@@ -1,0 +1,133 @@
+{
+  "comment": "Every strategy parameter lives here. The code reads this file; no strategy hard-codes a number. Grids are the walk-forward search spaces: parameters are chosen on the training window only.",
+  "costs": {
+    "commission_per_side": 0.001,
+    "slippage_per_side": 0.0005
+  },
+  "risk": { "stoploss_pct": 0.05, "takeprofit_pct": 0.10 },
+  "entry_delay_candles": 1,
+  "strategies": {
+    "TrendH1": {
+      "label": "Trend following, short (1h, EMA 20/100)",
+      "timeframe": "1h",
+      "defaults": {
+        "ema_fast": 20,
+        "ema_slow": 100,
+        "adx_min": 20.0,
+        "rsi_max": 70.0,
+        "atr_min_pct": 0.3,
+        "atr_max_pct": 6.0
+      },
+      "grid": [
+        { "ema_fast": 20, "ema_slow": 100 },
+        { "ema_fast": 50, "ema_slow": 200 },
+        { "ema_fast": 12, "ema_slow": 48 }
+      ]
+    },
+    "TrendH4": {
+      "label": "Trend following, medium (4h, EMA 20/100)",
+      "timeframe": "4h",
+      "defaults": {
+        "ema_fast": 20,
+        "ema_slow": 100,
+        "adx_min": 20.0,
+        "rsi_max": 70.0,
+        "atr_min_pct": 0.3,
+        "atr_max_pct": 6.0
+      },
+      "grid": [
+        { "ema_fast": 20, "ema_slow": 100 },
+        { "ema_fast": 50, "ema_slow": 200 }
+      ]
+    },
+    "TrendD1": {
+      "label": "Trend following, long (1d, EMA 20/100)",
+      "timeframe": "1d",
+      "defaults": {
+        "ema_fast": 20,
+        "ema_slow": 100,
+        "adx_min": 20.0,
+        "rsi_max": 75.0,
+        "atr_min_pct": 0.3,
+        "atr_max_pct": 10.0
+      },
+      "grid": [
+        { "ema_fast": 20, "ema_slow": 100 },
+        { "ema_fast": 50, "ema_slow": 200 }
+      ]
+    },
+    "MeanRevTime": {
+      "label": "Mean reversion 1h (Bollinger bands, max time in position)",
+      "timeframe": "1h",
+      "defaults": {
+        "bb_period": 20,
+        "bb_std": 2.0,
+        "rsi_buy": 30.0,
+        "rsi_sell": 55.0,
+        "trend_ema": 200,
+        "max_hold_hours": 72
+      },
+      "grid": [
+        { "bb_std": 2.0, "rsi_buy": 30.0, "max_hold_hours": 72 },
+        { "bb_std": 2.5, "rsi_buy": 25.0, "max_hold_hours": 48 },
+        { "bb_std": 2.0, "rsi_buy": 35.0, "max_hold_hours": 120 }
+      ]
+    },
+    "BreakoutVol": {
+      "label": "Volatility breakout 1h (highest high of the last N candles)",
+      "timeframe": "1h",
+      "defaults": {
+        "lookback": 20,
+        "vol_window": 24,
+        "vol_min_pct": 0.3,
+        "vol_max_pct": 4.0,
+        "ema_slow": 200,
+        "exit_lookback": 10
+      },
+      "grid": [
+        { "lookback": 20, "exit_lookback": 10 },
+        { "lookback": 55, "exit_lookback": 20 },
+        { "lookback": 10, "exit_lookback": 5 }
+      ]
+    },
+    "RelativeMomentum": {
+      "label": "Relative momentum BTC vs ETH (hold the stronger, switch only past the gap)",
+      "timeframe": "1h",
+      "defaults": {
+        "window_hours": 168,
+        "switch_gap_pct": 2.0,
+        "ema_trend": 168
+      },
+      "grid": [
+        { "window_hours": 168, "switch_gap_pct": 2.0, "ema_trend": 168 },
+        { "window_hours": 720, "switch_gap_pct": 5.0, "ema_trend": 480 },
+        { "window_hours": 72, "switch_gap_pct": 1.0, "ema_trend": 168 }
+      ]
+    },
+    "TrendContext": {
+      "label": "Best trend rule + context veto (Fear & Greed and funding, entry veto only)",
+      "timeframe": "1h",
+      "defaults": {
+        "ema_fast": 20,
+        "ema_slow": 100,
+        "adx_min": 20.0,
+        "rsi_max": 70.0,
+        "atr_min_pct": 0.3,
+        "atr_max_pct": 6.0,
+        "fear_greed_min": 20,
+        "funding_max": 0.001
+      },
+      "grid": [
+        { "ema_fast": 20, "ema_slow": 100, "fear_greed_min": 20, "funding_max": 0.001 },
+        { "ema_fast": 50, "ema_slow": 200, "fear_greed_min": 15, "funding_max": 0.0005 },
+        { "ema_fast": 20, "ema_slow": 100, "fear_greed_min": 25, "funding_max": 0.002 }
+      ]
+    },
+    "BuyHoldRef": {
+      "label": "Buy and hold (reference, 20% stake like every row)",
+      "timeframe": "1h",
+      "defaults": {},
+      "grid": [{}]
+    }
+  }
+}

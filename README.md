@@ -365,6 +365,9 @@ nottra_quant/
   regime.py        volatility, candle width and trend limits
   protection.py    daily loss, drawdown kill switch, data and stake limits
   dashboard.py     local page on 127.0.0.1: prices, risk, registry, regime, news
+  lab_config.py    reader for configs/strategies.json (every lab parameter)
+  lab_signals.py   pure lab signal logic, trailing candles only
+  lab_runner.py    walk-forward lab, stresses, reports/strategy-lab.md
   context.py       free public context sources: Fear & Greed, dominance, derivatives
   trends.py        variations, MA distance, volatility, BTC vs ETH, regime changes
   equity_history.py measured equity points in reports/equity_history.jsonl
@@ -748,6 +751,64 @@ SIGKILL; within one 5-second watch step the supervisor started a new one
 `paper/supervisor.log.jsonl`. While the session is paused the supervisor does
 not restart anything, and says so in the log.
 
+## Strategy lab: does any rule beat buy and hold after costs?
+
+One command redoes the whole comparison from the candles in the cache and
+writes `reports/strategy-lab.md` (numbers) and `reports/strategy_lab.json`
+(machine readable, with the equity curve of every row):
+
+```bash
+.venv-linux/bin/python -m nottra_quant.cli strategies
+```
+
+Rules: parameters are chosen on the training window only; results come from
+the later test windows only; the balance compounds fold by fold; the costs
+are the same everywhere (0.1% commission + 0.05% slippage per side); the stake
+is 20% of equity, one position at a time. Every row also gets two stresses
+measured on the same folds: commission and slippage doubled, and the entry
+delayed by one candle. A row whose return falls by more than 5 points under
+doubled costs is marked as collapsed in its verdict line.
+
+The lab table measured on 2026-12-11 (same folds as the main study):
+
+| Strategy | Trades | Total return | Profit factor | Max drawdown | Win rate | Verdict |
+|---|---|---|---|---|---|---|
+| Trend following, short (1h) | 279 | -27.57% | 0.74 | 28.48% | 27.6% | does not beat buy and hold; collapses with doubled costs (-44.29%) |
+| Trend following, medium (4h) | 67 | +1.02% | 1.02 | 8.57% | 34.3% | does not beat buy and hold (+1.02% vs +5.99%); holds up with doubled costs (-3.01%) |
+| Trend following, long (1d) | 33 | -4.98% | 0.80 | 11.67% | 30.3% | does not beat buy and hold; holds up with doubled costs (-6.95%) |
+| Mean reversion 1h (Bollinger, time stop) | 81 | +0.95% | 1.10 | 4.06% | 59.3% | does not beat buy and hold (+0.95% vs +5.99%); best return per unit of drawdown |
+| Volatility breakout 1h | 269 | -17.44% | 0.77 | 19.07% | 30.1% | does not beat buy and hold; collapses with doubled costs (-33.58%) |
+| Relative momentum BTC vs ETH | 159 | -14.24% | 0.81 | 17.08% | 40.3% | does not beat buy and hold; collapses with doubled costs (-23.77%) |
+| Trend + context veto (Fear & Greed, funding) | 170 | -8.42% | 0.89 | 17.42% | 30.6% | does not beat buy and hold; collapses with doubled costs (-18.62%) |
+| Buy and hold (reference) | 8 | +5.99% | 1.22 | 18.41% | 50.0% | reference row: what the market did, fees paid on entry |
+
+**No rule in the lab beats buy and hold after costs on these folds.** The best
+total return is the 4h trend (+1.02% over 67 trades) and the best return per
+unit of drawdown is mean reversion (+0.95% over 81 trades, 4.06% drawdown);
+both still lose to the reference (+5.99% over 8 trades). The context veto row
+is the entry veto only: it never creates a signal, and on these folds it did
+not turn the trend rule into a winner either. Past results do not guarantee
+future results. The dashboard shows this same table and the best row's equity
+curve against the reference, read from `reports/strategy_lab.json`.
+
+### Adding a strategy to the lab
+
+1. Write the pure signal logic in `nottra_quant/lab_signals.py`: one entry
+   function and one exit function, trailing indicators only, params in,
+   boolean series out. No number may be hard-coded.
+2. Declare the strategy in `configs/strategies.json`: label, timeframe,
+   `defaults`, and a `grid` for the walk-forward search. A parameter that is
+   not in the config does not exist.
+3. Add a Freqtrade module in `strategies/` that calls the signal functions
+   (see `strategies/TrendLab.py` or `strategies/BreakoutVol.py`).
+4. Add tests: the expected signal on fake candles, a filter that forbids the
+   entry, and the truncated-future lookahead check (see
+   `tests/test_lab_signals.py`). For a time stop, see
+   `tests/test_lab_runner.py`.
+5. Run `.venv-linux/bin/python -m nottra_quant.cli strategies` and read the
+   verdict line. If it does not beat buy and hold after costs, the report
+   says so.
+
 ## Tests and CI
 
 ```bash
@@ -757,7 +818,7 @@ not restart anything, and says so in the log.
 
 Coverage is enforced at 80% by `pyproject.toml`. The suite includes
 `tests/test_protection.py`, which makes every limit fire. Measured on 2026-12-11 in WSL
-with Python 3.14.4: **161 tests passed, total coverage 85.64%**, `ruff` clean.
+with Python 3.14.4: **191 tests passed, total coverage 82.25%**, `ruff` clean.
 CI (`.github/workflows/ci.yml`) installs the pinned requirements, runs `ruff`,
 runs `pytest`, regenerates the report from the committed walk-forward results,
 runs `learn`, `weekly` and `compare` on a synthetic candle set

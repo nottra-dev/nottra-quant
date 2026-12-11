@@ -267,6 +267,74 @@ def comparison_note(path: Path | None = None) -> dict[str, Any]:
     return {"available": True, "text": verdict, "path": str(target)}
 
 
+LAB_PATH = REPORTS / "strategy_lab.json"
+
+
+def strategies_lab(path: Path | None = None) -> dict[str, Any]:
+    """The strategy lab table, read from the file the lab command wrote.
+
+    The page never computes or types a number: it reads
+    ``reports/strategy_lab.json``. When the file is missing the card says
+    so, with the command that produces it.
+    """
+    target = Path(path) if path is not None else LAB_PATH
+    if not target.exists():
+        return {
+            "available": False,
+            "reason": "non disponibile: run nottra-quant strategies first",
+            "path": str(target),
+            "strategies": [],
+        }
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return {
+            "available": False,
+            "reason": f"non disponibile: strategy_lab.json unreadable ({exc.__class__.__name__})",
+            "path": str(target),
+            "strategies": [],
+        }
+    results = payload.get("strategies") or {}
+    rows: list[dict[str, Any]] = []
+    for name, data in results.items():
+        metrics = (data or {}).get("metrics") or {}
+        rows.append(
+            {
+                "name": name,
+                "label": (data or {}).get("label") or name,
+                "trades": metrics.get("trades"),
+                "total_return_pct": metrics.get("total_return_pct"),
+                "expectancy_abs": metrics.get("expectancy_abs"),
+                "profit_factor": metrics.get("profit_factor"),
+                "max_drawdown_pct": metrics.get("max_drawdown_pct"),
+                "win_rate": metrics.get("win_rate"),
+                "avg_hours": metrics.get("avg_trade_duration_hours"),
+                "equity_curve": (data or {}).get("equity_curve") or [],
+            }
+        )
+    best_name: str | None = None
+    best_value: float | None = None
+    for row in rows:
+        if row["name"] == "BuyHoldRef":
+            continue
+        value = row["total_return_pct"]
+        if value is None:
+            continue
+        if best_value is None or float(value) > best_value:
+            best_name, best_value = row["name"], float(value)
+    return {
+        "available": True,
+        "generated_at": payload.get("generated_at"),
+        "fee_rate_per_side": payload.get("fee_rate_per_side"),
+        "best_by_return": best_name,
+        "strategies": rows,
+        "reference_curve": (
+            (results.get("BuyHoldRef") or {}).get("equity_curve") or []
+        ),
+        "path": str(target),
+    }
+
+
 def market_regime(pair: str = "BTC/USDT", data_dir: Path | None = None) -> dict[str, Any]:
     base = Path(data_dir) if data_dir is not None else DATA_DIR
     path = base / f"{pair.replace('/', '_')}-{TIMEFRAME}.feather"
@@ -545,6 +613,12 @@ PAGE = """<!doctype html>
     <div id="context-note" class="muted"></div>
   </section>
   <section>
+    <h2>Strategies (strategy lab)</h2>
+    <div id="strategies">...</div>
+    <canvas id="lab-chart" width="640" height="180"></canvas>
+    <div id="lab-meta" class="muted"></div>
+  </section>
+  <section>
     <h2>Supervisor</h2>
     <div id="supervisor">...</div>
   </section>
@@ -640,7 +714,86 @@ async function drawHistory() {
   meta.textContent = history.points + " points - from " + history.first_ts + " to " + history.last_ts +
     " - green equity, red drawdown";
 }
+let labBestCurve = null;
+let labRefCurve = null;
+function drawLabChart(best, reference) {
+  const canvas = document.getElementById("lab-chart");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const series = [];
+  if (best && best.length) series.push({points: best, color: "#3fb950"});
+  if (reference && reference.length) series.push({points: reference, color: "#58a6ff"});
+  if (!series.length) {
+    ctx.fillStyle = "#8b949e";
+    ctx.font = "12px sans-serif";
+    ctx.fillText("non disponibile: no equity curve in the lab file", 10, 24);
+    return;
+  }
+  let lo = Infinity, hi = -Infinity, n = 0;
+  for (const s of series) {
+    for (const p of s.points) {
+      if (p.equity == null) continue;
+      lo = Math.min(lo, p.equity); hi = Math.max(hi, p.equity); n += 1;
+    }
+  }
+  if (!n) return;
+  if (hi === lo) { hi += 1; lo -= 1; }
+  ctx.strokeStyle = "#30363d";
+  for (let g = 0; g <= 4; g++) {
+    const y = 10 + g * (canvas.height - 20) / 4;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+  }
+  for (const s of series) {
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    let started = false;
+    s.points.forEach((p, i) => {
+      if (p.equity == null) return;
+      const x = s.points.length > 1 ? i * (canvas.width - 4) / (s.points.length - 1) + 2 : 2;
+      const y = canvas.height - 10 - (p.equity - lo) / (hi - lo) * (canvas.height - 20);
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+}
+async function loadStrategies() {
+  const host = document.getElementById("strategies");
+  if (!host) return;
+  try {
+    const {body} = await getJson("/api/strategies");
+    if (!body.available) {
+      host.textContent = body.reason || NA;
+      drawLabChart(null, null);
+      return;
+    }
+    const rows = (body.strategies || []).map(s =>
+      "<tr><td>" + esc(s.label) + "</td><td>" + esc(s.trades) + "</td><td>" +
+      pct(s.total_return_pct) + "</td><td>" + num(s.expectancy_abs) + "</td><td>" +
+      num(s.profit_factor) + "</td><td>" + pct(s.max_drawdown_pct) + "</td><td>" +
+      (s.win_rate == null ? NA : (s.win_rate * 100).toFixed(1) + "%") + "</td><td>" +
+      num(s.avg_hours, 1) + "</td></tr>"
+    ).join("");
+    host.innerHTML = "<table><thead><tr><th>strategy</th><th>trades</th><th>return</th>" +
+      "<th>avg/trade</th><th>profit factor</th><th>max drawdown</th><th>win rate</th>" +
+      "<th>avg hours</th></tr></thead><tbody>" + rows + "</tbody></table>";
+    const best = (body.strategies || []).find(s => s.name === body.best_by_return);
+    labBestCurve = best ? best.equity_curve : null;
+    labRefCurve = body.reference_curve || null;
+    drawLabChart(labBestCurve, labRefCurve);
+    const meta = document.getElementById("lab-meta");
+    if (meta) meta.textContent =
+      "green best by return (" + (best ? esc(best.label) : NA) +
+      "), blue buy and hold - generated " + esc(body.generated_at || NA) +
+      " - costs per side " + esc(body.fee_rate_per_side) +
+      " - source " + esc(body.path);
+  } catch (err) {
+    host.textContent = NA + ": " + err;
+  }
+}
 async function refresh() {
+  loadStrategies();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -858,6 +1011,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     self._json(400, {"error": f"unknown window: {window}"})
                     return
                 self._json(200, equity_history.load_history(window))
+            elif path == "/api/strategies":
+                self._json(200, strategies_lab())
             elif path == "/api/supervisor":
                 self._json(200, get_supervisor().state())
             elif path == "/api/news":

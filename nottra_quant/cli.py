@@ -19,6 +19,7 @@ from typing import Any
 
 from .costs import FEE_RATE, PAIRS, SLIPPAGE_PCT, START_BALANCE, TIMEFRAME
 from .data import check_integrity, load_cached_ohlcv, update_cache
+from .lab_runner import LAB_JSON, LAB_MD, run_lab
 from .paper import PaperBroker
 from .signals import TREND_DEFAULTS, trend_entry, trend_exit
 from .walkforward import (
@@ -232,6 +233,23 @@ def equity_history_cmd(args: argparse.Namespace) -> None:
         print(f"{point['ts']} equity {point['equity']} drawdown {point['drawdown_pct']:.2f}%")
 
 
+def strategies_cmd(args: argparse.Namespace) -> None:
+    """Run the whole strategy lab from one command and write the report."""
+    start = datetime.fromisoformat(args.start).replace(tzinfo=UTC)
+    end = datetime.fromisoformat(args.end).replace(tzinfo=UTC)
+    payload = run_lab(start, end, args.train_days, args.test_days, args.folds)
+    print(f"strategies measured: {len(payload['strategies'])}")
+    for name, data in payload["strategies"].items():
+        metrics = data.get("metrics") or {}
+        print(
+            f"  {name}: trades={metrics.get('trades')} "
+            f"return={metrics.get('total_return_pct')} "
+            f"drawdown={metrics.get('max_drawdown_pct')}"
+        )
+    print(f"json: {LAB_JSON}")
+    print(f"report: {LAB_MD}")
+
+
 def session_pause(args: argparse.Namespace) -> None:
     from .session import set_paused
 
@@ -417,6 +435,15 @@ def main(argv: list[str] | None = None) -> None:
     cc.add_argument("--out", default=str(REPORTS / "comparison.md"))
 
     eh = sub.add_parser("equity-history", help="print the recorded equity history")
+    lab = sub.add_parser(
+        "strategies",
+        help="run the whole strategy lab and write reports/strategy-lab.md",
+    )
+    lab.add_argument("--start", default="2023-06-01")
+    lab.add_argument("--end", default="2026-06-01")
+    lab.add_argument("--train-days", type=int, default=270)
+    lab.add_argument("--test-days", type=int, default=180)
+    lab.add_argument("--folds", type=int, default=4)
     eh.add_argument("--window", default="all", choices=("24h", "7d", "all"))
     eh.add_argument("--json", action="store_true")
 
@@ -466,6 +493,8 @@ def main(argv: list[str] | None = None) -> None:
         compare_context(args)
     elif args.command == "equity-history":
         equity_history_cmd(args)
+    elif args.command == "strategies":
+        strategies_cmd(args)
     elif args.command == "pause":
         session_pause(args)
     elif args.command == "stop":
