@@ -124,6 +124,33 @@ walk-forward», API `/api/block19`, screenshot
 | Walk-forward (ricalibrato) | +42,64% | -23,29% | -7,86% | 0,75 | 793 |
 | Nessuna operazione (cassa) | 0,00% | 0,00% | 0,00% | non misurato | 0 |
 
+## Guardiani Block 20 (nessun guasto silenzioso)
+
+`nottra-quant guardians` controlla sei cose e stampa una riga per
+controllo (ok / attenzione / guasto) più l'esito finale; se trova guasti,
+manda un avviso ntfy sul telefono, una volta al giorno per lo stesso
+guasto (registro `reports/guardian_alerts.json`; l'evento resta sempre
+in `reports/notifications.jsonl`). Con `--json` stampa lo stesso
+rapporto per la dashboard: sezione «Guardiani», API `/api/guardians`,
+screenshot `docs/dashboard-guardiani.png`.
+
+1. Task `NottraQuant-ForwardDaily`: guasto se esito diverso da 0, mai
+eseguito, o ultima esecuzione più di 26 ore fa.
+2. Task `NottraQuant-WeeklySunday`: stessa regola, limite 8 giorni.
+3. Registro forward `reports/block11_forward.jsonl`: punto di oggi e buchi
+   dall'inizio, con i numeri.
+4. Prezzo live (Coinbase, riserva Kraken): mancante o fonte in errore è
+   dichiarato «non disponibile», mai inventato.
+5. Dati giornalieri in cache: mancanti o più vecchi dei 7 giorni dichiarati.
+6. Disco: percentuale libera mostrata; guasto sotto 1 GB libero.
+
+Prima esecuzione vera su questo PC (2026-12-12): il task giornaliero non
+era mai partito (esito 267011, prossima esecuzione 2026-12-13 07:05 UTC)
+— guasto dichiarato e un avviso sul telefono inviato; gli altri cinque
+controlli erano a posto. Verificato da `tests/test_block20.py` (task
+scaduto, punto forward mancante, disco sotto 1 GB, dato vecchio, fonte in
+errore, avviso non ripetuto lo stesso giorno).
+
 ## Numeri veri misurati (2026-12-12, costi inclusi)
 
 | Studio | Risultato |

@@ -1335,6 +1335,10 @@ PAGE = """<!doctype html>
     <h2>Apprendimento walk-forward (Block 19)</h2>
     <div id="wf-register">...</div>
   </section>
+  <section id="guardiani">
+    <h2>Guardiani (Block 20)</h2>
+    <div id="guardians">...</div>
+  </section>
   <section id="salute">
     <h2>Salute sistema</h2>
     <div id="sys-health">...</div>
@@ -1666,6 +1670,18 @@ async function loadWfRegister() {
     host.innerHTML = lines.join("");
   } catch (e) { host.textContent = "Registro walk-forward non disponibile: " + e.message; }
 }
+async function loadGuardians() {
+  const host = document.getElementById("guardians"); if (!host) return;
+  try {
+    const rep = (await getJson("/api/guardians")).body;
+    const dot = {ok: "🟢", attenzione: "🟡", guasto: "🔴"};
+    const rows = (rep.checks || []).map(function (c) {
+      return "<tr><td>" + (dot[c.status] || "⚪") + " " + esc(c.status) + "</td><td>" + esc(c.name) + "</td><td>" + esc(c.proof || "") + (c.fix ? "<div class='warn'>" + esc(c.fix) + "</div>" : "") + "</td></tr>";
+    }).join("");
+    host.innerHTML = "<div class='muted'>controllo: " + esc(rep.checked_at || "") + " \u2014 esito: " + esc(rep.overall || "") + "</div>" +
+      "<table><thead><tr><th>stato</th><th>controllo</th><th>prova</th></tr></thead><tbody>" + rows + "</tbody></table>";
+  } catch (err) { host.textContent = "Guardiani non disponibili: " + err; }
+}
 async function loadSysHealth() {
   const host = document.getElementById("sys-health"); if (!host) return;
   try {
@@ -1853,7 +1869,7 @@ async function loadStrategies2() {
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function refresh() {
-  loadStrategies2(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
+  loadStrategies2(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -2246,6 +2262,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             elif path == "/api/block19":
                 from .block19_measure import load_register as _wf_reg
                 self._json(200, _wf_reg())
+            elif path == "/api/guardians":
+                from .guardians import run_guardians as _run_g
+                self._json(200, _run_g())
             elif path == "/api/extended-universe":
                 from .extended_universe import instrument_status as _ext_status
                 self._json(200, _ext_status())

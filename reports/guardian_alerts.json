@@ -1,0 +1,10 @@
+{
+  "alerts": {
+    "NottraQuant-ForwardDaily:task_never_run": {
+      "date": "2026-12-12",
+      "sent_at": "2026-12-12T19:25:47.358452+00:00",
+      "delivered": true,
+      "proof": "mai eseguito (ultima esecuzione: 1999-11-29T23:00:00+00:00); esito ultima esecuzione: 267011, prossima esecuzione: 2026-12-13T07:05:00+00:00, stato: Ready"
+    }
+  }
+}

@@ -95,3 +95,19 @@ MA200 cap 40%; 0 of 24 folds won), so it is not activated — the switch
 Per-fold register: `reports/block19-register.md`. Dashboard:
 "Apprendimento walk-forward" section, API `/api/block19`, screenshot
 `docs/dashboard-apprendimento.png`. No promise of return.
+
+
+## Block 20 guardians (no silent failure)
+
+`nottra-quant guardians` runs six checks — the two Windows tasks
+(`NottraQuant-ForwardDaily` 26 h limit, `NottraQuant-WeeklySunday` 8 days),
+the forward register (today's point and holes, with numbers), the live
+price (missing or errored source declared, never invented), the daily
+cached data (7-day stale threshold) and disk space (fault under 1 GB) —
+prints one ok/attenzione/guasto line each plus an overall verdict, and
+sends one ntfy phone alert per fault per day (register:
+`reports/guardian_alerts.json`). `--json` feeds the dashboard
+"Guardiani" section (API `/api/guardians`, screenshot
+`docs/dashboard-guardiani.png`). First real run on this PC declared the
+daily task never-run fault and sent one alert; the other five checks
+were ok. No promise of return.

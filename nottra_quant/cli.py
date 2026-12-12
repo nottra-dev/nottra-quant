@@ -516,6 +516,22 @@ def walkforward19_cmd(args: argparse.Namespace) -> None:
     print("registro: reports/block19-register.md")
 
 
+def guardians_cmd(args: argparse.Namespace) -> None:
+    import json
+
+    from .guardians import render_guardians_text, run_guardians
+
+    payload = run_guardians(alert=True)
+    if getattr(args, "json", False):
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+    else:
+        print(render_guardians_text(payload))
+    if payload["overall"] == "guasto":
+        raise SystemExit(1)
+    if payload["overall"] == "attenzione":
+        raise SystemExit(2)
+
+
 def profiles_cmd(args: argparse.Namespace) -> None:
     from .profiles import write_profiles
 
@@ -952,6 +968,8 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("profiles", help="Block 12: three declared profiles, out of sample")
     sub.add_parser("extended-universe", help="Block 18: download declared ETF/stock daily data, measure out of sample")
+    warriors = sub.add_parser("guardians", help="Block 20: six guardians (tasks, forward register, price, data, disk); ntfy once per fault per day")
+    warriors.add_argument("--json", action="store_true", help="Block 20: print the guardian report as JSON for the dashboard")
     sub.add_parser("walkforward19", help="Block 19: honest walk-forward vs fixed params, register, switch")
 
     stop_cmd = sub.add_parser("stop", help="stop the paper dry run process")
@@ -1034,6 +1052,8 @@ def main(argv: list[str] | None = None) -> None:
         session_resume(args)
     elif args.command == "extended-universe":
         extended_universe_cmd(args)
+    elif args.command == "guardians":
+        guardians_cmd(args)
     elif args.command == "walkforward19":
         walkforward19_cmd(args)
     elif args.command == "profiles":

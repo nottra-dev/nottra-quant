@@ -88,3 +88,17 @@ different grid or a future period can give a different answer, and the
 declared tie-breaking and stability rule are part of the method, not a
 proof of optimality. Not measured: whether recalibration with live paper
 decisions (rather than this offline replay) would behave the same.
+
+## Guardians (Block 20)
+
+Block 20 (2026-12-12) added `nottra-quant guardians`: six checks (two
+Windows tasks, forward register, live price, daily cached data, disk)
+with one ntfy alert per fault per day. First real run on this PC:
+`NottraQuant-ForwardDaily` had never run (last result 267011) — fault
+declared, one alert sent and deduped the same day; the other five checks
+were ok. Not measured: phone arrival without the ntfy app installed
+(POST result is in `reports/notifications.jsonl`), a real task failure
+injected on this machine (fault paths are simulated in
+`tests/test_block20.py`), and automatic execution: the guardians only
+run when someone or the dashboard calls them; no new Windows task runs
+`guardians` by itself.

@@ -121,6 +121,32 @@ test result). Dashboard: "Apprendimento walk-forward" section, API
 | Walk-forward (recalibrated) | +42.64% | -23.29% | -7.86% | 0.75 | 793 |
 | No trading (cash) | 0.00% | 0.00% | 0.00% | not measured | 0 |
 
+## Guardians Block 20 (no silent failure)
+
+`nottra-quant guardians` checks six things and prints one line each
+(ok / attenzione / guasto) plus an overall verdict; faults send one
+ntfy phone alert per fault per day (dedupe register
+`reports/guardian_alerts.json`; the event always stays in
+`reports/notifications.jsonl`). `--json` prints the same report for the
+dashboard section "Guardiani" (API `/api/guardians`, screenshot
+`docs/dashboard-guardiani.png`).
+
+1. Task `NottraQuant-ForwardDaily`: fault if last result != 0, never run,
+   or last run more than 26 hours ago.
+2. Task `NottraQuant-WeeklySunday`: same, limit 8 days.
+3. Forward register `reports/block11_forward.jsonl`: today's point and
+   holes since the first point, with numbers.
+4. Live price (Coinbase, Kraken reserve): missing or source error is
+   declared as "non disponibile", never invented.
+5. Daily cached data: missing or older than the declared 7 days.
+6. Disk: free percent shown; fault under 1 GB free.
+
+First real run on this PC (2026-12-12): the daily task had never run
+(last result 267011, next run 2026-12-13 07:05 UTC) — fault declared and
+one phone alert sent; the other five checks were ok. Verified by
+`tests/test_block20.py` (expired task, missing forward point, disk under
+1 GB, stale data, errored source, alert dedupe). No promise of return.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |
