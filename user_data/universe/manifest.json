@@ -1,0 +1,88 @@
+{
+  "downloaded_at": "2026-12-12T12:11:02.591113+00:00",
+  "assets": {
+    "BTC": {
+      "file": "BTC.csv",
+      "rows": 3268,
+      "first": "2018-01-01",
+      "last": "2026-12-12",
+      "source": "Coinbase Exchange candles API (public, no key)",
+      "pair": "BTC/USD",
+      "ok": true
+    },
+    "ETH": {
+      "file": "ETH.csv",
+      "rows": 3268,
+      "first": "2018-01-01",
+      "last": "2026-12-12",
+      "source": "Coinbase Exchange candles API (public, no key)",
+      "pair": "ETH/USD",
+      "ok": true
+    },
+    "SOL": {
+      "file": "SOL.csv",
+      "rows": 2005,
+      "first": "2021-06-17",
+      "last": "2026-12-12",
+      "source": "Coinbase Exchange candles API (public, no key)",
+      "pair": "SOL/USD",
+      "ok": true
+    },
+    "BNB": {
+      "file": "BNB.csv",
+      "rows": 417,
+      "first": "2025-10-22",
+      "last": "2026-12-12",
+      "source": "Coinbase Exchange candles API (public, no key)",
+      "pair": "BNB/USD",
+      "ok": true
+    },
+    "XRP": {
+      "file": "XRP.csv",
+      "rows": 2847,
+      "first": "2019-02-26",
+      "last": "2026-12-12",
+      "source": "Coinbase Exchange candles API (public, no key)",
+      "pair": "XRP/USD",
+      "ok": true
+    },
+    "GOLD": {
+      "file": "GOLD.csv",
+      "rows": 2752,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (free, no key)",
+      "ticker": "GC=F",
+      "ok": true
+    },
+    "SILVER": {
+      "file": "SILVER.csv",
+      "rows": 2751,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (free, no key)",
+      "ticker": "SI=F",
+      "ok": true
+    },
+    "OIL": {
+      "file": "OIL.csv",
+      "rows": 2752,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (free, no key)",
+      "ticker": "CL=F",
+      "ok": true
+    },
+    "SP500": {
+      "file": "SP500.csv",
+      "rows": 2752,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (free, no key)",
+      "ticker": "^GSPC",
+      "ok": true
+    }
+  },
+  "assets_ok": 9,
+  "assets_total": 9
+}

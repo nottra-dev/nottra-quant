@@ -273,6 +273,19 @@ def trendh4_check_cmd(args: argparse.Namespace) -> None:
     print(f"report: {CHECK_MD}")
 
 
+def multiasset_cmd(args: argparse.Namespace) -> None:
+    from .multiasset import MULTI_JSON, MULTI_MD, write_multiasset
+
+    payload = write_multiasset()
+    full = payload.get("full") or {}
+    for label in ("multi_trend_all", "equal_weight_all", "multi_trend_crypto", "btc_buy_hold"):
+        d = full.get(label) or {}
+        print(f"{label}: return {d.get('total_return_pct')}% dd {d.get('max_drawdown_pct')}% sharpe {d.get('sharpe')} changes {d.get('changes')}")
+    print(f"window: {(payload.get('window') or {}).get('start')} to {(payload.get('window') or {}).get('end')}")
+    print(f"json: {MULTI_JSON}")
+    print(f"report: {MULTI_MD}")
+
+
 def block8_compare_cmd(args: argparse.Namespace) -> None:
     from .block8_compare import COMPARE_JSON, COMPARE_MD, write_comparison
 
@@ -710,6 +723,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("market-eval", help="measure regime/event/sentiment filters on the folds")
     sub.add_parser("trendh4-check", help="Block 7: TrendH4+regime per fold, out-of-sample, sensitivity")
     sub.add_parser("block8-compare", help="Block 8: every strategy, same procedure, honest table")
+    sub.add_parser("multiasset", help="Block 9: multi-asset trend vs BTC buy & hold, same window")
     live_measure = sub.add_parser("live-measure", help="record real websocket ticks and print latency stats")
     live_measure.add_argument("--ticks", type=int, default=20)
     live_measure.add_argument("--seconds", type=float, default=60.0)
@@ -849,6 +863,8 @@ def main(argv: list[str] | None = None) -> None:
         trendh4_check_cmd(args)
     elif args.command == "block8-compare":
         block8_compare_cmd(args)
+    elif args.command == "multiasset":
+        multiasset_cmd(args)
     elif args.command == "live-measure":
         live_measure_cmd(args)
     elif args.command == "sentiment":

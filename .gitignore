@@ -32,3 +32,6 @@ install.log
 *.egg-info/
 .DS_Store
 user_data/run_config.json
+
+# Block 9 universe data (downloadable, declared in manifest)
+user_data/universe/*.csv

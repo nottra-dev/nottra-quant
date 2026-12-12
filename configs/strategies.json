@@ -10,6 +10,17 @@
   "regime_filter_strategies": [],
   "regime_filter_note": "Block 7 check (reports/block7-trendh4.md): TrendH4+regime measured at entry inside the simulation does not beat plain TrendH4 (+0.81% vs +1.02%, 51 trades) nor buy & hold (+5.99%), does not hold out-of-sample, and turns negative under small parameter changes. The filter stays OFF for every strategy until a fresh measurement passes the declared rule.",
   "sentiment_stake_enabled": false,
+  "multiasset": {
+    "comment": "Block 9 laboratory strategy. Measured in reports/block9-multiasset.md. It does NOT pass the acceptance rule, so it stays in the laboratory and is not a default.",
+    "status": "laboratory",
+    "passes_acceptance_rule": false,
+    "economic_reason": "Hold each asset only above its own 200-day average and rebalance monthly: diversified trend following with calm rebalancing.",
+    "ma_days": 200,
+    "rebalance": "monthly",
+    "cost_per_side": 0.0015,
+    "universe": ["BTC", "ETH", "SOL", "BNB", "XRP", "GOLD", "SILVER", "OIL", "SP500"],
+    "sources": "crypto: Coinbase Exchange candles API (public); gold/silver/oil/SP500: Yahoo Finance chart API (free, no key). Stooq daily CSV returns 404 from this network (measured in Block 9)."
+  },
   "strategies": {
     "TrendH1": {
       "label": "Trend following, short (1h, EMA 20/100)",

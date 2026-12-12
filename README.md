@@ -136,6 +136,29 @@ This strategy does **not** guarantee future returns, outperformance of
 buy-and-hold, or protection against losses; past paper results predict
 nothing. This is research tooling, not financial advice.
 
+Block 9 (multi-asset trend: each asset held only above its 200-day average,
+equal weights, monthly rebalance, 0.15%/side on every weight change, no
+lookahead) on the same window for everyone, 2019-09-30 to 2026-12-12
+(`reports/block9-multiasset.md`, data saved in `user_data/universe/` with
+source and download date in `manifest.json`; crypto via Coinbase public
+candles, gold/silver/oil/S&P 500 via Yahoo Finance chart API free — Stooq
+returns 404 from this network, measured and declared):
+
+| Variant | Net return | Max drawdown | Sharpe | Changes |
+| --- | --- | --- | --- | --- |
+| Multi-asset trend (all 9) | +395.90% | -32.70% | 0.80 | 344 |
+| Equal-weight buy & hold (all 9) | +493.71% | -39.86% | 0.83 | 9 |
+| Multi-asset trend (crypto only) | +635.62% | -54.13% | 0.70 | 108 |
+| BTC buy & hold | +471.91% | -73.05% | 0.68 | 2 |
+
+It loses to BTC buy & hold on the full window and in the first half
+(+178.52% vs +241.83%); in the second half it is ahead (+90.37% vs +66.81%)
+but the full window still loses, equal-weight buy & hold beats it overall,
+and no MA/rebalance/cost robustness row beats BTC buy & hold. Drawdown is
+much smaller (-32.70% vs -73.05%) but return is not higher. Verdict: stays
+in the laboratory; it does not pass `reports/acceptance-rule.md`.
+88 monthly rebalances (about 44 per half) — a moderate sample, declared.
+
 ## Architecture
 
 ```
