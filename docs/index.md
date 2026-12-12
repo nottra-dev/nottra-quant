@@ -1,0 +1,68 @@
+# Nottra Quant — honest paper-trading research
+
+Nottra Quant is a local simulator and research lab for crypto strategies.
+It downloads public candles, measures strategies with fees and slippage,
+runs a dry-run bot that never touches real money, and shows every number
+on a local dashboard. An agent proposes trades; a person approves them.
+
+> This project does not promise profits. On the data studied so far, no
+> tested strategy beats buy-and-hold after costs. See the numbers below.
+
+## What it does
+
+- Downloads public Coinbase candles (no API key), backtests and
+  walk-forwards strategies with fees and slippage.
+- Runs a Freqtrade dry-run (paper) bot and a deterministic paper broker.
+- Protects paper capital with daily-loss, drawdown, stake and leverage
+  limits, a three-level circuit breaker and a kill switch.
+- Proposes trades through a 3-filter agent that a human approves; one
+  decision score joins regime, news, sentiment and risk parity and
+  describes conditions now — it never claims to predict the future.
+- Sends phone alerts via public ntfy.sh and keeps a daily forward
+  register of the frozen risk-parity configuration.
+
+## What it does not do
+
+- It does not place real orders by itself, hold deposits, or promise
+  returns. Paper is the default (`mode: paper`).
+- Live mode needs a handwritten confirmation file, API keys only in the
+  git-ignored `configs/live.local.json`, and a completed dry-run. Real
+  order sending has not been tested — there is no funded account here.
+- Protections can only stop or reduce. They never open a position.
+
+## Measured numbers (2026-12-12, costs included)
+
+From the committed reports — no strategy is promoted and none beats
+buy-and-hold on raw return:
+
+| Study | Result |
+| --- | --- |
+| BTC buy & hold, common window (reference) | +471.91%, Sharpe 0.68, max drawdown -73.05% |
+| Multi-asset trend MA200 (Block 9) | +395.90%, Sharpe 0.80, max drawdown -32.70% |
+| Risk parity, inverse volatility (Block 10) | +267.01%, Sharpe 0.92, max drawdown -28.38% — below the 80% return floor, stays in the laboratory |
+| Profiles out of sample, second half (`reports/block12-profiles.md`) | Prudent +81.11% / Sharpe 0.93 / DD -24.27%; Balanced +70.16% / 0.90 / -20.79%; Aggressive +116.37% / 0.90 / -32.71% |
+| Aggressive with the circuit breaker | Max loss 19.22% instead of 32.71% over the same worst stretch — measured, not promised |
+| Strategy lab walk-forward (`reports/strategy-lab.md`) | Buy & hold +5.99%; every tested strategy trails it after costs |
+
+Test suite and coverage at the last local `ci` run: 314 passed, 2 skipped,
+coverage 80.55% (gate 80%). GitHub CI runs the same checks; see the badge
+in the repository README.
+
+## Start in three lines
+
+```bash
+git clone https://github.com/nottra-dev/nottra-quant.git && cd nottra-quant
+./start.sh
+```
+
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/nottra-dev/nottra-quant.git; cd nottra-quant
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
+
+Then open <http://127.0.0.1:8787/>. Docs: [Architecture](architecture.md),
+[Decision score](decision-score.md), [Risks](risks.md),
+[What is not measured](not-measured.md). Code and full history:
+<https://github.com/nottra-dev/nottra-quant>.

@@ -1,0 +1,34 @@
+Nottra Quant
+Copyright (c) 2026 Nottra
+
+This project's own code is released under the MIT License. Full text in
+the LICENSE file in this repository.
+
+This product includes software and data from third parties, under their
+own terms. Summary (full credits in CREDITS.md):
+
+ENGINE
+  Freqtrade 2026.11 — GPL-3.0. Used unmodified as a dependency. The
+  combined work that includes Freqtrade is distributed under GPL-3.0.
+  https://github.com/freqtrade/freqtrade
+
+LIBRARIES (see CREDITS.md for links and exact licenses)
+  TA-Lib (BSD), pandas (BSD-3-Clause), NumPy (BSD-3-Clause),
+  Matplotlib (PSF), ccxt (MIT), PyArrow (Apache-2.0),
+  scikit-learn (BSD-3-Clause), DataSieve (MIT), XGBoost (Apache-2.0,
+  imported by Freqtrade's FreqAI module only), pytest (MIT), Ruff (MIT).
+
+DATA SOURCES — the data itself is NOT under MIT
+  Coinbase Exchange public candles/ticker API (read-only, no key).
+  Cached candles belong to Coinbase and are used under the Coinbase
+  API terms. They are not committed; `nottra-quant data` re-downloads them.
+  Yahoo Finance chart API (free, no key) — daily closes for gold, silver,
+  oil and the S&P 500 in the Block 9 universe, saved locally with a
+  manifest that states source and download date.
+  Fear & Greed index — api.alternative.me (public).
+  News headlines — CoinDesk / CoinTelegraph RSS feeds (public).
+  Phone alerts — ntfy.sh public topics (public, no account).
+  Kraken public ticker — reserve price source only (public).
+
+No third-party data in this repository is offered under MIT. Only the
+code written for this project is MIT.

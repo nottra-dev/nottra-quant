@@ -1,0 +1,47 @@
+# What is not measured
+
+A number that was not measured is declared, not filled in. This page lists
+what this project has deliberately not verified.
+
+## Real order sending
+
+Sending real orders was not collauded by us because there is no funded
+account here. Block 14 adds the paper/live gate (confirmation file, local
+keys, completed dry-run) and proves by test that protections block orders
+in live — but the broker in this code is the paper broker. A real
+Freqtrade live adapter must pass the same gate (`assert_live_allowed`)
+before any order path.
+
+## Exchange behaviour
+
+- Real fees, slippage and partial fills on a live exchange are not
+  measured; paper uses stated assumptions (0.15% per side in the studies).
+- Freqtrade may change its API between versions; results are
+  version-specific (Freqtrade pinned to 2026.11).
+
+## Prediction
+
+The decision score describes conditions now. It does not predict the
+future, and the studies show no tested strategy beats buy-and-hold after
+costs on the downloaded data. Walk-forward covers the downloaded candles
+only; the common multi-asset window is 2019-09-30 to 2026-12-12.
+
+## Phone alert arrival
+
+`notify-test` measures the ntfy.sh POST and, when possible, arrival via
+the public stream. Arrival on a phone depends on the network and the
+ntfy app; without the app installed it is not measurable from here. Every
+event stays in `reports/notifications.jsonl` with its outcome, sent or not.
+
+## Forward register in the future
+
+The daily forward task (`NottraQuant-ForwardDaily`, Windows, 08:05) was
+created and verified with `Get-ScheduledTask`. Future scheduled runs
+themselves are observed only as their daily lines appear in
+`reports/block11_forward.jsonl`.
+
+## Fresh-machine timing
+
+A cold, single-run install time on a fast network is not measured — the
+recorded clean-folder runs reused a venv after network failures and say
+so in the README quick-start section.

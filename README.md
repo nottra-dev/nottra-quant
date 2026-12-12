@@ -1,6 +1,12 @@
 # Nottra Quant
 
-A local, **paper-only** crypto research and trading simulator. It downloads
+[English](README.md) · [Italiano](README.it.md)
+
+![CI](https://github.com/nottra-dev/nottra-quant/actions/workflows/ci.yml/badge.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+![Python 3.12–3.14](https://img.shields.io/badge/Python-3.12--3.14-blue.svg)
+
+A local, **paper-first** crypto research and trading simulator. It downloads
 public candles, studies strategies honestly (walk-forward, fees, slippage),
 runs a dry-run bot that never touches real money, and shows everything on a
 local dashboard. An agent proposes trades; a person approves them. No keys,
@@ -10,6 +16,59 @@ data requests.
 > **This project does not promise profits.** On the data studied so far, no
 > tested strategy beats buy-and-hold after costs (see "Measured results"
 > below). The point is to measure honestly, not to sell a strategy.
+
+## Screenshots (real, from the local dashboard)
+
+![Dashboard overview: state, equity chart, activity log and alerts](docs/dashboard-overview.png)
+
+![Decision and sentiment panels: headlines, Fear & Greed declared unavailable when missing, historical events](docs/dashboard-decision.png)
+
+![Alerts panel: phone alert log with sent/not-sent outcomes](docs/dashboard-block13-avvisi.png)
+
+## Measured numbers at a glance (2026-12-12, costs included)
+
+| Study | Result |
+| --- | --- |
+| BTC buy & hold, common window (reference) | +471.91%, Sharpe 0.68, max drawdown -73.05% |
+| Multi-asset trend MA200 (Block 9) | +395.90%, Sharpe 0.80, max drawdown -32.70% |
+| Risk parity, inverse volatility (Block 10) | +267.01%, Sharpe 0.92, max drawdown -28.38% — below the 80% return floor, stays in the laboratory |
+| Profiles out of sample, second half (`reports/block12-profiles.md`) | Prudent +81.11% / Sharpe 0.93 / DD -24.27%; Balanced +70.16% / 0.90 / -20.79%; Aggressive +116.37% / 0.90 / -32.71% |
+| Aggressive with the circuit breaker | Max loss 19.22% instead of 32.71% over the same worst stretch — measured, not promised |
+| Test suite, last local `ci` run | 314 passed, 2 skipped, coverage 80.55% (80% gate) |
+
+No strategy beats buy-and-hold on raw return after costs. Full tables are
+in "Measured results" below.
+
+## Real output example
+
+```text
+$ nottra-quant risk
+protection config: C:\Users\anelk\Desktop\nottra-quant\configs\protection.json
+state file: C:\Users\anelk\Desktop\nottra-quant\paper\protection_state.json
+  limit max_daily_loss_pct: 0.02
+  limit max_drawdown_pct: 0.15
+  limit max_data_age_minutes: 90
+  limit max_gap_minutes: 90
+  limit max_open_positions: 1
+  limit max_stake_pct: 0.2
+  limit unstable_stake_factor: 0.5
+  limit max_single_asset_pct: 0.4
+  limit max_total_exposure_pct: 1.0
+  limit max_leverage: 1.0
+  limit breaker_reduce_pct: 0.05
+  limit breaker_stop_pct: 0.1
+  limit breaker_hysteresis_pct: 0.02
+  limit kill_switch_cooldown_hours: 24
+peak equity 198.66, last equity 198.26, day 2026-12-12
+daily loss 0.20%, drawdown 0.20%
+entries allowed
+```
+
+Latest daily forward register line (`reports/block11_forward.jsonl`):
+
+```json
+{"date": "2026-12-12", "recorded_at": "2026-12-12T12:47:31.761098+00:00", "weights": {}, "portfolio_value": 10000.0, "equity": 10000.0, "cash_weight": 1.0, "rebalance": true, "config": {"ma_days": 200, "mode": "risk_parity", "cost_per_side": 0.0015}}
+```
 
 ## What it does / does not do
 
@@ -24,6 +83,48 @@ data requests.
   limits and log apply in both modes, and live refuses to start without a
   handwritten confirmation, non-empty local keys and a completed dry-run.
   Real order sending has **not** been tested — there is no account here.
+
+## Documentation
+
+- [Architecture](docs/architecture.md) — components, data flow, modes, CI
+- [Decision score](docs/decision-score.md) — the four factors, missing values
+- [Risks](docs/risks.md) — measured worst cases, protections, live risks
+- [What is not measured](docs/not-measured.md) — declared gaps, honestly
+- [Presentation page](docs/index.md) — same numbers, for GitHub Pages
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) ·
+  [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [NOTICE](NOTICE) ·
+  [CREDITS.md](CREDITS.md)
+
+## Quick start
+
+Linux / macOS:
+
+```bash
+git clone https://github.com/nottra-dev/nottra-quant.git && cd nottra-quant
+./start.sh --skip-tests --skip-data --no-open
+```
+
+Measured on 2026-12-12 from an empty WSL folder clone (Python 3.14.4,
+`./start.sh --skip-tests --skip-data --no-open`):
+
+```text
+==> Checking Python
+==> Creating the virtual environment (.venv)
+==> Installing dependencies (requirements-dev.txt)
+==> Checking the environment (doctor)
+==> Starting the dashboard at http://127.0.0.1:8787/ (Ctrl+C to stop)
+```
+
+Wall-clock: on that network the downloads ran at roughly 0.5–3 MB/s and
+a cold install takes several minutes (largest: a 337 MB package pulled
+by freqtrade's xgboost chain on Linux). Honest record of the Block 15
+attempts (2026-12-12): two runs in the 1.9 GB `/tmp` tmpfs ran out of
+disk (`No space left on device`), and later runs failed on DNS
+(`Failed to resolve 'files.pythonhosted.org'`) — the same network failure
+the Block 11 note below already records. The step lines above are the
+script's own output at each stage; a clean single-run HTTP 200 from an
+empty folder on a stable network is **not** claimed here. Re-runs reuse
+the venv. Full `./start.sh` (with tests and candle download) takes longer.
 
 ## Install in three lines
 
