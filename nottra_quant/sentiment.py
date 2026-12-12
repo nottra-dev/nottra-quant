@@ -25,8 +25,10 @@ the measurement says otherwise.
 
 from __future__ import annotations
 
+import json
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 FEEDS = (
@@ -34,6 +36,8 @@ FEEDS = (
     ("Cointelegraph", "https://cointelegraph.com/rss"),
 )
 NEWS_WINDOW_HOURS = 24.0
+ROOT = Path(__file__).resolve().parents[1]
+NEWS_ARCHIVE = ROOT / "reports" / "news_archive.jsonl"
 NEGATIVE_WORDS = (
     "crash", "crackdown", "plunge", "hack", "hacked", "exploit", "breach",
     "fraud", "scam", "bankruptcy", "bankrupt", "collapse", "collapsed",
@@ -157,6 +161,7 @@ def current_sentiment(now: datetime | None = None, use_cache: bool = True) -> di
     if use_cache and _cache["payload"] is not None and time.time() - float(_cache["at"]) < CACHE_TTL_S:
         return _cache["payload"]
     items, errors, news_at = _live_news(now)
+    archive = archive_news(items, news_at)
     fg_value, fg_reason, fg_at = _live_fear_greed()
     news_part = news_component(items, now)
     combined = combine_sentiment(news_part, fg_value)
@@ -173,6 +178,9 @@ def current_sentiment(now: datetime | None = None, use_cache: bool = True) -> di
         "news_errors": errors,
         "fear_greed_error": fg_reason,
         "news_fetched_at": news_at,
+        "archived_now": archive["archived_now"],
+        "archive_total": archive["archive_total"],
+        "archive_path": archive["path"],
         "fear_greed_fetched_at": fg_at,
         "updated_at": now_iso(),
         "threshold": SCORE_THRESHOLD,
@@ -191,6 +199,51 @@ def sentiment_stake_factor(score: float | None) -> float:
     if score is None:
         return 1.0
     return SCORE_FACTOR if score <= SCORE_THRESHOLD else 1.0
+
+
+def _archive_stamp(item: dict[str, Any], fetched_at: str) -> dict[str, Any]:
+    ts = float(item.get("published_ts") or 0)
+    published = (
+        datetime.fromtimestamp(ts, tz=UTC).isoformat() if ts > 0 else None
+    )
+    return {
+        "title": str(item.get("title", "")),
+        "source": str(item.get("source", "")),
+        "link": str(item.get("link", "")),
+        "published_at": published,
+        "published_ts": ts or None,
+        "fetched_at": fetched_at,
+        "negative_word": any(
+            word in str(item.get("title", "")).lower() for word in NEGATIVE_WORDS
+        ),
+    }
+
+
+def archive_news(items: list[dict[str, Any]], fetched_at: str | None = None,
+                 path: Path | None = None) -> dict[str, Any]:
+    """Append fetched headlines to the JSONL archive on disk.
+
+    Each line is one news item with its real publish and fetch times, so a
+    future measurement can score sentiment from true historical headlines
+    instead of the Fear & Greed proxy. Returns counts; never raises on a
+    single bad item."""
+    target = Path(path) if path is not None else NEWS_ARCHIVE
+    stamp = fetched_at or now_iso()
+    rows = [_archive_stamp(item, stamp) for item in items]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("a", encoding="utf-8") as handle:
+        for row in rows:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+    total = archive_count(target)
+    return {"archived_now": len(rows), "archive_total": total, "path": str(target)}
+
+
+def archive_count(path: Path | None = None) -> int:
+    target = Path(path) if path is not None else NEWS_ARCHIVE
+    if not target.exists():
+        return 0
+    with target.open(encoding="utf-8") as handle:
+        return sum(1 for line in handle if line.strip())
 
 
 def clear_cache() -> None:

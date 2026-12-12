@@ -97,6 +97,7 @@ class LiveFeed:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._loop: asyncio.AbstractEventLoop | None = None
+        self.tick_log: list[dict[str, Any]] = []
 
     # -- state -----------------------------------------------------------
     def _set_state(self, state: str) -> None:
@@ -112,6 +113,18 @@ class LiveFeed:
     def ingest(self, tick: dict[str, Any], received_at: datetime | None = None) -> None:
         """Store one parsed tick. The latency is measured here."""
         received = received_at or datetime.now(UTC)
+        exchange_ts = tick.get("exchange_ts")
+        latency_ms = None
+        if exchange_ts is not None:
+            latency_ms = round((received - exchange_ts).total_seconds() * 1000.0, 1)
+        self.tick_log.append(
+            {
+                "price": float(tick["price"]),
+                "exchange_ts": exchange_ts.isoformat() if exchange_ts else None,
+                "received_at": received.isoformat(),
+                "latency_ms": latency_ms,
+            }
+        )
         with self._lock:
             self._price = float(tick["price"])
             self._exchange_ts = tick.get("exchange_ts")
@@ -132,6 +145,26 @@ class LiveFeed:
     def note_rest_fallback(self, note: str) -> None:
         with self._lock:
             self._rest_note = note[:200]
+
+    def tick_stats(self, limit: int | None = None) -> dict[str, Any]:
+        rows = self.tick_log if limit is None else self.tick_log[-limit:]
+        latencies = [r["latency_ms"] for r in rows if r.get("latency_ms") is not None]
+        stats: dict[str, Any] = {
+            "ticks": len(rows),
+            "first_received_at": rows[0]["received_at"] if rows else None,
+            "last_received_at": rows[-1]["received_at"] if rows else None,
+            "first_price": rows[0]["price"] if rows else None,
+            "last_price": rows[-1]["price"] if rows else None,
+        }
+        if latencies:
+            stats["latency_min_ms"] = min(latencies)
+            stats["latency_avg_ms"] = round(sum(latencies) / len(latencies), 1)
+            stats["latency_max_ms"] = max(latencies)
+            stats["latency_samples"] = len(latencies)
+        else:
+            stats.update({"latency_min_ms": None, "latency_avg_ms": None,
+                          "latency_max_ms": None, "latency_samples": 0})
+        return stats
 
     def is_fresh(self) -> bool:
         with self._lock:

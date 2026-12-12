@@ -123,17 +123,25 @@ def simulate_pair(
         work = work.copy()
         work["date"] = pd.to_datetime(work["date"], utc=True)
     from .lab_signals import (
+        breakout2_entry,
         breakout_entry,
         breakout_exit,
+        cashstrong_entry,
         lab_trend_entry,
         lab_trend_exit,
+        meanrev_range_entry,
+        meanrev_range_exit,
         meanrev_time_entry,
         meanrev_time_exit,
+        volnorm_entry,
+        volnorm_size_factor,
     )
 
     entry_mask: pd.Series
     exit_mask: pd.Series
     max_hold = None
+    size_factor: pd.Series | None = None
+    stop_pct = 0.05
     if strategy in ("TrendH1", "TrendH4", "TrendD1"):
         entry_mask = lab_trend_entry(work, params)
         exit_mask = lab_trend_exit(work, params)
@@ -156,6 +164,23 @@ def simulate_pair(
     elif strategy == "BreakoutVol":
         entry_mask = breakout_entry(work, params)
         exit_mask = breakout_exit(work, params)
+    elif strategy == "VolNormTrend":
+        entry_mask = volnorm_entry(work, params)
+        exit_mask = lab_trend_exit(work, params)
+        size_factor = volnorm_size_factor(work, params)
+    elif strategy == "MeanRevRange":
+        entry_mask = meanrev_range_entry(work, params)
+        exit_mask = meanrev_range_exit(work, params)
+        max_hold = int(params.get("max_hold_hours", 48) or 48)
+        if timeframe != "1h":
+            max_hold = max(1, round(max_hold / {"4h": 4, "1d": 24}.get(timeframe, 1)))
+        stop_pct = float(params.get("stoploss_pct", 0.02) or 0.02)
+    elif strategy == "BreakoutVol2":
+        entry_mask = breakout2_entry(work, params)
+        exit_mask = breakout_exit(work, params)
+    elif strategy == "CashStrong":
+        entry_mask = cashstrong_entry(work, params)
+        exit_mask = lab_trend_exit(work, params)
     elif strategy == "BuyHoldRef":
         # Buy at the first candle of the window and hold to the last one.
         entry_mask = pd.Series(False, index=work.index)
@@ -227,6 +252,10 @@ def simulate_pair(
                 entry_price = open_price
                 entry_time = work["date"].iloc[fill_idx]
                 pos = i
+                if size_factor is not None:
+                    entry_factor = float(size_factor.iloc[fill_idx]) if fill_idx < len(size_factor) else 1.0
+                else:
+                    entry_factor = 1.0
             continue
         # In position: check exits on candle i (from the fill candle on).
         candle_open = float(work["open"].iloc[i])
@@ -234,7 +263,7 @@ def simulate_pair(
         candle_low = float(work["low"].iloc[i])
         candle_close = float(work["close"].iloc[i])
         stake_price = entry_price
-        stop_price = stake_price * (1.0 - 0.05)
+        stop_price = stake_price * (1.0 - stop_pct)
         take_price = stake_price * (1.0 + 0.10)
         reason = ""
         exit_price = candle_close
@@ -260,12 +289,13 @@ def simulate_pair(
             continue
         if strategy == "BuyHoldRef" and i < n - 1:
             continue
-        amount = stake / entry_price if entry_price > 0 else 0.0
+        amount = stake * (entry_factor if size_factor is not None else 1.0) / entry_price if entry_price > 0 else 0.0
+        trade_stake = stake * (entry_factor if size_factor is not None else 1.0)
         gross = (exit_price - entry_price) * amount
-        fee_open = stake * fee_rate
+        fee_open = trade_stake * fee_rate
         fee_close = abs(exit_price * amount) * fee_rate
         profit_abs = gross - fee_open - fee_close
-        profit_ratio = profit_abs / stake if stake else 0.0
+        profit_ratio = profit_abs / trade_stake if trade_stake else 0.0
         trades.append(
             {
                 "pair": pair,
@@ -274,17 +304,19 @@ def simulate_pair(
                 "open_rate": entry_price,
                 "close_rate": exit_price,
                 "amount": amount,
-                "stake_amount": stake,
+                "stake_amount": trade_stake,
                 "fee_open": fee_open,
                 "fee_close": fee_close,
                 "profit_abs": profit_abs,
                 "profit_ratio": profit_ratio,
                 "exit_reason": reason,
                 "enter_tag": strategy.lower(),
+                "size_factor": entry_factor if size_factor is not None else 1.0,
             }
         )
         pos = -1
         entry_idx = -1
+        entry_factor = 1.0
     if pos >= 0 and strategy == "BuyHoldRef" and len(work):
         last = len(work) - 1
         entry_price = float(work["open"].iloc[max(0, entry_idx)])

@@ -272,5 +272,125 @@ def warmup_candles(params: dict[str, Any]) -> int:
         int(params.get("ema_trend", 0) or 0),
         int(params.get("window_hours", 0) or 0),
         int(params.get("lookback", 0) or 0),
+        int(params.get("bb_period", 0) or 0),
+        int(params.get("atr_period", 0) or 0),
+        int(params.get("adx_period", 0) or 0),
+        int(params.get("vol_window", 0) or 0),
     ]
     return max(values) + 5
+
+
+# ---------------------------------------------------------------------------
+# Block 8: four new logics
+# ---------------------------------------------------------------------------
+
+def _atr_pct(df: pd.DataFrame, period: int) -> pd.Series:
+    atr = ta.ATR(df, timeperiod=max(2, int(period)))
+    return atr / df["close"] * 100.0
+
+
+def volnorm_entry(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.Series:
+    """Trend entry like lab_trend_entry, but the volatility band is relative:
+    ATR% must sit inside [atr_ref * lo, atr_ref * hi], where ``atr_ref`` is
+    the median ATR% over the reference window. Position size (handled in
+    the simulator) shrinks when volatility is high versus the reference."""
+    df = lab_trend_indicators(dataframe, params)
+    ref = int(params.get("atr_ref_window", 168) or 168)
+    atr_ref = df["atr_pct"].rolling(ref, min_periods=max(10, ref // 2)).median()
+    df["atr_ref"] = atr_ref
+    lo = float(params.get("atr_lo_factor", 0.5))
+    hi = float(params.get("atr_hi_factor", 2.5))
+    condition = (
+        (df["ema_fast"] > df["ema_slow"])
+        & (df["close"] > df["ema_slow"])
+        & (df["adx"] >= float(params["adx_min"]))
+        & (df["rsi"] < float(params["rsi_max"]))
+        & (df["atr_pct"] >= atr_ref * lo)
+        & (df["atr_pct"] <= atr_ref * hi)
+        & (df["volume"] > 0)
+    )
+    return condition.fillna(False)
+
+
+def volnorm_size_factor(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.Series:
+    """Size factor in (0, 1]: full size at or below the reference ATR% scaled
+    by atr_full_factor, shrinking as ATR% grows above it, floor at
+    min_factor. Trailing only."""
+    df = dataframe.copy()
+    period = int(params.get("atr_period", 14) or 14)
+    df["atr_pct"] = _atr_pct(df, period)
+    ref = int(params.get("atr_ref_window", 168) or 168)
+    atr_ref = df["atr_pct"].rolling(ref, min_periods=max(10, ref // 2)).median()
+    full_at = atr_ref * float(params.get("atr_full_factor", 1.0))
+    hi_at = atr_ref * float(params.get("atr_hi_factor", 2.5))
+    ratio = (df["atr_pct"] - full_at) / (hi_at - full_at).replace(0, np.nan)
+    min_factor = float(params.get("min_size_factor", 0.25))
+    factor = 1.0 - ratio.clip(lower=0.0, upper=1.0) * (1.0 - min_factor)
+    return factor.fillna(1.0).clip(lower=min_factor, upper=1.0)
+
+
+def meanrev_range_entry(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.Series:
+    """Buy only in a flat market: close below the lower Bollinger band while
+    the long average is flat (slope near zero) and ADX is low (no trend).
+    Tight stop and max hold time are enforced by the simulator."""
+    df = meanrev_time_indicators(dataframe, params)
+    df["adx"] = ta.ADX(df, timeperiod=int(params.get("adx_period", 14) or 14))
+    slope = df["trend_ema"].pct_change(int(params.get("slope_lookback", 24) or 24)) * 100.0
+    flat = slope.abs() <= float(params.get("flat_slope_max_pct", 1.0))
+    condition = (
+        (df["close"] < df["bb_lower"])
+        & (df["rsi"] < float(params["rsi_buy"]))
+        & (df["adx"] <= float(params.get("adx_max", 20.0)))
+        & flat
+        & (df["volume"] > 0)
+    )
+    return condition.fillna(False)
+
+
+def meanrev_range_exit(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.Series:
+    df = meanrev_time_indicators(dataframe, params)
+    condition = (df["close"] > df["bb_middle"]) | (df["rsi"] > float(params["rsi_sell"]))
+    return condition.fillna(False)
+
+
+def breakout2_entry(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.Series:
+    """Breakout with two-candle volume confirmation: close above the highest
+    high of the previous N candles, and volume above its moving average
+    multiplier for the signal candle AND the candle before it."""
+    df = breakout_indicators(dataframe, params)
+    vol_avg = df["volume"].rolling(int(params.get("vol_avg_window", 20) or 20)).mean()
+    mult = float(params.get("vol_mult", 1.5))
+    vol_ok = (df["volume"] >= vol_avg * mult) & (df["volume"].shift(1) >= vol_avg.shift(1) * mult)
+    condition = (
+        (df["close"] > df["prev_high"])
+        & vol_ok
+        & (df["close"] > df["trend_ema"])
+        & (df["realised_vol_pct"] >= float(params["vol_min_pct"]))
+        & (df["realised_vol_pct"] <= float(params["vol_max_pct"]))
+        & (df["volume"] > 0)
+    )
+    return condition.fillna(False)
+
+
+def cashstrong_entry(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.Series:
+    """Cash by default: enter only when many strong signals agree at once:
+    fast above slow EMA, price above slow EMA, close above the previous
+    N-candle high, ADX at least adx_min, RSI in a middle band, volume at
+    least vol_mult times its average, and ATR% inside the declared band."""
+    df = lab_trend_indicators(dataframe, params)
+    lookback = int(params.get("lookback", 20) or 20)
+    prev_high = df["high"].shift(1).rolling(lookback).max()
+    vol_avg = df["volume"].rolling(int(params.get("vol_avg_window", 20) or 20)).mean()
+    condition = (
+        (df["ema_fast"] > df["ema_slow"])
+        & (df["close"] > df["ema_slow"])
+        & (df["close"] > prev_high)
+        & (df["adx"] >= float(params["adx_min"]))
+        & (df["rsi"] >= float(params.get("rsi_min", 50.0)))
+        & (df["rsi"] <= float(params["rsi_max"]))
+        & (df["volume"] >= vol_avg * float(params.get("vol_mult", 1.5)))
+        & (df["atr_pct"] >= float(params["atr_min_pct"]))
+        & (df["atr_pct"] <= float(params["atr_max_pct"]))
+        & (df["volume"] > 0)
+    )
+    return condition.fillna(False)

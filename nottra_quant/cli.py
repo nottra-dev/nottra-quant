@@ -273,6 +273,40 @@ def trendh4_check_cmd(args: argparse.Namespace) -> None:
     print(f"report: {CHECK_MD}")
 
 
+def block8_compare_cmd(args: argparse.Namespace) -> None:
+    from .block8_compare import COMPARE_JSON, COMPARE_MD, write_comparison
+
+    payload = write_comparison()
+    ref = payload.get("reference") or {}
+    print(f"buy&hold in-sample: {ref.get('insample_return_pct')}%  out-of-sample: {ref.get('oos_return_pct')}%")
+    for name, data in (payload.get("results") or {}).items():
+        oos = data.get("out_of_sample") or {}
+        ins = data.get("insample") or {}
+        print(f"{name}: in-sample {ins.get('total_return_pct')}% ({ins.get('trades')} trades) | oos {oos.get('total_return_pct')}% ({oos.get('trades')} trades) | {data.get('verdict')}")
+    print(f"json: {COMPARE_JSON}")
+    print(f"report: {COMPARE_MD}")
+
+
+def live_measure_cmd(args: argparse.Namespace) -> None:
+    """Record at least --ticks real ticks and print measured latency stats."""
+    import time
+
+    from .livefeed import LiveFeed
+
+    feed = LiveFeed(args.url)
+    feed.start()
+    try:
+        deadline = time.monotonic() + max(10.0, float(args.seconds))
+        while len(feed.tick_log) < int(args.ticks) and time.monotonic() < deadline:
+            time.sleep(0.1)
+    finally:
+        stats = feed.tick_stats()
+        feed.stop()
+    print(json.dumps(stats, indent=2))
+    if stats["ticks"] < int(args.ticks):
+        print(f"STOP: only {stats['ticks']} ticks received; missing part is non misurato")
+
+
 def sentiment_cmd(args: argparse.Namespace) -> None:
     from .sentiment import current_sentiment
 
@@ -675,6 +709,11 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("market-events", help="measure the historical events on real candles")
     sub.add_parser("market-eval", help="measure regime/event/sentiment filters on the folds")
     sub.add_parser("trendh4-check", help="Block 7: TrendH4+regime per fold, out-of-sample, sensitivity")
+    sub.add_parser("block8-compare", help="Block 8: every strategy, same procedure, honest table")
+    live_measure = sub.add_parser("live-measure", help="record real websocket ticks and print latency stats")
+    live_measure.add_argument("--ticks", type=int, default=20)
+    live_measure.add_argument("--seconds", type=float, default=60.0)
+    live_measure.add_argument("--url", default="wss://ws-feed.exchange.coinbase.com")
     sent_cmd = sub.add_parser("sentiment", help="print the declared news + Fear & Greed score")
     sent_cmd.add_argument("--json", action="store_true")
 
@@ -808,6 +847,10 @@ def main(argv: list[str] | None = None) -> None:
         market_eval_cmd(args)
     elif args.command == "trendh4-check":
         trendh4_check_cmd(args)
+    elif args.command == "block8-compare":
+        block8_compare_cmd(args)
+    elif args.command == "live-measure":
+        live_measure_cmd(args)
     elif args.command == "sentiment":
         sentiment_cmd(args)
     elif args.command == "report":

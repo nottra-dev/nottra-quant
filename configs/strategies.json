@@ -134,12 +134,38 @@
         { "ema_fast": 20, "ema_slow": 100, "fear_greed_min": 25, "funding_max": 0.002 }
       ]
     },
-    "BuyHoldRef": {
-      "label": "Buy and hold (reference, 20% stake like every row)",
-      "regimes": ["trend_up", "trend_down", "range", "fragile"],
+    "VolNormTrend": {
+      "label": "Trend at volatility-sized stake 4h (smaller stake when volatility is high)",
+      "economic_reason": "Same risk per trade: a smaller stake in high volatility keeps the loss per trade near constant.",
+      "regimes": ["trend_up"],
+      "timeframe": "4h",
+      "defaults": {"ema_fast": 20, "ema_slow": 100, "adx_min": 20.0, "rsi_max": 70.0, "atr_period": 14, "atr_ref_window": 168, "atr_lo_factor": 0.5, "atr_hi_factor": 2.5, "atr_full_factor": 1.0, "min_size_factor": 0.25},
+      "grid": [{"ema_fast": 20, "ema_slow": 100, "atr_ref_window": 168}, {"ema_fast": 50, "ema_slow": 200, "atr_ref_window": 336}, {"ema_fast": 12, "ema_slow": 48, "atr_ref_window": 84}]
+    },
+    "MeanRevRange": {
+      "label": "Mean reversion in flat range 1h (tight stop, short max hold)",
+      "economic_reason": "In a flat market price tends to come back to its average; a tight stop and short hold limit the damage when a trend starts.",
+      "regimes": ["range"],
       "timeframe": "1h",
-      "defaults": {},
-      "grid": [{}]
-    }
+      "defaults": {"bb_period": 20, "bb_std": 2.0, "rsi_buy": 30.0, "rsi_sell": 55.0, "trend_ema": 200, "adx_period": 14, "adx_max": 20.0, "slope_lookback": 24, "flat_slope_max_pct": 1.0, "stoploss_pct": 0.02, "max_hold_hours": 48},
+      "grid": [{"bb_std": 2.0, "rsi_buy": 30.0, "max_hold_hours": 48, "stoploss_pct": 0.02}, {"bb_std": 2.5, "rsi_buy": 25.0, "max_hold_hours": 24, "stoploss_pct": 0.015}, {"bb_std": 2.0, "rsi_buy": 35.0, "max_hold_hours": 72, "stoploss_pct": 0.03}]
+    },
+    "BreakoutVol2": {
+      "label": "Breakout with two-candle volume confirmation 1h",
+      "economic_reason": "A breakout backed by volume on two candles is less likely to be a one-candle spike.",
+      "regimes": ["trend_up", "range"],
+      "timeframe": "1h",
+      "defaults": {"lookback": 20, "exit_lookback": 10, "vol_window": 24, "vol_avg_window": 20, "vol_mult": 1.5, "vol_min_pct": 0.3, "vol_max_pct": 4.0, "ema_slow": 200},
+      "grid": [{"lookback": 20, "exit_lookback": 10, "vol_mult": 1.5}, {"lookback": 55, "exit_lookback": 20, "vol_mult": 1.3}, {"lookback": 10, "exit_lookback": 5, "vol_mult": 1.8}]
+    },
+    "CashStrong": {
+      "label": "Cash by default, strong multi-signal entry 4h",
+      "economic_reason": "Stay in cash unless trend, breakout, strength and volume all agree: fewer, higher-quality entries.",
+      "regimes": ["trend_up"],
+      "timeframe": "4h",
+      "defaults": {"ema_fast": 20, "ema_slow": 100, "adx_min": 25.0, "rsi_min": 50.0, "rsi_max": 70.0, "atr_min_pct": 0.3, "atr_max_pct": 6.0, "lookback": 20, "vol_avg_window": 20, "vol_mult": 1.5},
+      "grid": [{"ema_fast": 20, "ema_slow": 100, "adx_min": 25.0, "vol_mult": 1.5}, {"ema_fast": 50, "ema_slow": 200, "adx_min": 30.0, "vol_mult": 1.8}, {"ema_fast": 12, "ema_slow": 48, "adx_min": 20.0, "vol_mult": 1.3}]
+    },
+    "BuyHoldRef": {"label": "Buy and hold (reference, 20% stake like every row)", "regimes": ["trend_up", "trend_down", "range", "fragile"], "timeframe": "1h", "defaults": {}, "grid": [{}]}
   }
 }
