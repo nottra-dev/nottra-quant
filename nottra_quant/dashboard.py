@@ -45,10 +45,12 @@ from . import equity_history, session, tokenstore
 from .context import context_overview
 from .costs import TIMEFRAME
 from .data import load_cached_ohlcv
+from .events import is_extreme, measure_all
 from .files import atomic_write_json
 from .net import fetch_with_retry, http_json, http_text
 from .protection import ProtectionGuard, load_limits
-from .regime import RegimeLimits, regime_indicators, unstable_mask
+from .regime import RegimeLimits, current_regime, regime_indicators, unstable_mask
+from .sentiment import current_sentiment
 from .supervisor import Supervisor
 from .trends import trend_report
 
@@ -849,6 +851,7 @@ def market_regime(pair: str = "BTC/USDT", data_dir: Path | None = None) -> dict[
     frame = regime_indicators(dataframe)
     blocked = unstable_mask(dataframe, limits)
     row = frame.iloc[-1]
+    current = current_regime(dataframe, limits, timeframe=TIMEFRAME)
     return {
         "available": True,
         "pair": pair,
@@ -857,9 +860,39 @@ def market_regime(pair: str = "BTC/USDT", data_dir: Path | None = None) -> dict[
         "range_pct": round(float(row["range_pct"]), 4),
         "adx": round(float(row["adx"]), 2),
         "label": "instabile" if bool(blocked.iloc[-1]) else "calmo",
+        "regime": current.get("regime"),
+        "reason": current.get("reason"),
+        "ma50_pct": current.get("ma50_pct"),
+        "ma200_pct": current.get("ma200_pct"),
+        "volume_ratio": current.get("volume_ratio"),
+        "updated_at": now_iso(),
         "limits": limits.as_dict(),
         "source": path.name,
     }
+
+
+def market_events() -> dict[str, Any]:
+    """Historical events measured now on the daily candles. No network."""
+    payload = measure_all()
+    rows = []
+    for row in payload["events"]:
+        rows.append({**row, "extreme": is_extreme(row)})
+    return {
+        "available": bool(payload.get("candles")),
+        "events": rows,
+        "extreme_rule": payload.get("extreme_rule"),
+        "pair": payload.get("pair"),
+        "timeframe": payload.get("timeframe"),
+        "first_candle": payload.get("first_candle"),
+        "last_candle": payload.get("last_candle"),
+        "generated_at": payload.get("generated_at"),
+        "updated_at": payload.get("generated_at"),
+    }
+
+
+def market_sentiment() -> dict[str, Any]:
+    """Declared sentiment score with its sources and fetch times."""
+    return current_sentiment()
 
 
 def _paper_wallet() -> float | None:
@@ -1204,6 +1237,15 @@ PAGE = """<!doctype html>
   <section>
     <h2>Headlines (context only)</h2>
     <div id="news" class="muted">...</div>
+    <div id="news-meta" class="muted"></div>
+  </section>
+  <section>
+    <h2>Sentiment (news + Fear &amp; Greed)</h2>
+    <div id="sentiment">...</div>
+  </section>
+  <section>
+    <h2>Historical market events (measured)</h2>
+    <div id="market-events">...</div>
   </section>
 </main>
 <script>
@@ -1614,12 +1656,17 @@ async function refresh() {
   document.getElementById("regime").innerHTML = regime.available
     ? "<table>" +
       "<tr><th>state</th><td class='" + (regime.label === "calmo" ? "ok" : "warn") + "'>" + esc(regime.label) + "</td></tr>" +
+      "<tr><th>regime</th><td>" + esc(regime.regime || NA) + "</td></tr>" +
+      "<tr><th>reason</th><td>" + esc(regime.reason || NA) + "</td></tr>" +
+      "<tr><th>vs MA50</th><td>" + pct(regime.ma50_pct) + "</td></tr>" +
+      "<tr><th>vs MA200</th><td>" + pct(regime.ma200_pct) + "</td></tr>" +
+      "<tr><th>volume ratio</th><td>" + num(regime.volume_ratio) + "</td></tr>" +
       "<tr><th>ATR</th><td>" + num(regime.atr_pct) + " %</td></tr>" +
       "<tr><th>candle width</th><td>" + num(regime.range_pct) + " %</td></tr>" +
       "<tr><th>ADX</th><td>" + num(regime.adx) + "</td></tr>" +
       "<tr><th>limits</th><td class='muted'>ATR " + num(regime.limits.atr_pct_max) +
       " / width " + num(regime.limits.range_pct_max) + " / ADX " + num(regime.limits.adx_max) + "</td></tr>" +
-      "</table><div class='muted'>candle " + esc(regime.candle) + "</div>"
+      "</table><div class='muted'>candle " + esc(regime.candle) + " - updated " + esc(regime.updated_at || NA) + "</div>"
     : NA + ": " + esc(regime.reason);
 
   const trends = (await getJson("/api/trends")).body;
@@ -1712,6 +1759,30 @@ async function refresh() {
     ? "<ul>" + news.items.map(item => "<li><a href='" + esc(item.link) + "' target='_blank' rel='noreferrer'>" +
         esc(item.title) + "</a><div class='muted'>" + esc(item.source) + " - " + esc(item.date) + "</div></li>").join("") + "</ul>"
     : NA + (Object.keys(news.errors || {}).length ? " (" + JSON.stringify(news.errors) + ")" : "");
+  document.getElementById("news-meta").textContent = "last update: " + esc(news.fetched_at || NA);
+
+  const sentiment = (await getJson("/api/sentiment")).body;
+  const sentNews = sentiment.news || {};
+  document.getElementById("sentiment").innerHTML = sentiment.available
+    ? "<table>" +
+      "<tr><th>score</th><td>" + num(sentiment.score, 2) + " in [-1, +1]</td></tr>" +
+      "<tr><th>explanation</th><td>" + esc(sentiment.explanation || NA) + "</td></tr>" +
+      "<tr><th>Fear &amp; Greed</th><td>" + num(sentiment.fear_greed, 0) + "</td></tr>" +
+      "<tr><th>very negative news 24h</th><td>" + (sentNews.negative_24h == null ? NA : sentNews.negative_24h + " / " + sentNews.items_24h) + "</td></tr>" +
+      "<tr><th>rule</th><td class='muted'>" + esc(sentiment.rule || NA) + "</td></tr>" +
+      "</table><div class='muted'>updated " + esc(sentiment.updated_at || NA) + " - news at " + esc(sentiment.news_fetched_at || NA) + " - Fear &amp; Greed at " + esc(sentiment.fear_greed_fetched_at || NA) + "</div>"
+    : NA + " - " + esc(sentiment.explanation || "sentiment unavailable");
+
+  const mEvents = (await getJson("/api/market-events")).body;
+  document.getElementById("market-events").innerHTML = mEvents.available
+    ? "<table><tr><th>event</th><th>date</th><th>type</th><th>max fall</th><th>days to trough</th><th>days to recovery</th><th>vol 30d before</th><th>vol 30d after</th><th>extreme</th></tr>" +
+      mEvents.events.map(e => "<tr><td>" + esc(e.name) + "</td><td>" + esc(e.date) + "</td><td>" + esc(e.kind) +
+        "</td><td>" + (typeof e.max_drawdown_pct === "number" ? pct(e.max_drawdown_pct) : esc(e.max_drawdown_pct)) +
+        "</td><td>" + esc(e.days_to_trough) + "</td><td>" + esc(e.days_to_recovery) +
+        "</td><td>" + esc(e.volatility_before_pct) + "</td><td>" + esc(e.volatility_after_pct) +
+        "</td><td>" + (e.extreme ? "yes" : "no") + "</td></tr>").join("") +
+      "</table><div class='muted'>" + esc(mEvents.extreme_rule || "") + " - updated " + esc(mEvents.updated_at || NA) + "</div>"
+    : NA + " - no daily candles for the measurement";
 
   drawHistory();
 }
@@ -1840,6 +1911,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, get_supervisor().state())
             elif path == "/api/news":
                 self._json(200, news())
+            elif path == "/api/sentiment":
+                self._json(200, market_sentiment())
+            elif path == "/api/market-events":
+                self._json(200, market_events())
             elif path == "/api/status":
                 self._json(200, session.status())
             else:

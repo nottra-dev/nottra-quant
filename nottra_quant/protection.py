@@ -36,6 +36,25 @@ from .metrics import parse_ts
 CONFIG_PATH = Path("configs/protection.json")
 STATE_PATH = Path("paper/protection_state.json")
 ENV_PREFIX = "NOTTRA_PROT_"
+PAPER_CONFIG = Path("configs/paper.json")
+
+
+def _paper_wallet(state_path: Path | None) -> float:
+    """Paper start wallet from configs/paper.json, default no-kill-switch context.
+
+    Kept local to the guard: the reset must not depend on the dashboard. If
+    the file is missing or unreadable the wallet is 1000 (the configured
+    paper start) and the log row says so implicitly via the reset reason.
+    """
+    if PAPER_CONFIG.exists():
+        try:
+            payload = json.loads(PAPER_CONFIG.read_text(encoding="utf-8"))
+            wallet = float(payload.get("dry_run_wallet") or 0.0)
+            if wallet > 0:
+                return wallet
+        except (OSError, ValueError, TypeError):
+            pass
+    return 1000.0
 
 
 @dataclass(frozen=True)
@@ -225,6 +244,52 @@ class ProtectionGuard:
         self.state.day_halt_reason = ""
         self.save()
         return self.state.halt_reason
+
+    def paper_reset(
+        self,
+        now: datetime | None = None,
+        pair: str = "BTC/USDT",
+        note: str = "explicit paper-reset from the operator",
+    ) -> dict[str, Any]:
+        """Zero the paper protection state, traced in the decision log.
+
+        This is the Block 6 clean start: the previous state was halted by a
+        drawdown measured from a peak of 10000 while the paper wallet is
+        1000, so the guard could never pass again. The reset keeps the old
+        numbers in the log row, then writes a fresh state with peak and
+        last equity at the configured paper wallet, no halt, no day halt.
+        The archive of the previous file (if any) is the caller's job
+        (session.reset_protection_state).
+        """
+        stamp = parse_ts(now or datetime.now().astimezone())
+        before = self.state.as_dict()
+        wallet = _paper_wallet(self.state_path)
+        self.state = ProtectionState(
+            peak_equity=wallet,
+            last_equity=wallet,
+            day="",
+            day_start_equity=0.0,
+            day_halted=False,
+            day_halt_reason="",
+            halted=False,
+            halt_limit="",
+            halt_reason="",
+            halt_ts="",
+            resumed_ts=stamp.isoformat(),
+        )
+        self.save()
+        if self.log is not None:
+            self.log.record_protection(
+                ts=stamp.isoformat(),
+                pair=pair,
+                limit="paper_reset",
+                reason=(
+                    f"paper-reset: halted={before.get('halted')} "
+                    f"peak={before.get('peak_equity')} last={before.get('last_equity')} "
+                    f"halt={before.get('halt_reason')!r} -> fresh state at wallet {wallet}; {note}"
+                ),
+            )
+        return {"before": before, "after": self.state.as_dict(), "reset_ts": stamp.isoformat(), "wallet": wallet}
 
     def gate(
         self,

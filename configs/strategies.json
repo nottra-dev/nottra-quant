@@ -6,9 +6,12 @@
   },
   "risk": { "stoploss_pct": 0.05, "takeprofit_pct": 0.10 },
   "entry_delay_candles": 1,
+  "regime_filter_enabled": false,
+  "sentiment_stake_enabled": false,
   "strategies": {
     "TrendH1": {
       "label": "Trend following, short (1h, EMA 20/100)",
+      "regimes": ["trend_up"],
       "timeframe": "1h",
       "defaults": {
         "ema_fast": 20,
@@ -26,6 +29,7 @@
     },
     "TrendH4": {
       "label": "Trend following, medium (4h, EMA 20/100)",
+      "regimes": ["trend_up"],
       "timeframe": "4h",
       "defaults": {
         "ema_fast": 20,
@@ -42,6 +46,7 @@
     },
     "TrendD1": {
       "label": "Trend following, long (1d, EMA 20/100)",
+      "regimes": ["trend_up"],
       "timeframe": "1d",
       "defaults": {
         "ema_fast": 20,
@@ -58,6 +63,7 @@
     },
     "MeanRevTime": {
       "label": "Mean reversion 1h (Bollinger bands, max time in position)",
+      "regimes": ["range", "trend_up"],
       "timeframe": "1h",
       "defaults": {
         "bb_period": 20,
@@ -75,6 +81,7 @@
     },
     "BreakoutVol": {
       "label": "Volatility breakout 1h (highest high of the last N candles)",
+      "regimes": ["trend_up", "range"],
       "timeframe": "1h",
       "defaults": {
         "lookback": 20,
@@ -92,6 +99,7 @@
     },
     "RelativeMomentum": {
       "label": "Relative momentum BTC vs ETH (hold the stronger, switch only past the gap)",
+      "regimes": ["trend_up", "trend_down", "range"],
       "timeframe": "1h",
       "defaults": {
         "window_hours": 168,
@@ -106,6 +114,7 @@
     },
     "TrendContext": {
       "label": "Best trend rule + context veto (Fear & Greed and funding, entry veto only)",
+      "regimes": ["trend_up"],
       "timeframe": "1h",
       "defaults": {
         "ema_fast": 20,
@@ -125,6 +134,7 @@
     },
     "BuyHoldRef": {
       "label": "Buy and hold (reference, 20% stake like every row)",
+      "regimes": ["trend_up", "trend_down", "range", "fragile"],
       "timeframe": "1h",
       "defaults": {},
       "grid": [{}]

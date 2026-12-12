@@ -34,7 +34,15 @@ import pandas as pd
 from .costs import PAIRS, START_BALANCE
 from .data import load_cached_ohlcv
 from .files import atomic_write_json, atomic_write_text
-from .lab_config import lab_config_path, lab_costs, lab_entry, lab_grid, lab_names
+from .lab_config import (
+    lab_config_path,
+    lab_costs,
+    lab_entry,
+    lab_grid,
+    lab_names,
+    lab_regime_filter_enabled,
+    lab_regimes,
+)
 from .lab_signals import resample_candles, warmup_candles
 from .metrics import Metrics, Trade, compute_metrics, parse_ts
 from .walkforward import make_folds
@@ -97,6 +105,8 @@ def simulate_pair(
     fg_map: dict[str, int | None] | None = None,
     funding_map: dict[str, float | None] | None = None,
     timeframe: str = "1h",
+    allowed_regimes: tuple[str, ...] | None = None,
+    regime_series: pd.Series | None = None,
 ) -> list[dict[str, Any]]:
     """One-pass simulation on one pair. Returns Freqtrade-shaped trade dicts.
 
@@ -192,6 +202,11 @@ def simulate_pair(
         exit_mask = (pick != pair)
     else:
         raise ValueError(f"unknown lab strategy {strategy!r}")
+
+    if allowed_regimes is not None and strategy != "BuyHoldRef":
+        series = (regime_series.reset_index(drop=True) if regime_series is not None else pd.Series([None] * len(work)))
+        allowed_mask = series.isin(list(allowed_regimes))
+        entry_mask = entry_mask & allowed_mask
 
     trades: list[dict[str, Any]] = []
     n = len(work)
@@ -330,13 +345,17 @@ def _run_one(
     entry_delay: int,
     fg_map: dict[str, int | None] | None,
     funding_map: dict[str, float | None] | None,
+    regime_filter: bool | None = None,
 ) -> tuple[list[dict[str, Any]], Metrics]:
     entry = lab_entry(strategy)
     timeframe = str(entry.get("timeframe") or "1h")
     warm = warmup_candles(params)
+    use_filter = lab_regime_filter_enabled() if regime_filter is None else regime_filter
+    allowed = lab_regimes(strategy) if use_filter else None
     all_trades: list[dict[str, Any]] = []
     if strategy == "RelativeMomentum":
         from .lab_signals import momentum_series
+        from .regime import classify_regimes
 
         btc_full = _frame_for("BTC/USDT", timeframe)
         eth_full = _frame_for("ETH/USDT", timeframe)
@@ -356,10 +375,14 @@ def _run_one(
                 warmup_candles=0,
                 momentum_pick=picks,
                 timeframe=timeframe,
+                allowed_regimes=allowed,
+                regime_series=classify_regimes(frames[pair], timeframe=timeframe) if allowed is not None else None,
             )
             all_trades.extend(trades)
         all_trades.sort(key=lambda t: t["open_date"])
     else:
+        from .regime import classify_regimes
+
         for pair in PAIRS:
             frame = _frame_for(pair, timeframe)
             window = _window(frame, start, end)
@@ -375,6 +398,8 @@ def _run_one(
                 fg_map=fg_map,
                 funding_map=funding_map,
                 timeframe=timeframe,
+                allowed_regimes=allowed,
+                regime_series=classify_regimes(window, timeframe=timeframe) if allowed is not None else None,
             )
             all_trades.extend(trades)
         all_trades.sort(key=lambda t: t["open_date"])
@@ -438,7 +463,7 @@ def run_lab(
 
             fg_map = {
                 str(row["date"])[:10]: row.get("value")
-                for row in fear_greed_history(limit=3650)
+                for row in fear_greed_history()
                 if isinstance(row, dict) and row.get("date")
             }
         except Exception:

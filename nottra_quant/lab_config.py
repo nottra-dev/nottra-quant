@@ -71,3 +71,35 @@ def lab_costs(path: Path | None = None) -> dict[str, float]:
         "commission": float(costs.get("commission_per_side", 0.001)),
         "slippage": float(costs.get("slippage_per_side", 0.0005)),
     }
+
+
+REGIME_LABELS = ("trend_up", "trend_down", "range", "fragile")
+
+
+def lab_regimes(name: str, path: Path | None = None) -> tuple[str, ...] | None:
+    """Regimes the strategy declares it is designed for, or None if undeclared.
+
+    An undeclared strategy is never silently filtered: measurement code
+    treats None as "no declaration", the lab filter treats it as "allowed
+    everywhere" only when the global switch is on and the strategy has no
+    declaration (which the config in this repo does not do).
+    """
+    entry = lab_entry(name, path)
+    declared = entry.get("regimes")
+    if declared is None:
+        return None
+    labels = tuple(str(item) for item in declared)
+    unknown = [label for label in labels if label not in REGIME_LABELS]
+    if unknown:
+        raise ValueError(f"strategy {name!r} declares unknown regimes: {unknown}")
+    return labels
+
+
+def lab_regime_filter_enabled(path: Path | None = None) -> bool:
+    config = load_lab_config(path)
+    return bool(config.get("regime_filter_enabled", False))
+
+
+def lab_sentiment_stake_enabled(path: Path | None = None) -> bool:
+    config = load_lab_config(path)
+    return bool(config.get("sentiment_stake_enabled", False))

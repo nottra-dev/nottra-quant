@@ -188,6 +188,82 @@ def risk_resume(args: argparse.Namespace) -> None:
     print(f"risk-resume: {message}")
 
 
+def paper_reset(args: argparse.Namespace) -> None:
+    from .decisions import DecisionLog
+    from .protection import ProtectionGuard, load_limits
+    from .session import reset_protection_state
+
+    state_path = Path(args.state)
+    archived = reset_protection_state(state_path)
+    log = DecisionLog(ROOT / "paper" / "decisions.sqlite")
+    try:
+        guard = ProtectionGuard(load_limits(args.config), state_path, log=log)
+        # After archiving there is no state file, so load the old numbers
+        # from the archive for the log row.
+        if archived:
+            before_payload = json.loads(Path(archived).read_text(encoding="utf-8"))
+            from .protection import ProtectionState
+
+            known = {f.name for f in __import__("dataclasses").fields(ProtectionState)}
+            guard.state = ProtectionState(**{k: v for k, v in before_payload.items() if k in known})
+        result = guard.paper_reset(datetime.now(UTC), pair=args.pair, note=args.note)
+    finally:
+        log.close()
+    if args.json:
+        print(json.dumps(result, indent=2, default=str))
+        return
+    before = result["before"]
+    after = result["after"]
+    print(
+        f"paper-reset: was halted={before.get('halted')} at peak "
+        f"{before.get('peak_equity')} (last {before.get('last_equity')}); "
+        f"fresh state peak=last={after['peak_equity']} at {result['reset_ts']}"
+    )
+    print(f"archived previous state: {archived}")
+    print("traced in the decision log as limit=paper_reset")
+
+
+def market_events_cmd(args: argparse.Namespace) -> None:
+    from .events import EVENTS_JSON, EVENTS_MD, write_events
+
+    payload = write_events()
+    for row in payload["events"]:
+        print(
+            f"{row.get('date')} {row.get('name')} ({row.get('kind')}): "
+            f"max drop {row.get('max_drawdown_pct')} days to trough "
+            f"{row.get('days_to_trough')} days to recovery {row.get('days_to_recovery')}"
+        )
+    print(f"json: {EVENTS_JSON}")
+    print(f"report: {EVENTS_MD}")
+
+
+def market_eval_cmd(args: argparse.Namespace) -> None:
+    from .market_eval import EVAL_JSON, EVAL_MD, verdict_lines, write_evaluation
+
+    payload = write_evaluation()
+    for line in verdict_lines(payload):
+        print(line)
+    print(f"json: {EVAL_JSON}")
+    print(f"report: {EVAL_MD}")
+
+
+def sentiment_cmd(args: argparse.Namespace) -> None:
+    from .sentiment import current_sentiment
+
+    payload = current_sentiment()
+    if args.json:
+        print(json.dumps(payload, indent=2, default=str))
+        return
+    print(f"sentiment {payload.get('score')} at {payload.get('updated_at')}")
+    print(f"explanation: {payload.get('explanation')}")
+    print(f"fear_greed: {payload.get('fear_greed')}")
+    print(f"news component: {payload.get('news')}")
+    for item in payload.get("items", [])[:5]:
+        print(f"  {item.get('date')} [{item.get('source')}] {item.get('title')}")
+    if payload.get("news_errors"):
+        print(f"source errors (tolerated): {payload['news_errors']}")
+
+
 def dashboard(args: argparse.Namespace) -> None:
     from .dashboard import serve
 
@@ -563,6 +639,18 @@ def main(argv: list[str] | None = None) -> None:
     )
     resume_cmd.add_argument("--note", default="", help="why trading is turned back on")
 
+    reset_cmd = sub.add_parser("paper-reset", help="zero the halted paper protection state, traced")
+    reset_cmd.add_argument("--config", default=str(ROOT / "configs" / "protection.json"))
+    reset_cmd.add_argument("--state", default=str(ROOT / "paper" / "protection_state.json"))
+    reset_cmd.add_argument("--pair", default="BTC/USDT")
+    reset_cmd.add_argument("--note", default="explicit paper-reset from the operator")
+    reset_cmd.add_argument("--json", action="store_true")
+
+    sub.add_parser("market-events", help="measure the historical events on real candles")
+    sub.add_parser("market-eval", help="measure regime/event/sentiment filters on the folds")
+    sent_cmd = sub.add_parser("sentiment", help="print the declared news + Fear & Greed score")
+    sent_cmd.add_argument("--json", action="store_true")
+
     dash = sub.add_parser("dashboard", help="local dashboard on 127.0.0.1")
     dash.add_argument("--host", default="127.0.0.1")
     dash.add_argument("--port", type=int, default=8787)
@@ -685,6 +773,14 @@ def main(argv: list[str] | None = None) -> None:
         risk(args)
     elif args.command == "risk-resume":
         risk_resume(args)
+    elif args.command == "paper-reset":
+        paper_reset(args)
+    elif args.command == "market-events":
+        market_events_cmd(args)
+    elif args.command == "market-eval":
+        market_eval_cmd(args)
+    elif args.command == "sentiment":
+        sentiment_cmd(args)
     elif args.command == "report":
         report(args)
     elif args.command == "paper-cycle":

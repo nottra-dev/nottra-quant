@@ -1,0 +1,654 @@
+{
+  "generated_at": "2026-12-12T11:18:15.241861+00:00",
+  "folds": [
+    {
+      "index": 0,
+      "train_start": "2023-06-01T00:00:00+00:00",
+      "train_end": "2024-02-26T00:00:00+00:00",
+      "test_start": "2024-02-26T00:00:00+00:00",
+      "test_end": "2024-08-24T00:00:00+00:00"
+    },
+    {
+      "index": 1,
+      "train_start": "2023-11-28T00:00:00+00:00",
+      "train_end": "2024-08-24T00:00:00+00:00",
+      "test_start": "2024-08-24T00:00:00+00:00",
+      "test_end": "2025-02-20T00:00:00+00:00"
+    },
+    {
+      "index": 2,
+      "train_start": "2024-05-26T00:00:00+00:00",
+      "train_end": "2025-02-20T00:00:00+00:00",
+      "test_start": "2025-02-20T00:00:00+00:00",
+      "test_end": "2025-08-19T00:00:00+00:00"
+    },
+    {
+      "index": 3,
+      "train_start": "2024-11-22T00:00:00+00:00",
+      "train_end": "2025-08-19T00:00:00+00:00",
+      "test_start": "2025-08-19T00:00:00+00:00",
+      "test_end": "2026-02-15T00:00:00+00:00"
+    }
+  ],
+  "fees_per_side": 0.0015,
+  "sentiment_rule_historical_proxy": "day score = Fear & Greed component (value-50)/50 from alternative.me daily history; stake x0.5 when score <= -0.5 (Fear & Greed <= 25). The live rule adds the RSS news component on top.",
+  "event_rule": "max drawdown <= -30.0% or 30d-after volatility >= 4.0%/day; exposure x0.5 for 30 days after an extreme event",
+  "results": {
+    "TrendH1": {
+      "timeframe": "1h",
+      "allowed_regimes": [
+        "trend_up"
+      ],
+      "regime_candle_counts_btc": {
+        "trend_up": 9120,
+        "trend_down": 7041,
+        "range": 12090,
+        "fragile": 2422
+      },
+      "variants": {
+        "base": {
+          "trades": 279,
+          "total_return_pct": -27.56783011399172,
+          "max_drawdown_pct": 28.48417027241028,
+          "profit_factor": 0.7424233706558431,
+          "expectancy_abs": -9.880942693186997,
+          "win_rate": 0.27598566308243727
+        },
+        "regime_filter": {
+          "trades": 88,
+          "total_return_pct": -5.522480795927254,
+          "max_drawdown_pct": 7.278912949152838,
+          "profit_factor": 0.831737834825874,
+          "expectancy_abs": -6.275546359008256,
+          "win_rate": 0.2840909090909091
+        },
+        "event_exposure": {
+          "trades": 279,
+          "total_return_pct": -27.56783011399172,
+          "max_drawdown_pct": 28.48417027241028,
+          "profit_factor": 0.7424233706558431,
+          "expectancy_abs": -9.880942693186997,
+          "win_rate": 0.27598566308243727
+        },
+        "sentiment_stake": {
+          "trades": 279,
+          "total_return_pct": -24.19369787107204,
+          "max_drawdown_pct": 24.71953194046787,
+          "profit_factor": 0.7547599339428448,
+          "expectancy_abs": -8.671576297875285,
+          "win_rate": 0.27598566308243727
+        },
+        "regime_and_stakes": {
+          "trades": 88,
+          "total_return_pct": -6.217375268935288,
+          "max_drawdown_pct": 6.565021978572622,
+          "profit_factor": 0.8031142033488289,
+          "expectancy_abs": -7.0651991692446305,
+          "win_rate": 0.2840909090909091
+        }
+      },
+      "chosen_params_per_fold": [
+        {
+          "ema_fast": 50,
+          "ema_slow": 200,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0
+        },
+        {
+          "ema_fast": 20,
+          "ema_slow": 100,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0
+        },
+        {
+          "ema_fast": 12,
+          "ema_slow": 48,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0
+        },
+        {
+          "ema_fast": 12,
+          "ema_slow": 48,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0
+        }
+      ]
+    },
+    "TrendH4": {
+      "timeframe": "4h",
+      "allowed_regimes": [
+        "trend_up"
+      ],
+      "regime_candle_counts_btc": {
+        "trend_up": 2394,
+        "trend_down": 1639,
+        "range": 3044,
+        "fragile": 592
+      },
+      "variants": {
+        "base": {
+          "trades": 67,
+          "total_return_pct": 1.0166037096493996,
+          "max_drawdown_pct": 8.567481343991586,
+          "profit_factor": 1.0244340500827822,
+          "expectancy_abs": 1.517318969625964,
+          "win_rate": 0.34328358208955223
+        },
+        "regime_filter": {
+          "trades": 33,
+          "total_return_pct": 7.492696857124215,
+          "max_drawdown_pct": 3.973481343991571,
+          "profit_factor": 1.4233895868517252,
+          "expectancy_abs": 22.70514199128547,
+          "win_rate": 0.42424242424242425
+        },
+        "event_exposure": {
+          "trades": 67,
+          "total_return_pct": 1.0166037096493996,
+          "max_drawdown_pct": 8.567481343991586,
+          "profit_factor": 1.0244340500827822,
+          "expectancy_abs": 1.517318969625964,
+          "win_rate": 0.34328358208955223
+        },
+        "sentiment_stake": {
+          "trades": 67,
+          "total_return_pct": 1.0166037096493996,
+          "max_drawdown_pct": 8.567481343991586,
+          "profit_factor": 1.0244340500827822,
+          "expectancy_abs": 1.517318969625964,
+          "win_rate": 0.34328358208955223
+        },
+        "regime_and_stakes": {
+          "trades": 33,
+          "total_return_pct": 7.492696857124215,
+          "max_drawdown_pct": 3.973481343991571,
+          "profit_factor": 1.4233895868517252,
+          "expectancy_abs": 22.70514199128547,
+          "win_rate": 0.42424242424242425
+        }
+      },
+      "chosen_params_per_fold": [
+        {
+          "ema_fast": 50,
+          "ema_slow": 200,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0
+        },
+        {
+          "ema_fast": 20,
+          "ema_slow": 100,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0
+        },
+        {
+          "ema_fast": 20,
+          "ema_slow": 100,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0
+        },
+        {
+          "ema_fast": 50,
+          "ema_slow": 200,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0
+        }
+      ]
+    },
+    "TrendD1": {
+      "timeframe": "1d",
+      "allowed_regimes": [
+        "trend_up"
+      ],
+      "regime_candle_counts_btc": {
+        "trend_up": 415,
+        "trend_down": 161,
+        "range": 629,
+        "fragile": 74
+      },
+      "variants": {
+        "base": {
+          "trades": 33,
+          "total_return_pct": -4.975499999999988,
+          "max_drawdown_pct": 11.665000000000036,
+          "profit_factor": 0.7956295824690398,
+          "expectancy_abs": -15.077272727272716,
+          "win_rate": 0.30303030303030304
+        },
+        "regime_filter": {
+          "trades": 0,
+          "total_return_pct": 0.0,
+          "max_drawdown_pct": 0.0,
+          "profit_factor": null,
+          "expectancy_abs": 0.0,
+          "win_rate": 0.0
+        },
+        "event_exposure": {
+          "trades": 33,
+          "total_return_pct": -4.975499999999988,
+          "max_drawdown_pct": 11.665000000000036,
+          "profit_factor": 0.7956295824690398,
+          "expectancy_abs": -15.077272727272716,
+          "win_rate": 0.30303030303030304
+        },
+        "sentiment_stake": {
+          "trades": 33,
+          "total_return_pct": -4.975499999999988,
+          "max_drawdown_pct": 11.665000000000036,
+          "profit_factor": 0.7956295824690398,
+          "expectancy_abs": -15.077272727272716,
+          "win_rate": 0.30303030303030304
+        },
+        "regime_and_stakes": {
+          "trades": 0,
+          "total_return_pct": 0.0,
+          "max_drawdown_pct": 0.0,
+          "profit_factor": null,
+          "expectancy_abs": 0.0,
+          "win_rate": 0.0
+        }
+      },
+      "chosen_params_per_fold": [
+        {
+          "ema_fast": 20,
+          "ema_slow": 100,
+          "adx_min": 20.0,
+          "rsi_max": 75.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 10.0
+        },
+        {
+          "ema_fast": 20,
+          "ema_slow": 100,
+          "adx_min": 20.0,
+          "rsi_max": 75.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 10.0
+        },
+        {
+          "ema_fast": 20,
+          "ema_slow": 100,
+          "adx_min": 20.0,
+          "rsi_max": 75.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 10.0
+        },
+        {
+          "ema_fast": 50,
+          "ema_slow": 200,
+          "adx_min": 20.0,
+          "rsi_max": 75.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 10.0
+        }
+      ]
+    },
+    "MeanRevTime": {
+      "timeframe": "1h",
+      "allowed_regimes": [
+        "range",
+        "trend_up"
+      ],
+      "regime_candle_counts_btc": {
+        "trend_up": 9120,
+        "trend_down": 7041,
+        "range": 12090,
+        "fragile": 2422
+      },
+      "variants": {
+        "base": {
+          "trades": 81,
+          "total_return_pct": 0.9475057226352224,
+          "max_drawdown_pct": 4.060698337628707,
+          "profit_factor": 1.0982115199855962,
+          "expectancy_abs": 1.1697601514014893,
+          "win_rate": 0.5925925925925926
+        },
+        "regime_filter": {
+          "trades": 49,
+          "total_return_pct": -1.127024578491076,
+          "max_drawdown_pct": 2.7244355428510176,
+          "profit_factor": 0.8076919650795411,
+          "expectancy_abs": -2.3000501601858727,
+          "win_rate": 0.6122448979591837
+        },
+        "event_exposure": {
+          "trades": 81,
+          "total_return_pct": 0.9475057226352224,
+          "max_drawdown_pct": 4.060698337628707,
+          "profit_factor": 1.0982115199855962,
+          "expectancy_abs": 1.1697601514014893,
+          "win_rate": 0.5925925925925926
+        },
+        "sentiment_stake": {
+          "trades": 81,
+          "total_return_pct": 0.9475057226352224,
+          "max_drawdown_pct": 4.060698337628707,
+          "profit_factor": 1.0982115199855962,
+          "expectancy_abs": 1.1697601514014893,
+          "win_rate": 0.5925925925925926
+        },
+        "regime_and_stakes": {
+          "trades": 49,
+          "total_return_pct": -1.127024578491076,
+          "max_drawdown_pct": 2.7244355428510176,
+          "profit_factor": 0.8076919650795411,
+          "expectancy_abs": -2.3000501601858727,
+          "win_rate": 0.6122448979591837
+        }
+      },
+      "chosen_params_per_fold": [
+        {
+          "bb_period": 20,
+          "bb_std": 2.0,
+          "rsi_buy": 35.0,
+          "rsi_sell": 55.0,
+          "trend_ema": 200,
+          "max_hold_hours": 120
+        },
+        {
+          "bb_period": 20,
+          "bb_std": 2.0,
+          "rsi_buy": 35.0,
+          "rsi_sell": 55.0,
+          "trend_ema": 200,
+          "max_hold_hours": 120
+        },
+        {
+          "bb_period": 20,
+          "bb_std": 2.0,
+          "rsi_buy": 35.0,
+          "rsi_sell": 55.0,
+          "trend_ema": 200,
+          "max_hold_hours": 120
+        },
+        {
+          "bb_period": 20,
+          "bb_std": 2.0,
+          "rsi_buy": 35.0,
+          "rsi_sell": 55.0,
+          "trend_ema": 200,
+          "max_hold_hours": 120
+        }
+      ]
+    },
+    "BreakoutVol": {
+      "timeframe": "1h",
+      "allowed_regimes": [
+        "trend_up",
+        "range"
+      ],
+      "regime_candle_counts_btc": {
+        "trend_up": 9120,
+        "trend_down": 7041,
+        "range": 12090,
+        "fragile": 2422
+      },
+      "variants": {
+        "base": {
+          "trades": 269,
+          "total_return_pct": -17.442513986875163,
+          "max_drawdown_pct": 19.068498278636074,
+          "profit_factor": 0.7700684601651089,
+          "expectancy_abs": -6.4842059430762715,
+          "win_rate": 0.30111524163568776
+        },
+        "regime_filter": {
+          "trades": 134,
+          "total_return_pct": -5.540964244368229,
+          "max_drawdown_pct": 7.721148606898569,
+          "profit_factor": 0.8297875946479544,
+          "expectancy_abs": -4.135047943558375,
+          "win_rate": 0.31343283582089554
+        },
+        "event_exposure": {
+          "trades": 269,
+          "total_return_pct": -17.442513986875163,
+          "max_drawdown_pct": 19.068498278636074,
+          "profit_factor": 0.7700684601651089,
+          "expectancy_abs": -6.4842059430762715,
+          "win_rate": 0.30111524163568776
+        },
+        "sentiment_stake": {
+          "trades": 269,
+          "total_return_pct": -15.242464691388102,
+          "max_drawdown_pct": 16.289312894434318,
+          "profit_factor": 0.7854509150500711,
+          "expectancy_abs": -5.66634375144539,
+          "win_rate": 0.30111524163568776
+        },
+        "regime_and_stakes": {
+          "trades": 134,
+          "total_return_pct": -3.865442172992428,
+          "max_drawdown_pct": 7.9568281931932505,
+          "profit_factor": 0.8738516380953727,
+          "expectancy_abs": -2.8846583380540496,
+          "win_rate": 0.31343283582089554
+        }
+      },
+      "chosen_params_per_fold": [
+        {
+          "lookback": 55,
+          "vol_window": 24,
+          "vol_min_pct": 0.3,
+          "vol_max_pct": 4.0,
+          "ema_slow": 200,
+          "exit_lookback": 20
+        },
+        {
+          "lookback": 55,
+          "vol_window": 24,
+          "vol_min_pct": 0.3,
+          "vol_max_pct": 4.0,
+          "ema_slow": 200,
+          "exit_lookback": 20
+        },
+        {
+          "lookback": 20,
+          "vol_window": 24,
+          "vol_min_pct": 0.3,
+          "vol_max_pct": 4.0,
+          "ema_slow": 200,
+          "exit_lookback": 10
+        },
+        {
+          "lookback": 20,
+          "vol_window": 24,
+          "vol_min_pct": 0.3,
+          "vol_max_pct": 4.0,
+          "ema_slow": 200,
+          "exit_lookback": 10
+        }
+      ]
+    },
+    "RelativeMomentum": {
+      "timeframe": "1h",
+      "allowed_regimes": [
+        "trend_up",
+        "trend_down",
+        "range"
+      ],
+      "regime_candle_counts_btc": {
+        "trend_up": 9120,
+        "trend_down": 7041,
+        "range": 12090,
+        "fragile": 2422
+      },
+      "variants": {
+        "base": {
+          "trades": 159,
+          "total_return_pct": -14.239359120191097,
+          "max_drawdown_pct": 17.077936564352147,
+          "profit_factor": 0.8121537753913547,
+          "expectancy_abs": -8.95557177370509,
+          "win_rate": 0.4025157232704403
+        },
+        "regime_filter": {
+          "trades": 101,
+          "total_return_pct": -5.787744000599327,
+          "max_drawdown_pct": 13.018247747726164,
+          "profit_factor": 0.8706645009582451,
+          "expectancy_abs": -5.73043960455378,
+          "win_rate": 0.44554455445544555
+        },
+        "event_exposure": {
+          "trades": 159,
+          "total_return_pct": -14.239359120191097,
+          "max_drawdown_pct": 17.077936564352147,
+          "profit_factor": 0.8121537753913547,
+          "expectancy_abs": -8.95557177370509,
+          "win_rate": 0.4025157232704403
+        },
+        "sentiment_stake": {
+          "trades": 159,
+          "total_return_pct": -12.893085745871035,
+          "max_drawdown_pct": 16.28169970936409,
+          "profit_factor": 0.8205265378040996,
+          "expectancy_abs": -8.10885895966731,
+          "win_rate": 0.4025157232704403
+        },
+        "regime_and_stakes": {
+          "trades": 101,
+          "total_return_pct": -5.966865017703626,
+          "max_drawdown_pct": 13.018247747726164,
+          "profit_factor": 0.8642674869079916,
+          "expectancy_abs": -5.907787146241212,
+          "win_rate": 0.44554455445544555
+        }
+      },
+      "chosen_params_per_fold": [
+        {
+          "window_hours": 720,
+          "switch_gap_pct": 5.0,
+          "ema_trend": 480
+        },
+        {
+          "window_hours": 72,
+          "switch_gap_pct": 1.0,
+          "ema_trend": 168
+        },
+        {
+          "window_hours": 168,
+          "switch_gap_pct": 2.0,
+          "ema_trend": 168
+        },
+        {
+          "window_hours": 168,
+          "switch_gap_pct": 2.0,
+          "ema_trend": 168
+        }
+      ]
+    },
+    "TrendContext": {
+      "timeframe": "1h",
+      "allowed_regimes": [
+        "trend_up"
+      ],
+      "regime_candle_counts_btc": {
+        "trend_up": 9120,
+        "trend_down": 7041,
+        "range": 12090,
+        "fragile": 2422
+      },
+      "variants": {
+        "base": {
+          "trades": 170,
+          "total_return_pct": -8.416856047817822,
+          "max_drawdown_pct": 17.419758173463816,
+          "profit_factor": 0.8931347177426326,
+          "expectancy_abs": -4.9510917928340055,
+          "win_rate": 0.3058823529411765
+        },
+        "regime_filter": {
+          "trades": 67,
+          "total_return_pct": 1.6135156542417484,
+          "max_drawdown_pct": 8.037228997974113,
+          "profit_factor": 1.0516132260836972,
+          "expectancy_abs": 2.4082323197638007,
+          "win_rate": 0.31343283582089554
+        },
+        "event_exposure": {
+          "trades": 170,
+          "total_return_pct": -8.416856047817822,
+          "max_drawdown_pct": 17.419758173463816,
+          "profit_factor": 0.8931347177426326,
+          "expectancy_abs": -4.9510917928340055,
+          "win_rate": 0.3058823529411765
+        },
+        "sentiment_stake": {
+          "trades": 170,
+          "total_return_pct": -7.432163371589162,
+          "max_drawdown_pct": 17.37801306980001,
+          "profit_factor": 0.9007339856765274,
+          "expectancy_abs": -4.371860806817146,
+          "win_rate": 0.3058823529411765
+        },
+        "regime_and_stakes": {
+          "trades": 67,
+          "total_return_pct": 2.45311392289429,
+          "max_drawdown_pct": 6.565021978572622,
+          "profit_factor": 1.0861192811698008,
+          "expectancy_abs": 3.6613640640213103,
+          "win_rate": 0.31343283582089554
+        }
+      },
+      "chosen_params_per_fold": [
+        {
+          "ema_fast": 50,
+          "ema_slow": 200,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0,
+          "fear_greed_min": 15,
+          "funding_max": 0.0005
+        },
+        {
+          "ema_fast": 20,
+          "ema_slow": 100,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0,
+          "fear_greed_min": 20,
+          "funding_max": 0.001
+        },
+        {
+          "ema_fast": 50,
+          "ema_slow": 200,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0,
+          "fear_greed_min": 15,
+          "funding_max": 0.0005
+        },
+        {
+          "ema_fast": 50,
+          "ema_slow": 200,
+          "adx_min": 20.0,
+          "rsi_max": 70.0,
+          "atr_min_pct": 0.3,
+          "atr_max_pct": 6.0,
+          "fear_greed_min": 15,
+          "funding_max": 0.0005
+        }
+      ]
+    }
+  }
+}
