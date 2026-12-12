@@ -60,16 +60,20 @@ VERSION="$("$PYTHON" -c 'import sys; print(f"{sys.version_info.major}.{sys.versi
 echo "    using: $PYTHON ($("$PYTHON" --version 2>&1))"
 
 say "Creating the virtual environment (.venv)"
-# On machines without venv support (Debian/Ubuntu needs python3-venv), fall
-# back to the system interpreter so the one-command install still works;
-# the equivalent, more isolated .venv is used whenever it can be created.
 PY="$PYTHON"
 if [ ! -x .venv/bin/python ]; then
+  rm -rf .venv
   if "$PYTHON" -m venv .venv 2>/tmp/nottra-venv-error.log; then
     PY=.venv/bin/python
     echo "    created .venv"
+  elif "$PYTHON" -m venv --without-pip .venv 2>/tmp/nottra-venv-error.log && .venv/bin/python -m pip --version >/dev/null 2>&1; then
+    PY=.venv/bin/python
+    echo "    created .venv (--without-pip; pip already available)"
+  elif "$PYTHON" -m venv --without-pip .venv 2>/tmp/nottra-venv-error.log && "$PYTHON" -c "import urllib.request; urllib.request.urlretrieve('https://bootstrap.pypa.io/get-pip.py', '/tmp/nottra-get-pip.py')" && .venv/bin/python /tmp/nottra-get-pip.py --quiet 2>/tmp/nottra-venv-error.log; then
+    PY=.venv/bin/python
+    echo "    created .venv (pip bootstrapped via get-pip.py)"
   else
-    echo "    venv unavailable ($(head -1 /tmp/nottra-venv-error.log 2>/dev/null || echo failed)) — using the system Python $PYTHON. On Debian/Ubuntu: sudo apt install python3-venv python3.14-venv for an isolated environment."
+    die "could not create .venv. On Debian/Ubuntu run: sudo apt install python3-venv (or python3.13-venv matching your python3), then re-run ./start.sh. Details: $(cat /tmp/nottra-venv-error.log 2>/dev/null | head -3)"
   fi
 elif [ -x .venv/bin/python ]; then
   PY=.venv/bin/python

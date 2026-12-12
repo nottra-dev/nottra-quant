@@ -42,6 +42,17 @@ dependencies, run `doctor`, download candles, run the tests, and open the
 dashboard. They are idempotent: re-run them any time. Options:
 `--skip-tests`, `--skip-data`, `--port=8900`, `--no-open`
 (PowerShell: `-SkipTests -SkipData -Port 8900 -NoOpen`).
+On Linux, if `python3-venv` is missing, `start.sh` bootstraps pip into the
+new venv with `get-pip.py`; if it cannot, it stops and tells you the exact
+`sudo apt install python3-venv` fix. Verified end-to-end from an empty
+folder on Linux/WSL (Block 11): venv created via the `get-pip.py` fallback,
+99 packages installed, `doctor` 9/9 OK, dashboard answered HTTP 200 —
+15:26 minutes of measured wall-clock from first start to the HTTP 200 (two
+DNS failures on `files.pythonhosted.org` restarted pip in between; one
+earlier attempt in a 1.9 GB tmpfs `/tmp` ran out of disk). First start
+proved the script itself; the resumed runs reused that venv, so a cold
+single-run time on a fast network is not measured. On Windows only the
+in-repo venv path was exercised, not a clean-folder install.
 
 Manual install, if you prefer:
 
@@ -72,6 +83,7 @@ Useful commands:
 | `nottra-quant walkforward` | the honest walk-forward study |
 | `nottra-quant multiasset` | Block 9: multi-asset trend vs BTC buy & hold |
 | `nottra-quant multiasset-risk` | Block 10: risk-first variants, walk-forward, bootstrap |
+| `nottra-quant forward-paper` | Block 11: frozen risk parity in forward paper trading; one daily JSONL line in `reports/block11_forward.jsonl`, monthly rebalance |
 | `nottra-quant strategies` | the strategy lab behind the dashboard switches |
 | `nottra-quant live-feed` | watch the live websocket feed for a few seconds |
 
@@ -101,17 +113,27 @@ every 5 seconds and shows its last-update time.
 
 ## Measured results (no promises)
 
-**Project promise (Block 10).** This project measures strategies honestly
+**Project promise (Block 11).** This project measures strategies honestly
 on paper with real costs and states plainly when nothing beats holding BTC.
 It has shown: single-asset BTC strategies at 1h/4h/1d lose to buy & hold
 after costs (Blocks 6–8); the Block 9 multi-asset trend (+395.90%) does not
 beat BTC buy & hold (+471.91%) on raw return, but cuts drawdown from
--73.05% to -32.70% and raises Sharpe from 0.68 to 0.80. It has **not** shown
-any reliable way to beat holding BTC on raw return, and Block 10 risk-first
-variants (volatility control, risk parity, absolute momentum) still do not
-pass the pre-declared risk rule in `reports/acceptance-rule.md` (risk parity
-is best on Sharpe at 0.92 but returns +267.01%, below the 80% floor). No
-return is promised. Past paper results predict nothing.
+-73.05% to -32.70% and raises Sharpe from 0.68 to 0.80. Block 10 risk-first
+variants still do not pass the pre-declared risk rule in
+`reports/acceptance-rule.md`: risk parity is best on Sharpe (0.92) and cuts
+drawdown to about two fifths of BTC (-28.38% vs -73.05%), but returns
++267.01%, below the 80% floor. Block 11 froze that risk parity configuration
+(no new variants, no threshold moved after seeing results) and stress-tested
+it: at costs 0.05%/0.15%/0.30% per side, dropping each asset in turn (9
+trials), starts in 2019/2020/2021, a one-month delayed signal, and a 40%
+single-asset cap, every trial stays positive with positive Sharpe
+(`reports/block11-robustness.md`) — nothing breaks. The same frozen
+configuration now runs in forward paper trading: the first real point
+(2026-12-12) is 100% cash at 10,000.00 paper USD because all 9 assets trade
+below their 200-day average today; the daily register is
+`reports/block11_forward.jsonl`. No return is promised. Past paper results
+predict nothing. It has **not** shown a reliable way to beat holding BTC on
+raw return.
 
 From `reports/strategy_lab.json` (walk-forward, fees and slippage included):
 
@@ -193,6 +215,18 @@ pooled Sharpe 1.43 against BTC 0.96), but its return (+267.01%) is below
 the 80% floor (377.53%), so it does not pass and stays in the laboratory.
 Volatility control cuts drawdown most (-13.35% at 15%) but returns least.
 No variant beats BTC on raw return.
+
+Block 11 (config frozen before measurement: MA200, risk parity, costs
+0.15%/side base; `reports/block11-robustness.md`): all 18 stress trials —
+costs 0.05/0.15/0.30% per side, each of the 9 assets dropped in turn,
+starts in 2019/2020/2021, signal delayed one month, 40% single-asset cap —
+stay positive with positive Sharpe: worst case is dropping GOLD (Sharpe
+0.62, -43.85% drawdown, +190.99%) and delaying one month (Sharpe 0.71,
+-36.35%, +209.37%); no trial breaks. The 40% cap changes little (Sharpe
+0.83, -31.87%, +258.73% vs base 0.92, -28.38%, +267.01%). Forward paper
+trading started 2026-12-12 with real data (`nottra-quant forward-paper`):
+100% cash, 10,000.00 paper USD, because all 9 assets are below their
+200-day average today. It stays in the laboratory and is not promoted.
 
 ## Architecture
 

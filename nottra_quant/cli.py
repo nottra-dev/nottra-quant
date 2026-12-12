@@ -273,6 +273,15 @@ def trendh4_check_cmd(args: argparse.Namespace) -> None:
     print(f"report: {CHECK_MD}")
 
 
+def forward_paper_cmd(args: argparse.Namespace) -> None:
+    from .forward import LOG, STATE, record_once
+
+    row = record_once(Path(args.log) if args.log else LOG, Path(args.state) if args.state else STATE)
+    print(f"forward date: {row['date']} value: {row['portfolio_value']} rebalance: {row['rebalance']}")
+    print(f"weights: {row['weights']}")
+    print(f"log: {args.log or LOG}")
+
+
 def multiasset_risk_cmd(args: argparse.Namespace) -> None:
     from .multiasset_risk import RISK_JSON, RISK_MD, write_risk
 
@@ -739,6 +748,9 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("block8-compare", help="Block 8: every strategy, same procedure, honest table")
     sub.add_parser("multiasset", help="Block 9: multi-asset trend vs BTC buy & hold, same window")
     sub.add_parser("multiasset-risk", help="Block 10: risk-first variants of the multi-asset trend")
+    fwd = sub.add_parser("forward-paper", help="Block 11: frozen risk parity in forward paper trading (monthly rebalance, daily JSONL)")
+    fwd.add_argument("--log", default="")
+    fwd.add_argument("--state", default="")
     live_measure = sub.add_parser("live-measure", help="record real websocket ticks and print latency stats")
     live_measure.add_argument("--ticks", type=int, default=20)
     live_measure.add_argument("--seconds", type=float, default=60.0)
@@ -882,6 +894,8 @@ def main(argv: list[str] | None = None) -> None:
         multiasset_cmd(args)
     elif args.command == "multiasset-risk":
         multiasset_risk_cmd(args)
+    elif args.command == "forward-paper":
+        forward_paper_cmd(args)
     elif args.command == "live-measure":
         live_measure_cmd(args)
     elif args.command == "sentiment":

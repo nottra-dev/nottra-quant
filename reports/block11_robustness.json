@@ -1,0 +1,157 @@
+{
+  "generated_at": "2026-12-12T12:47:01.844140+00:00",
+  "frozen": {
+    "ma_days": 200,
+    "cap": 0.4,
+    "costs": [
+      0.0005,
+      0.0015,
+      0.003
+    ]
+  },
+  "window": {
+    "start": "2019-09-30",
+    "end": "2026-12-12"
+  },
+  "btc": {
+    "sharpe": 0.683,
+    "max_drawdown_pct": -73.0529,
+    "total_return_pct": 471.912
+  },
+  "trials": [
+    {
+      "trial": "cost_0.05pct",
+      "sharpe": 0.9485,
+      "max_drawdown_pct": -27.7207,
+      "total_return_pct": 282.1591345672836,
+      "positive": true
+    },
+    {
+      "trial": "cost_0.15pct",
+      "sharpe": 0.9228,
+      "max_drawdown_pct": -28.3767,
+      "total_return_pct": 267.01117876815215,
+      "positive": true
+    },
+    {
+      "trial": "cost_0.30pct",
+      "sharpe": 0.8842,
+      "max_drawdown_pct": -29.4349,
+      "total_return_pct": 245.38628184553662,
+      "positive": true
+    },
+    {
+      "trial": "drop_BTC",
+      "sharpe": 0.8964,
+      "max_drawdown_pct": -26.3781,
+      "total_return_pct": 223.08420931397092,
+      "positive": true
+    },
+    {
+      "trial": "drop_ETH",
+      "sharpe": 0.9395,
+      "max_drawdown_pct": -26.3869,
+      "total_return_pct": 230.9821972959439,
+      "positive": true
+    },
+    {
+      "trial": "drop_SOL",
+      "sharpe": 0.8737,
+      "max_drawdown_pct": -28.3767,
+      "total_return_pct": 225.28204406609916,
+      "positive": true
+    },
+    {
+      "trial": "drop_BNB",
+      "sharpe": 0.933,
+      "max_drawdown_pct": -28.3767,
+      "total_return_pct": 270.12775763645465,
+      "positive": true
+    },
+    {
+      "trial": "drop_XRP",
+      "sharpe": 0.9999,
+      "max_drawdown_pct": -28.3767,
+      "total_return_pct": 264.6175593390085,
+      "positive": true
+    },
+    {
+      "trial": "drop_GOLD",
+      "sharpe": 0.6178,
+      "max_drawdown_pct": -43.8529,
+      "total_return_pct": 190.99450575863796,
+      "positive": true
+    },
+    {
+      "trial": "drop_SILVER",
+      "sharpe": 0.8458,
+      "max_drawdown_pct": -32.1171,
+      "total_return_pct": 239.11958337506258,
+      "positive": true
+    },
+    {
+      "trial": "drop_OIL",
+      "sharpe": 0.97,
+      "max_drawdown_pct": -24.9413,
+      "total_return_pct": 307.9931417125688,
+      "positive": true
+    },
+    {
+      "trial": "drop_SP500",
+      "sharpe": 0.8907,
+      "max_drawdown_pct": -38.56,
+      "total_return_pct": 433.32646970455687,
+      "positive": true
+    },
+    {
+      "trial": "base_cost_0.15pct",
+      "sharpe": 0.9228,
+      "max_drawdown_pct": -28.3767,
+      "total_return_pct": 267.01117876815215,
+      "positive": true
+    },
+    {
+      "trial": "start_2019",
+      "sharpe": 0.9501,
+      "max_drawdown_pct": -28.3767,
+      "total_return_pct": 320.38452578868294,
+      "positive": true
+    },
+    {
+      "trial": "start_2020",
+      "sharpe": 0.9203,
+      "max_drawdown_pct": -28.3767,
+      "total_return_pct": 251.85258688032044,
+      "positive": true
+    },
+    {
+      "trial": "start_2021",
+      "sharpe": 0.6656,
+      "max_drawdown_pct": -28.3767,
+      "total_return_pct": 85.46250075112667,
+      "positive": true
+    },
+    {
+      "trial": "delay_1month",
+      "sharpe": 0.7143,
+      "max_drawdown_pct": -36.3455,
+      "total_return_pct": 209.36827341011517,
+      "positive": true
+    },
+    {
+      "trial": "cap_40pct",
+      "sharpe": 0.8337,
+      "max_drawdown_pct": -31.8742,
+      "total_return_pct": 258.7306980470706,
+      "positive": true
+    }
+  ],
+  "breaks": [],
+  "all_positive": true,
+  "all_sharpe_positive": true,
+  "cap_change": {
+    "sharpe_delta": -0.08909999999999996,
+    "dd_delta_pct": -3.4974999999999987,
+    "return_delta_pct": -8.280480721081574
+  }
+}

@@ -44,6 +44,7 @@ BASE = {"ma_days": 200, "rebalance": "monthly", "cost_per_side": 0.0015}
 BOOTSTRAP_N = 1000
 BOOTSTRAP_SEED = 20261212
 CONF = 0.95
+FROZEN = {"ma_days": 200, "cap": 0.40, "costs": [0.0005, 0.0015, 0.0030]}
 
 
 def _ma_and_slope(prices: pd.DataFrame, name: str, day: pd.Timestamp,
@@ -74,12 +75,36 @@ def _asset_vol(prices: pd.DataFrame, name: str, day: pd.Timestamp,
     return float(rets.std() * math.sqrt(252))
 
 
+def _apply_cap(weights: dict[str, float], cap: float | None) -> dict[str, float]:
+    """Cap each weight at ``cap`` and give spread back to uncapped names."""
+    if cap is None or not weights:
+        return dict(weights)
+    out = dict(weights)
+    for _ in range(len(out) + 2):
+        over = [n for n, w in out.items() if w > cap]
+        if not over:
+            break
+        excess = sum(out[n] - cap for n in over)
+        for n in over:
+            out[n] = cap
+        under = [n for n, w in out.items() if w < cap]
+        if not under:
+            break
+        share = excess / len(under)
+        for n in under:
+            out[n] += share
+    total = sum(out.values())
+    return {n: w / total for n, w in out.items()} if total else out
+
+
 def _target_weights(prices: pd.DataFrame, day: pd.Timestamp, ma_days: int,
                     universe: tuple[str, ...], mode: str,
-                    vol_target: float | None = None) -> dict[str, float]:
+                    vol_target: float | None = None, cap: float | None = None,
+                    signal_day: pd.Timestamp | None = None) -> dict[str, float]:
+    signal = signal_day if signal_day is not None else day
     held: list[str] = []
     for name in universe:
-        close, ma_now, ma_prev = _ma_and_slope(prices, name, day, ma_days)
+        close, ma_now, ma_prev = _ma_and_slope(prices, name, signal, ma_days)
         if close is None or ma_now is None:
             continue
         if mode == "abs_mom":
@@ -92,7 +117,7 @@ def _target_weights(prices: pd.DataFrame, day: pd.Timestamp, ma_days: int,
     if mode == "risk_parity":
         inv: dict[str, float] = {}
         for name in held:
-            vol = _asset_vol(prices, name, day)
+            vol = _asset_vol(prices, name, signal)
             if vol and vol > 0:
                 inv[name] = 1.0 / vol
         if not inv:
@@ -107,24 +132,34 @@ def _target_weights(prices: pd.DataFrame, day: pd.Timestamp, ma_days: int,
         # held assets as the scale input, stated in the report).
         port_vol = 0.0
         for name, w in weights.items():
-            vol = _asset_vol(prices, name, day)
+            vol = _asset_vol(prices, name, signal)
             if vol:
                 port_vol += w * vol
         if port_vol and port_vol > 0:
             scale = min(1.0, vol_target / port_vol)
             weights = {n: w * scale for n, w in weights.items()}
-    return weights
+    return _apply_cap(weights, cap)
 
 
 def _monthly_returns(prices: pd.DataFrame, universe: tuple[str, ...],
                      start: pd.Timestamp, end: pd.Timestamp, *,
                      ma_days: int = 200, cost_per_side: float = 0.0015,
-                     mode: str = "base", vol_target: float | None = None) -> dict[str, Any]:
+                     mode: str = "base", vol_target: float | None = None,
+                     cap: float | None = None, delay_months: int = 0) -> dict[str, Any]:
     """Monthly equity points and returns. Costs on every weight change."""
-    dates = [d for d in _rebalance_dates(prices.index, "monthly") if start <= d <= end]
+    all_dates = _rebalance_dates(prices.index, "monthly")
+    date_index = {d: i for i, d in enumerate(all_dates)}
+
+    def target_for(day: pd.Timestamp) -> dict[str, float]:
+        idx = date_index.get(day, 0)
+        sig_idx = max(0, idx - delay_months)
+        return _target_weights(prices, day, ma_days, universe, mode, vol_target,
+                               cap=cap, signal_day=all_dates[sig_idx])
+
+    dates = [d for d in all_dates if start <= d <= end]
     if len(dates) < 3:
         return {"equity": {}, "monthly_returns": [], "rebalances": 0, "changes": 0}
-    weights = _target_weights(prices, dates[0], ma_days, universe, mode, vol_target)
+    weights = target_for(dates[0])
     value = 1.0 * (1.0 - sum(weights.values()) * cost_per_side)
     equity: dict[str, float] = {str(dates[0].date()): round(value, 8)}
     changes = len(weights)
@@ -143,7 +178,7 @@ def _monthly_returns(prices: pd.DataFrame, universe: tuple[str, ...],
             rets[name] = float(inside.iloc[-1] / before.iloc[-1] - 1.0)
         period_ret = sum(weights.get(n, 0.0) * rets.get(n, 0.0) for n in weights)
         value *= 1.0 + period_ret
-        next_weights = _target_weights(prices, nxt, ma_days, universe, mode, vol_target)
+        next_weights = target_for(nxt)
         drifted = {n: weights.get(n, 0.0) * (1.0 + rets.get(n, 0.0))
                    for n in set(weights) | set(next_weights)}
         total = sum(drifted.values()) or 1.0
@@ -245,10 +280,14 @@ VARIANTS: dict[str, dict[str, Any]] = {
 
 
 def _variant_stats(prices: pd.DataFrame, spec: dict[str, Any],
-                   start: pd.Timestamp, end: pd.Timestamp) -> dict[str, Any]:
-    res = _monthly_returns(prices, ALL_ASSETS, start, end, ma_days=BASE["ma_days"],
-                           cost_per_side=BASE["cost_per_side"], mode=spec["mode"],
-                           vol_target=spec["vol_target"])
+                   start: pd.Timestamp, end: pd.Timestamp,
+                   universe: tuple[str, ...] = ALL_ASSETS,
+                   cost_per_side: float | None = None,
+                   cap: float | None = None, delay_months: int = 0) -> dict[str, Any]:
+    res = _monthly_returns(prices, universe, start, end, ma_days=BASE["ma_days"],
+                           cost_per_side=BASE["cost_per_side"] if cost_per_side is None else cost_per_side,
+                           mode=spec["mode"], vol_target=spec["vol_target"], cap=cap,
+                           delay_months=delay_months)
     monthly = res["monthly_returns"]
     equity = res["equity"]
     if equity:
@@ -262,6 +301,74 @@ def _variant_stats(prices: pd.DataFrame, spec: dict[str, Any],
     data["rebalances"] = int(res["rebalances"])
     data["monthly_returns"] = monthly
     return data
+
+
+def forward_weights(prices: pd.DataFrame, day: pd.Timestamp) -> dict[str, float]:
+    return _target_weights(prices, day, FROZEN["ma_days"], ALL_ASSETS, "risk_parity")
+
+
+def robustness_eval() -> dict[str, Any]:
+    prices = load_prices()
+    start, end = common_window(prices, BASE["ma_days"])
+    spec = VARIANTS["risk_parity"]
+    trials: list[dict[str, Any]] = []
+    def add(trial: str, data: dict[str, Any]) -> None:
+        trials.append({"trial": trial, "sharpe": data.get("sharpe"),
+                       "max_drawdown_pct": data.get("max_drawdown_pct"),
+                       "total_return_pct": data.get("total_return_pct"),
+                       "positive": bool(
+                           data.get("total_return_pct") is not None
+                           and float(data["total_return_pct"]) > 0)})
+    for cost in FROZEN["costs"]:
+        add(f"cost_{cost * 100:.2f}pct", _variant_stats(prices, spec, start, end, cost_per_side=cost))
+    for asset in ALL_ASSETS:
+        universe = tuple(a for a in ALL_ASSETS if a != asset)
+        add(f"drop_{asset}", _variant_stats(prices, spec, start, end, universe=universe))
+    base = _variant_stats(prices, spec, start, end)
+    add("base_cost_0.15pct", base)
+    for year in (2019, 2020, 2021):
+        s = pd.Timestamp(f"{year}-01-01").tz_localize(start.tz) if start.tz else pd.Timestamp(f"{year}-01-01")
+        add(f"start_{year}", _variant_stats(prices, spec, s, end))
+    add("delay_1month", _variant_stats(prices, spec, start, end, delay_months=1))
+    capped = _variant_stats(prices, spec, start, end, cap=FROZEN["cap"])
+    add("cap_40pct", capped)
+    btc = btc_monthly(prices, start, end)
+    breaks = [t["trial"] for t in trials if not t["positive"]]
+    sharpe_ok = all((t["sharpe"] is None or t["sharpe"] > 0) for t in trials)
+    return {"generated_at": datetime.now(UTC).isoformat(), "frozen": FROZEN,
+            "window": {"start": str(start.date()), "end": str(end.date())},
+            "btc": {"sharpe": btc.get("sharpe"), "max_drawdown_pct": btc.get("max_drawdown_pct"),
+                    "total_return_pct": btc.get("total_return_pct")},
+            "trials": trials, "breaks": breaks, "all_positive": not breaks,
+            "all_sharpe_positive": sharpe_ok,
+            "cap_change": {"sharpe_delta": (capped.get("sharpe") or 0) - (base.get("sharpe") or 0),
+                           "dd_delta_pct": (capped.get("max_drawdown_pct") or 0) - (base.get("max_drawdown_pct") or 0),
+                           "return_delta_pct": (capped.get("total_return_pct") or 0) - (base.get("total_return_pct") or 0)}}
+
+
+def render_robustness(payload: dict[str, Any]) -> str:
+    lines = ["# Block 11: robustness of frozen risk parity", "",
+             f"- generated: {payload['generated_at']}",
+             f"- window: {payload['window']['start']} to {payload['window']['end']}",
+             "- frozen configuration: MA200, risk parity, no parameter chosen after seeing results.",
+             "", "| Trial | Sharpe | Max drawdown | Net return | Positive |", "|---|---|---|---|---|"]
+    for t in payload["trials"]:
+        lines.append(f"| {t['trial']} | {_num(t.get('sharpe'))} | {_pct(t.get('max_drawdown_pct'))} | {_pct(t.get('total_return_pct'))} | {t['positive']} |")
+    b = payload["btc"]
+    lines += ["", f"- BTC same window: Sharpe {_num(b.get('sharpe'))}, DD {_pct(b.get('max_drawdown_pct'))}, return {_pct(b.get('total_return_pct'))}.",
+              f"- Breaks (non-positive trials): {payload['breaks'] or 'none'}.",
+              f"- All trials positive: {payload['all_positive']}; all Sharpe positive: {payload['all_sharpe_positive']}.",
+              f"- Cap 40% change vs base: Sharpe {payload['cap_change']['sharpe_delta']:+.2f}, DD {payload['cap_change']['dd_delta_pct']:+.2f}pp, return {payload['cap_change']['return_delta_pct']:+.2f}pp.",
+              "- Declaration: a trial counts as a break only if its net return is not positive.", ""]
+    return "\n".join(lines)
+
+
+def write_robustness() -> dict[str, Any]:
+    payload = robustness_eval()
+    REPORTS.mkdir(parents=True, exist_ok=True)
+    atomic_write_json(REPORTS / "block11_robustness.json", payload)
+    atomic_write_text(REPORTS / "block11-robustness.md", render_robustness(payload))
+    return payload
 
 
 def walk_forward(prices: pd.DataFrame, btc: dict[str, Any]) -> dict[str, Any]:
