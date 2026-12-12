@@ -40,6 +40,20 @@ created and verified with `Get-ScheduledTask`. Future scheduled runs
 themselves are observed only as their daily lines appear in
 `reports/block11_forward.jsonl`.
 
+Block 17 (2026-12-12) measured on this PC: the live websocket feed turned
+the Salute feed row green with real ticks (40301 ticks, age 0 s, source
+websocket; screenshot ); the paper
+session and agent ran 30 minutes with the live feed (6 proposal cycles,
+all action none; 19 enter + 13 exit decisions in the window); and
+ was started by hand to LastTaskResult 0 with
+the report file rewritten. Still not measured: a clean latency number
+(the exchange timestamps run ~5 h 43 m ahead of this PC clock, so the
+computed latency is negative), a NEW forward point (the register still
+has 1 point, 2026-12-12; a second run the same day is a declared
+duplicate), and 7-day coverage / the natural Sunday 20:00 firing.
+Detail: .
+
+
 ## Fresh-machine timing
 
 A cold, single-run install time on a fast network is not measured — the

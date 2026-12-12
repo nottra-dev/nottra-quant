@@ -56,6 +56,7 @@ dashboard, quindi nessun tick live esiste lì. Con la dashboard e il feed
 live il controllo diventa verde. Screenshot del pannello:
 [Salute](docs/dashboard-health.png).
 
+Prova live Block 17 (2026-12-12, questo PC, websocket vero): riga feed Salute verde, 40301 tick ricevuti, età tick 0 s; prezzo BTC-USD 47537.38 USD alle 17:47:52Z. Sessione paper + agente per 30 min con feed live (6 cicli, tutti azione none; 19 enter + 13 exit in finestra). Registro forward ancora 1 punto (2026-12-12): una seconda esecuzione lo stesso giorno è duplicato dichiarato, nessun punto nuovo oggi. Task domenicale avviato a mano: LastTaskResult 0, report riscritto. NON misurato: una latenza pulita (i timestamp exchange anticipano di ~5 h 43 m l orologio di questo PC), copertura 7 giorni, lo scatto naturale domenica 20:00. Screenshot: [Salute live](docs/dashboard-health-live.png). Dettaglio: .
 `nottra-quant weekly --auto` scrive `reports/weekly-YYYY-WW.md`: patrimonio
 di inizio e fine settimana dal registro forward, variazione, drawdown
 massimo della settimana, decisioni, protezioni scattate e perché, stato

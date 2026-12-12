@@ -56,6 +56,7 @@ The red feed line was true at that moment: `doctor` runs without a
 dashboard, so no live tick exists there. Run the dashboard with the live
 feed and the same check turns green.
 
+Block 17 live proof (2026-12-12, this PC, real websocket): Salute feed green, 40301 ticks received, tick age 0 s; BTC-USD price 47537.38 USD at 17:47:52Z. Paper session + agent ran 30 min with the live feed (6 cycles, all action none; 19 enter + 13 exit decisions in the window). Forward register still has 1 point (2026-12-12): a same-day re-run is a declared duplicate, no new point today. WeeklySunday task started by hand: LastTaskResult 0, report rewritten. NOT measured: a clean latency (exchange timestamps run ~5 h 43 m ahead of this PC clock), 7-day coverage, the natural Sunday 20:00 firing. Screenshot: [live Salute](docs/dashboard-health-live.png). Detail: .
 `nottra-quant weekly --auto` writes `reports/weekly-YYYY-WW.md`: start and
 end equity of the week from the forward register, change, the week's max
 drawdown, decisions, protections that fired and why, profile state, and

@@ -1,0 +1,40 @@
+{
+  "feed_first_ok": {
+    "at": "2026-12-12T17:16:29.563632+00:00",
+    "feed": {
+      "name": "Feed prezzi",
+      "status": "ok",
+      "proof": "ultimo tick 2026-12-12T17:16:26.810221+00:00 (et\u00e0 1 s, fonte websocket, tick=1619)",
+      "fix": ""
+    },
+    "health_status": "ok"
+  },
+  "ticks_max": 120,
+  "agent_runs": [
+    {
+      "at": "2026-12-12T17:16:32.403160+00:00",
+      "proposal": "Proposal(ts='2026-12-12T17:16:29.564387+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_needed=2, signals={'trend': False, 'mean_reversion': False, 'context': False, 'lab_best': True}, filters=[{'name': 'risk', 'ok': True, 'reason': 'no order: nothing to check'}, {'name': 'strategy', 'ok':"
+    },
+    {
+      "at": "2026-12-12T17:21:40.532462+00:00",
+      "proposal": "Proposal(ts='2026-12-12T17:21:35.282920+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_needed=2, signals={'trend': False, 'mean_reversion': False, 'context': False, 'lab_best': True}, filters=[{'name': 'risk', 'ok': True, 'reason': 'no order: nothing to check'}, {'name': 'strategy', 'ok':"
+    },
+    {
+      "at": "2026-12-12T17:26:57.009657+00:00",
+      "proposal": "Proposal(ts='2026-12-12T17:26:48.403331+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_needed=2, signals={'trend': False, 'mean_reversion': False, 'context': False, 'lab_best': True}, filters=[{'name': 'risk', 'ok': True, 'reason': 'no order: nothing to check'}, {'name': 'strategy', 'ok':"
+    },
+    {
+      "at": "2026-12-12T17:32:06.548294+00:00",
+      "proposal": "Proposal(ts='2026-12-12T17:32:04.025506+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_needed=2, signals={'trend': False, 'mean_reversion': False, 'context': False, 'lab_best': True}, filters=[{'name': 'risk', 'ok': True, 'reason': 'no order: nothing to check'}, {'name': 'strategy', 'ok':"
+    },
+    {
+      "at": "2026-12-12T17:37:21.991059+00:00",
+      "proposal": "Proposal(ts='2026-12-12T17:37:19.476664+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_needed=2, signals={'trend': False, 'mean_reversion': False, 'context': False, 'lab_best': True}, filters=[{'name': 'risk', 'ok': True, 'reason': 'no order: nothing to check'}, {'name': 'strategy', 'ok':"
+    },
+    {
+      "at": "2026-12-12T17:42:39.572814+00:00",
+      "proposal": "Proposal(ts='2026-12-12T17:42:37.208195+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_needed=2, signals={'trend': False, 'mean_reversion': False, 'context': False, 'lab_best': True}, filters=[{'name': 'risk', 'ok': True, 'reason': 'no order: nothing to check'}, {'name': 'strategy', 'ok':"
+    }
+  ],
+  "finished_at": "2026-12-12T17:46:34.849785+00:00"
+}

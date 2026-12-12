@@ -1,0 +1,17 @@
+2026-12-12T17:15:30.390284+00:00 FEED_OK ticks=120 proof=ultimo tick 2026-12-12T17:15:27.323695+00:00 (età 0 s, fonte websocket, tick=1074)
+2026-12-12T17:15:30.392855+00:00 AGENT_ERROR TypeError: propose() takes 0 positional arguments but 1 positional argument (and 1 keyword-only argument) were given
+2026-12-12T17:16:29.563646+00:00 FEED_OK ticks=120 proof=ultimo tick 2026-12-12T17:16:26.810221+00:00 (età 1 s, fonte websocket, tick=1619)
+2026-12-12T17:16:32.403309+00:00 AGENT proposal=Proposal(ts='2026-12-12T17:16:29.564387+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_ne
+2026-12-12T17:19:48.865594+00:00 poll_error TimeoutError: timed out
+2026-12-12T17:21:09.816136+00:00 poll_error TimeoutError: timed out
+2026-12-12T17:21:40.534075+00:00 AGENT proposal=Proposal(ts='2026-12-12T17:21:35.282920+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_ne
+2026-12-12T17:24:14.428062+00:00 poll_error TimeoutError: timed out
+2026-12-12T17:26:57.010348+00:00 AGENT proposal=Proposal(ts='2026-12-12T17:26:48.403331+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_ne
+2026-12-12T17:32:06.548830+00:00 AGENT proposal=Proposal(ts='2026-12-12T17:32:04.025506+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_ne
+2026-12-12T17:32:36.568173+00:00 poll_error TimeoutError: timed out
+2026-12-12T17:33:06.588094+00:00 poll_error TimeoutError: timed out
+2026-12-12T17:37:21.991478+00:00 AGENT proposal=Proposal(ts='2026-12-12T17:37:19.476664+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_ne
+2026-12-12T17:41:01.229248+00:00 poll_error TimeoutError: timed out
+2026-12-12T17:42:39.573952+00:00 AGENT proposal=Proposal(ts='2026-12-12T17:42:37.208195+00:00', action='none', pair='BTC/USDT', strategy='TrendH4', size_pct=None, price=73895.25, reason='NONE BTC/USDT; price 73895.25; no entry signal on the last candle; signals agreeing: lab_best; strategy: TrendH4; risk: within limits', consensus=1, consensus_ne
+2026-12-12T17:46:34.838951+00:00 RUN_DONE elapsed=1809s ticks_max=120 feed_ok=True agent_runs=6
+2026-12-12T17:46:34.859596+00:00 RESULT_JSON_WRITTEN
