@@ -1,6 +1,7 @@
 {
   "$schema": "https://schema.freqtrade.io/schema.json",
   "bot_name": "nottra-paper",
+  "mode": "paper",
   "initial_state": "running",
   "max_open_trades": 1,
   "stake_currency": "USD",

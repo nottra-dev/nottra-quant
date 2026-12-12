@@ -37,3 +37,9 @@ user_data/run_config.json
 user_data/universe/*.csv
 
 reports/notifications.jsonl
+
+# Block 14: live keys live ONLY in this local unversioned file.
+# Never commit real keys. The example file (configs/config.example.json) is tracked.
+configs/live.local.json
+paper/LIVE_CONFIRMATION.txt
+paper/dryrun_done.json

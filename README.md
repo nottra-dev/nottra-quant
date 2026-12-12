@@ -18,8 +18,12 @@ data requests.
   (paper) bot, protect paper capital with daily-loss/drawdown/stake limits,
   propose trades through a 3-filter agent that a human approves, and show
   measured numbers on a dashboard at `127.0.0.1`.
-- **Does not:** place real orders, hold keys or deposits, promise returns,
-  or run anywhere but your own machine. There is no live-trading code path.
+- **Does not:** place real orders by itself, promise returns, or run
+  anywhere but your own machine. Block 14 adds one explicit
+  `mode: paper | live` switch (paper by default): the same protections,
+  limits and log apply in both modes, and live refuses to start without a
+  handwritten confirmation, non-empty local keys and a completed dry-run.
+  Real order sending has **not** been tested — there is no account here.
 
 ## Install in three lines
 
@@ -252,6 +256,56 @@ No return is promised.
 | Registro forward giornaliero automatico: `nottra-quant forward-paper` (data, pesi, prezzi asset, patrimonio, anti-duplicato del giorno) + attività pianificata Windows `NottraQuant-ForwardDaily` creata da `scripts/register_forward_task.ps1` (08:05, verifica con `Get-ScheduledTask`) | Non è un servizio cloud: gira solo sul PC locale quando è acceso/in standby con StartWhenAvailable | Su questo PC l'attività è stata creata e verificata con `Get-ScheduledTask`; esecuzioni future non ancora osservate (il primo punto automatico sarà dopo la prossima esecuzione delle 08:05) |
 | Dashboard: pannelli **Avvisi** (ultimi avvisi, esito, ora) e **Registro forward** (ultimo punto; avviso se >2 giorni) | La dashboard resta su 127.0.0.1, sola lettura senza token | Screenshot del pannello Avvisi in `docs/dashboard-block13-avvisi.png` (da server reale locale) |
 
+## Paper or live (Block 14) — one version, paper by default
+
+Stay in paper: leave `"mode": "paper"` (or omit the field — missing means
+paper) and `"dry_run": true` in `configs/paper.json`, keys empty. Check the
+gate any time with `nottra-quant mode`.
+
+Go live (your own account, your own keys, your risk):
+
+1. Copy `configs/config.example.json` to `configs/live.local.json`
+   (git-ignored, never commit it) and put **your** exchange key/secret
+   there. Empty values here are intentional: no secret in the repo.
+2. Complete a dry-run first, then record it: `nottra-quant mode --dryrun-done`.
+3. By hand (not from the dashboard), write the exact sentence
+   `I understand this uses real money` into `paper/LIVE_CONFIRMATION.txt`
+   (also git-ignored).
+4. Switch intent from the dashboard (mode banner, PAPER green / LIVE red;
+   the switch needs the local token and the same sentence typed) or CLI:
+   `nottra-quant mode --switch live --confirm-text "I understand this uses real money"`.
+   The switch only records intent: start/execution re-check all gates.
+5. Verify with `nottra-quant mode` (`can_go_live: True`, no blockers)
+   before any start.
+
+The same ProtectionGuard, limits and decision log run in paper and live;
+tests prove a tripped protection or a failed gate blocks the order at
+execution time. Protections can only stop or reduce, never open.
+
+**Not measured:** sending real orders was not collauded by us because
+there is no funded account here; the paper broker is the execution engine
+in this code, and a real Freqtrade live adapter must pass the same gate
+(`assert_live_allowed`) before any order path. Freqtrade may change its
+API between versions — results and behaviour are version-specific.
+
+## Prima di usare soldi veri
+
+- Parti con poco: una somma la cui perdita totale accetti in anticipo.
+- Controlla fee e slippage reali dell'exchange, non quelli del paper.
+- Verifica che il simbolo esista sull'exchange e sia quello che credi.
+- Tieni il kill switch (Stop di emergenza in dashboard) a portata di mano
+  e provalo in paper prima.
+- Resta in paper finché non hai completato un dry-run intero.
+
+## Before using real money
+
+- Start small: an amount whose total loss you accept in advance.
+- Check the exchange's real fees and slippage, not the paper ones.
+- Verify the symbol exists on the exchange and is the one you think it is.
+- Keep the kill switch (Emergency stop on the dashboard) within reach and
+  rehearse it in paper first.
+- Stay in paper until you have completed a full dry-run.
+
 ## Architecture
 
 ```
@@ -314,7 +368,9 @@ holds the risk limits.
 
 ## Declared limits
 
-- Paper only. There is no order path to any exchange.
+- Paper by default. Live needs the handwritten confirmation, local
+  non-empty keys and a completed dry-run; real order sending is not
+  measured (no account here) and Freqtrade may change its API.
 - One pair in the live feed (BTC-USD) and one position in the paper broker.
 - The agent's entry needs its signals *and* a human approval; a proposal is
   never executed automatically.

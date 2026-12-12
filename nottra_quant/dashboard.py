@@ -42,6 +42,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import agent as agent_mod
 from . import equity_history, session, tokenstore
+from . import mode as mode_mod
 from .context import context_overview
 from .costs import TIMEFRAME
 from .data import load_cached_ohlcv
@@ -1076,7 +1077,7 @@ def run_action(action: str) -> dict[str, Any]:
     # and the dry-run process directly; verified by a real state change.
     if action in ("start", "resume"):
         message = session.set_paused(False, f"{action} from dashboard")
-        note = session.start() if action == "start" else "resumed (no new process)"
+        note = session.start(mode_state=mode_mod.mode_state()) if action == "start" else "resumed (no new process)"
         return {"code": 0, "output": f"{message}; {note}", "action": action,
                 "state": session.status()}
     if action == "emergency-stop":
@@ -1153,6 +1154,7 @@ def status_page(price: float | None = None, feed: Any = None) -> dict[str, Any]:
         "positions_available": positions_payload.get("available", False),
         "positions_reason": positions_payload.get("reason"),
         "price": price_payload,
+        "mode": mode_mod.mode_state().to_dict(),
         "history_points": history.get("points", 0),
         "source": "wallet paper + profitti chiusi (trades.sqlite) e stato protezioni",
     }
@@ -1231,6 +1233,10 @@ PAGE = """<!doctype html>
   h1 { margin: 0 0 6px; font-size: 20px; }
   .banner { background: #3d2b00; color: #ffd479; border: 1px solid #7a5c00; padding: 8px 12px;
             border-radius: 6px; font-weight: 600; display: inline-block; }
+  .mode-paper { background: #0f2b16; color: #3fb950; border: 1px solid #238636; padding: 8px 12px;
+            border-radius: 6px; font-weight: 700; display: inline-block; }
+  .mode-live { background: #3d0d0d; color: #ff7b72; border: 1px solid #b62324; padding: 8px 12px;
+            border-radius: 6px; font-weight: 700; display: inline-block; }
   main { padding: 18px 22px 40px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
   section { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 14px 16px; }
   h2 { margin: 0 0 10px; font-size: 16px; color: #9ecbff; }
@@ -1265,6 +1271,7 @@ PAGE = """<!doctype html>
 <header>
   <h1>Nottra Quant - local dashboard</h1>
   <p class="banner">This system does not predict the future. All trading is simulated.</p>
+  <p id="mode-banner" class="mode-paper">modalita: caricamento...</p>
   <p class="muted">127.0.0.1 only - no key - no paid service - no personal data - commands need the local token</p>
   <p class="muted">last updated: <span id="updated-at">...</span></p>
 </header>
@@ -1977,6 +1984,17 @@ async function act(name) {
   refresh();
 }
 document.getElementById("token").value = localStorage.getItem("nottra-token") || "";
+async function loadMode() {
+  const host = document.getElementById("mode-banner"); if (!host) return;
+  try {
+    const m = (await getJson("/api/mode")).body;
+    const live = m.mode === "live";
+    host.className = live ? "mode-live" : "mode-paper";
+    host.textContent = live
+      ? "LIVE — soldi veri. Blocchi: " + ((m.blockers || []).join("; ") || "nessuno")
+      : "PAPER — simulazione, nessun ordine reale";
+  } catch (err) { host.textContent = "modalita: non leggibile — " + err; }
+}
 async function loadStato() {
   const host = document.getElementById("stato"); if (!host) return;
   try {
@@ -2085,8 +2103,8 @@ async function loadStatoChart() {
       (live.stale_note ? " - " + live.stale_note : "") + (live.price && live.price.source ? " - fonte prezzo: " + live.price.source : "");
   } catch (err) { /* chart stays empty rather than inventing a curve */ }
 }
-refresh(); loadStato(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAvvisi(); loadForward();
-setInterval(function () { refresh(); loadStato(); loadActivity(); loadStatoChart(); loadAvvisi(); loadForward(); }, 5000);
+refresh(); loadMode(); loadStato(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAvvisi(); loadForward();
+setInterval(function () { refresh(); loadMode(); loadStato(); loadActivity(); loadStatoChart(); loadAvvisi(); loadForward(); }, 5000);
 </script>
 </body>
 </html>
@@ -2201,6 +2219,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, market_events())
             elif path == "/api/status":
                 self._json(200, session.status())
+            elif path == "/api/mode":
+                self._json(200, mode_mod.mode_state().to_dict())
             elif path == "/api/status-page":
                 feed = getattr(self.server, "live_feed", None)
                 current = None
@@ -2254,6 +2274,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._json(401, {"error": "unauthorized: local token required for commands"})
             return
         tokenstore.audit("action_allowed", f"route={path} from {self.client_address[0]}")
+        if path == "/api/mode-switch":
+            result = mode_mod.switch_mode(str(payload.get("mode", "")), str(payload.get("confirm_text", "")))
+            self._json(200 if result.get("ok") else 400, result)
+            return
         if path == "/api/action":
             action = str(payload.get("action", ""))
             if action not in ACTIONS:
@@ -2284,6 +2308,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     proposal_id,
                     proposals_path=PROPOSALS_DB,
                     broker_state_path=AGENT_STATE_PATH,
+                    mode_state=mode_mod.mode_state(),
                 )
                 self._json(200, {"ok": executed.get("ok"), "reason": executed.get("reason"), "proposal": (executed.get("proposal") or decided.as_dict())})
                 return

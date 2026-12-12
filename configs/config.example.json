@@ -1,0 +1,13 @@
+{
+  "$comment": "Block 14: copy this file to configs/live.local.json (git-ignored, never commit it) and put YOUR exchange keys there. Empty values here are intentional: this example contains no secret. Live also needs paper/LIVE_CONFIRMATION.txt with the exact sentence and a completed dry-run; see README 'Paper o live'.",
+  "mode": "live",
+  "dry_run": false,
+  "exchange": {
+    "name": "coinbase",
+    "key": "",
+    "secret": "",
+    "pair_whitelist": [
+      "BTC/USD"
+    ]
+  }
+}

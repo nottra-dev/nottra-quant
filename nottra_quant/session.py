@@ -14,6 +14,7 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from .files import atomic_write_json, atomic_write_text
 
@@ -117,8 +118,23 @@ def running_pid(pid_file: Path | None = None) -> int | None:
     return pid if is_running(pid) else None
 
 
-def start(pid_file: Path | None = None, log_file: Path | None = None) -> str:
-    """Start the Freqtrade dry run in the background, with the decision log on."""
+def start(pid_file: Path | None = None, log_file: Path | None = None,
+          *, mode_state: Any = None) -> str:
+    """Start the Freqtrade session in the background.
+
+    Block 14: in live mode the gate (confirmation file, local keys, completed
+    dry-run) must pass first; without it nothing starts and the reason is
+    returned, never an exception into the dashboard.
+    """
+    from .mode import LiveBlocked, assert_live_allowed
+    from .mode import mode_state as _mode_state
+
+    current = mode_state if mode_state is not None else _mode_state()
+    if current.is_live:
+        try:
+            assert_live_allowed(current)
+        except LiveBlocked as exc:
+            return f"not started: {exc}"
     target_pid = Path(pid_file) if pid_file is not None else PID_FILE
     target_log = Path(log_file) if log_file is not None else LOG_FILE
     pid = running_pid(target_pid)
@@ -183,11 +199,12 @@ def reset_protection_state(path: Path | None = None) -> str | None:
     return str(archived)
 
 
-def restart(pid_file: Path | None = None, log_file: Path | None = None) -> str:
+def restart(pid_file: Path | None = None, log_file: Path | None = None,
+            *, mode_state: Any = None) -> str:
     first = stop(pid_file)
     archived = reset_protection_state()
     set_paused(False, "restart")
-    second = start(pid_file, log_file)
+    second = start(pid_file, log_file, mode_state=mode_state)
     note = f"; archived {archived}" if archived else ""
     return f"{first}; {second}{note}"
 

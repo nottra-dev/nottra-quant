@@ -456,14 +456,14 @@ def session_stop(args: argparse.Namespace) -> None:
 def session_restart(args: argparse.Namespace) -> None:
     from .session import restart
 
-    print(restart())
+    print(restart(mode_state=_mode_state()))
 
 
 def session_start(args: argparse.Namespace) -> None:
     from .session import set_paused, start, status
 
     print(set_paused(False, args.reason or "started by the operator"))
-    print(start())
+    print(start(mode_state=_mode_state()))
     print(f"state: {status()}")
 
 
@@ -577,6 +577,7 @@ def agent_cmd(args: argparse.Namespace) -> None:
         proposal = agent_mod.propose(
             config=config,
             paused=session_mod.is_paused(),
+            mode_state=_mode_state(),
         )
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
@@ -590,6 +591,32 @@ def agent_cmd(args: argparse.Namespace) -> None:
     if proposal.memory_used:
         print(f"memory used: {', '.join(proposal.memory_used)}")
     print("No order was placed. Approve or reject it on the dashboard.")
+
+
+def _mode_state():
+    from .mode import mode_state
+
+    return mode_state()
+
+
+def mode_cmd(args: argparse.Namespace) -> None:
+    from .mode import mark_dryrun_done, switch_mode
+    from .mode import mode_state as _ms
+
+    if getattr(args, "dryrun_done", False):
+        print(f"dry-run registrato: {mark_dryrun_done()}")
+    requested = getattr(args, "switch", None)
+    if requested:
+        result = switch_mode(str(requested), str(getattr(args, "confirm_text", "") or ""))
+        print(result)
+        raise SystemExit(0 if result.get("ok") else 1)
+    state = _ms()
+    data = state.to_dict()
+    for key in ("mode", "is_live", "dry_run", "keys_loaded", "confirmation_ok", "dryrun_done", "can_go_live"):
+        print(f"{key}: {data.get(key)}")
+    for blocker in state.blockers():
+        print(f"blocco: {blocker}")
+    print(data.get("note", ""))
 
 
 def agent_report_cmd(args: argparse.Namespace) -> None:
@@ -619,7 +646,7 @@ def agent_approve_cmd(args: argparse.Namespace) -> None:
             raise SystemExit(f"proposal {args.id} is {decided.status}, not pending")
     finally:
         log.close()
-    result = agent_mod.execute_approved(args.id)
+    result = agent_mod.execute_approved(args.id, mode_state=_mode_state())
     proposal = result.get("proposal") or {}
     status = proposal.get("status", "?")
     print(f"proposal {args.id}: {status} - {result.get('reason', '')}")
@@ -884,12 +911,19 @@ def main(argv: list[str] | None = None) -> None:
     agent_report = sub.add_parser("agent-report", help="write reports/agent.md from the proposal log")
     agent_report.add_argument("--out", default=str(REPORTS / "agent.md"))
 
-    agent_approve = sub.add_parser("agent-approve", help="approve one pending proposal and run it in paper")
+    agent_approve = sub.add_parser(
+        "agent-approve", help="approve one pending proposal and run it (paper or live gate)"
+    )
     agent_approve.add_argument("id", type=int)
 
     agent_reject = sub.add_parser("agent-reject", help="reject one pending proposal with a reason")
     agent_reject.add_argument("id", type=int)
     agent_reject.add_argument("--reason", default="rejected at the command line")
+
+    mode_parser = sub.add_parser("mode", help="Block 14: show paper/live gate state")
+    mode_parser.add_argument("--switch", choices=("paper", "live"), default=None)
+    mode_parser.add_argument("--confirm-text", default="")
+    mode_parser.add_argument("--dryrun-done", action="store_true")
 
     args = parser.parse_args(argv)
     if args.command == "data":
@@ -977,6 +1011,8 @@ def main(argv: list[str] | None = None) -> None:
         agent_approve_cmd(args)
     elif args.command == "agent-reject":
         agent_reject_cmd(args)
+    elif args.command == "mode":
+        mode_cmd(args)
 
 
 def summary_command() -> None:

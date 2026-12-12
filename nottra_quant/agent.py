@@ -640,14 +640,29 @@ def run_filters(
     paused: bool,
     data_ok: bool,
     data_reason: str,
+    mode_state: Any = None,
 ) -> tuple[list[FilterResult], str | None]:
-    """Three filters in order. Returns (results, blocking status or None)."""
+    """Three filters in order. Returns (results, blocking status or None).
+
+    Block 14: the same filters run in paper and live. In live the gate in
+    ``mode`` must also pass — a blocked gate stops the proposal as
+    blocked_risk before any order path, exactly like a protection.
+    """
     results: list[FilterResult] = []
     if action == "none":
         results.append(FilterResult("risk", True, "no order: nothing to check"))
         results.append(FilterResult("strategy", True, f"active strategy: {strategy or 'non disponibile'}"))
         results.append(FilterResult("consensus", True, "no order proposed"))
         return results, None
+    if mode_state is not None and getattr(mode_state, "is_live", False):
+        from .mode import LiveBlocked, assert_live_allowed
+
+        try:
+            assert_live_allowed(mode_state)
+        except LiveBlocked as exc:
+            results.append(FilterResult("live_gate", False, str(exc)))
+            return results, "blocked_risk"
+        results.append(FilterResult("live_gate", True, "live gates passed: confirmation, keys, dry-run"))
     block = guard.gate(
         equity,
         now,
@@ -808,6 +823,7 @@ def propose(
     now: datetime | None = None,
     paused: bool = False,
     decisions_path: Path | str | None = None,
+    mode_state: Any = None,
 ) -> Proposal:
     """One cycle. Writes the proposal, applies the filters, returns it."""
     config = config or AgentConfig()
@@ -873,6 +889,7 @@ def propose(
         paused=paused,
         data_ok=data_ok,
         data_reason=data_reason,
+        mode_state=mode_state,
     )
     status = blocking or "pending"
     if action == "none":
@@ -1042,8 +1059,15 @@ def execute_approved(
     broker_state_path: Path | str = AGENT_STATE,
     memory_path: Path | str = MEMORY_PATH,
     now: datetime | None = None,
+    mode_state: Any = None,
+    guard: Any = None,
 ) -> dict[str, Any]:
-    """Run an approved proposal in the paper broker. Never automatic."""
+    """Run an approved proposal. Never automatic.
+
+    The same run_filters/ProtectionGuard apply in live (Block 14). Local
+    calls without mode_state use the paper path exactly as before. The
+    dashboard always passes the real mode_state.
+    """
     stamp = now or _stamp()
     log = ProposalLog(proposals_path)
     try:
@@ -1056,6 +1080,32 @@ def execute_approved(
         if proposal.action == "open" and proposal.size_pct is not None:
             with contextlib.suppress(Exception):
                 broker.limits = dc_replace(broker.limits, stake_pct=float(proposal.size_pct))
+        # Block 14: in live the gate and the protections are re-checked at
+        # execution time. A proposal approved minutes ago must not bypass a
+        # protection that fired since. Local/test calls pass mode_state=None
+        # and keep the paper path; the dashboard passes the real state.
+        if mode_state is not None and getattr(mode_state, "is_live", False):
+            from .mode import LiveBlocked, assert_live_allowed
+
+            try:
+                assert_live_allowed(mode_state)
+            except LiveBlocked as exc:
+                executed = log.mark_executed(proposal_id, False, None, None, None, str(exc))
+                return {"ok": False, "reason": str(exc), "mode": "live",
+                        "proposal": executed.as_dict() if executed else None}
+            live_guard = guard or ProtectionGuard(load_limits(), PAPER / "protection_state.json")
+            equity_now = broker.equity
+            block = live_guard.gate(
+                equity_now, stamp,
+                open_positions=1 if broker.state.position is not None else 0,
+                data_ok=True, data_reason="", paused=False,
+            )
+            if block is not None and proposal.action == "open":
+                reason = f"live blocked by protection at execution: {block.reason}"
+                executed = log.mark_executed(proposal_id, False, None, None, None, reason)
+                return {"ok": False, "reason": reason, "mode": "live",
+                        "protection": block.limit,
+                        "proposal": executed.as_dict() if executed else None}
         if proposal.action == "open":
             ok, detail, pct, absolute, outcome = _execute_open(broker, proposal, stamp)
         elif proposal.action == "close":
