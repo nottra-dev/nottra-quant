@@ -100,6 +100,35 @@ def lab_regime_filter_enabled(path: Path | None = None) -> bool:
     return bool(config.get("regime_filter_enabled", False))
 
 
+def lab_regime_filter_strategies(path: Path | None = None) -> list[str] | None:
+    """Strategies the regime filter is ON for, or None for the global switch.
+
+    ``regime_filter_strategies`` in the config, when present, is the only
+    list that gets the filter (Block 7 per-strategy switch). When absent,
+    the old global ``regime_filter_enabled`` applies to every strategy
+    that declares regimes.
+    """
+    config = load_lab_config(path)
+    declared = config.get("regime_filter_strategies")
+    if declared is None:
+        return None
+    return [str(item) for item in declared]
+
+
+def lab_regime_filter_active(strategy: str, path: Path | None = None) -> bool:
+    selected = lab_regime_filter_strategies(path)
+    if selected is not None:
+        return strategy in selected
+    return lab_regime_filter_enabled(path)
+
+
+def lab_regime_limits(name: str, path: Path | None = None) -> dict[str, Any]:
+    """Per-strategy regime-limit overrides from the strategy entry, if any."""
+    entry = lab_entry(name, path)
+    overrides = entry.get("regime_limits") or {}
+    return dict(overrides)
+
+
 def lab_sentiment_stake_enabled(path: Path | None = None) -> bool:
     config = load_lab_config(path)
     return bool(config.get("sentiment_stake_enabled", False))

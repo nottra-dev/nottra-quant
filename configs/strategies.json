@@ -7,6 +7,8 @@
   "risk": { "stoploss_pct": 0.05, "takeprofit_pct": 0.10 },
   "entry_delay_candles": 1,
   "regime_filter_enabled": false,
+  "regime_filter_strategies": [],
+  "regime_filter_note": "Block 7 check (reports/block7-trendh4.md): TrendH4+regime measured at entry inside the simulation does not beat plain TrendH4 (+0.81% vs +1.02%, 51 trades) nor buy & hold (+5.99%), does not hold out-of-sample, and turns negative under small parameter changes. The filter stays OFF for every strategy until a fresh measurement passes the declared rule.",
   "sentiment_stake_enabled": false,
   "strategies": {
     "TrendH1": {

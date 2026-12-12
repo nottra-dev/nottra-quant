@@ -47,6 +47,7 @@ from .costs import TIMEFRAME
 from .data import load_cached_ohlcv
 from .events import is_extreme, measure_all
 from .files import atomic_write_json
+from .lab_config import load_lab_config
 from .net import fetch_with_retry, http_json, http_text
 from .protection import ProtectionGuard, load_limits
 from .regime import RegimeLimits, current_regime, regime_indicators, unstable_mask
@@ -867,6 +868,8 @@ def market_regime(pair: str = "BTC/USDT", data_dir: Path | None = None) -> dict[
         "volume_ratio": current.get("volume_ratio"),
         "updated_at": now_iso(),
         "limits": limits.as_dict(),
+        "filter_strategies": load_lab_config().get("regime_filter_strategies"),
+        "filter_note": load_lab_config().get("regime_filter_note"),
         "source": path.name,
     }
 

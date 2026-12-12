@@ -247,6 +247,32 @@ def market_eval_cmd(args: argparse.Namespace) -> None:
     print(f"report: {EVAL_MD}")
 
 
+def trendh4_check_cmd(args: argparse.Namespace) -> None:
+    from .trendh4_check import CHECK_JSON, CHECK_MD, write_check
+
+    payload = write_check()
+    decision = payload.get("decision") or {}
+    checks = decision.get("checks") or {}
+    insample = payload.get("insample") or {}
+    filtered = insample.get("filtered") or {}
+    plain = insample.get("plain") or {}
+    reference = insample.get("reference") or {}
+    oos_filtered = (payload.get("out_of_sample") or {}).get("filtered") or {}
+    oos_reference = (payload.get("out_of_sample") or {}).get("reference") or {}
+    print(
+        f"TrendH4 in-sample: filtered {filtered.get('total_return_pct')}% "
+        f"({filtered.get('trades')} trades) vs plain {plain.get('total_return_pct')}% "
+        f"vs buy&hold {reference.get('total_return_pct')}%"
+    )
+    print(
+        f"out-of-sample: filtered {oos_filtered.get('total_return_pct')}% "
+        f"vs buy&hold {oos_reference.get('total_return_pct')}%"
+    )
+    print(f"enable_for_trendh4: {decision.get('enable_for_trendh4')} checks={checks}")
+    print(f"json: {CHECK_JSON}")
+    print(f"report: {CHECK_MD}")
+
+
 def sentiment_cmd(args: argparse.Namespace) -> None:
     from .sentiment import current_sentiment
 
@@ -648,6 +674,7 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("market-events", help="measure the historical events on real candles")
     sub.add_parser("market-eval", help="measure regime/event/sentiment filters on the folds")
+    sub.add_parser("trendh4-check", help="Block 7: TrendH4+regime per fold, out-of-sample, sensitivity")
     sent_cmd = sub.add_parser("sentiment", help="print the declared news + Fear & Greed score")
     sent_cmd.add_argument("--json", action="store_true")
 
@@ -779,6 +806,8 @@ def main(argv: list[str] | None = None) -> None:
         market_events_cmd(args)
     elif args.command == "market-eval":
         market_eval_cmd(args)
+    elif args.command == "trendh4-check":
+        trendh4_check_cmd(args)
     elif args.command == "sentiment":
         sentiment_cmd(args)
     elif args.command == "report":

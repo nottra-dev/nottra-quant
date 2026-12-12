@@ -112,8 +112,29 @@ From `reports/strategy_lab.json` (walk-forward, fees and slippage included):
 | BreakoutVol | 269 | −17.44% |
 | TrendH1 | 279 | −27.57% |
 
-No strategy beats buy-and-hold after costs on this study. Past paper results
-predict nothing; this is research tooling, not financial advice.
+No strategy beats buy-and-hold after costs on this study.
+
+Block 6 reported TrendH4 + regime filter at +7.49%, but that filter removed
+trades after the fact. Block 7 measured it properly, at entry inside the
+simulation (`reports/block7-trendh4.md`, same folds, fees included):
+
+| Variant | Trades | Wins | Net return | Max drawdown |
+| --- | --- | --- | --- | --- |
+| TrendH4 plain | 67 | 23 | +1.02% | 8.57% |
+| TrendH4 + regime (at entry) | 51 | 18 | +0.81% | 8.00% |
+| Buy & hold | 8 | 4 | +5.99% | 18.41% |
+| TrendH4 + regime, out-of-sample 2022 | 9 | 5 | +5.60% | 3.73% |
+| Buy & hold, out-of-sample 2022 | 2 | 2 | +11.62% | 0.00% |
+
+The advantage disappeared when measured at entry, out-of-sample TrendH4
+with the filter (+5.60%) trails buy & hold (+11.62%), and small changes to
+the regime parameters turn the result negative (ATR window 7: −5.18%,
+volume ratio 0.8: −6.79%). With only 51 trades in-sample and 9
+out-of-sample, the result is also too small to trust. The filter stays off.
+
+This strategy does **not** guarantee future returns, outperformance of
+buy-and-hold, or protection against losses; past paper results predict
+nothing. This is research tooling, not financial advice.
 
 ## Architecture
 

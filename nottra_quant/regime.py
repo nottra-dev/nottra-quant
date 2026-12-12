@@ -49,9 +49,11 @@ class RegimeLimits:
     # than a 1d one, so the fragile limit is read per timeframe by callers.
     fragile_atr_pct_1d: float = 6.0
     fragile_range_pct_1d: float = 8.0
+    atr_window: int = 14
     ma_fast: int = 50
     ma_slow: int = 200
     volume_window: int = 20
+    volume_min_ratio: float = 0.0
 
     def validate(self) -> None:
         if self.atr_pct_max <= 0 or self.range_pct_max <= 0 or self.adx_max <= 0:
@@ -64,6 +66,10 @@ class RegimeLimits:
             raise ValueError("moving averages must satisfy 1 <= ma_fast < ma_slow")
         if self.volume_window < 2:
             raise ValueError("volume window must be at least 2")
+        if self.atr_window < 2:
+            raise ValueError("atr window must be at least 2")
+        if self.volume_min_ratio < 0:
+            raise ValueError("volume_min_ratio must be >= 0")
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -72,9 +78,11 @@ class RegimeLimits:
 LIMITS = RegimeLimits()
 
 
-def regime_indicators(dataframe: pd.DataFrame) -> pd.DataFrame:
+def regime_indicators(dataframe: pd.DataFrame, limits: RegimeLimits | None = None) -> pd.DataFrame:
+    lim = limits or LIMITS
+    lim.validate()
     df = dataframe.copy()
-    df["atr"] = ta.ATR(df, timeperiod=14)
+    df["atr"] = ta.ATR(df, timeperiod=lim.atr_window)
     df["atr_pct"] = df["atr"] / df["close"] * 100.0
     df["adx"] = ta.ADX(df, timeperiod=14)
     df["range_pct"] = (df["high"] - df["low"]) / df["close"] * 100.0
@@ -84,7 +92,7 @@ def regime_indicators(dataframe: pd.DataFrame) -> pd.DataFrame:
 def unstable_mask(dataframe: pd.DataFrame, limits: RegimeLimits = LIMITS) -> pd.Series:
     """True when the market is too violent for a position."""
     limits.validate()
-    df = regime_indicators(dataframe)
+    df = regime_indicators(dataframe, limits)
     condition = (
         (df["atr_pct"] > limits.atr_pct_max)
         | (df["range_pct"] > limits.range_pct_max)
@@ -101,7 +109,7 @@ def regime_label(dataframe: pd.DataFrame, limits: RegimeLimits = LIMITS) -> pd.S
 
 def describe(dataframe: pd.DataFrame, limits: RegimeLimits = LIMITS) -> dict[str, Any]:
     """Share of unstable candles and the mean inputs. Used by the report."""
-    df = regime_indicators(dataframe)
+    df = regime_indicators(dataframe, limits)
     mask = unstable_mask(dataframe, limits)
     return {
         "candles": int(len(df)),
@@ -132,7 +140,7 @@ def extended_indicators(
     standard volatility scaling and is declared here, not hidden.
     """
     limits.validate()
-    df = regime_indicators(dataframe)
+    df = regime_indicators(dataframe, limits)
     df["ma50"] = _sma(df["close"], limits.ma_fast)
     df["ma200"] = _sma(df["close"], limits.ma_slow)
     df["ma50_pct"] = (df["close"] / df["ma50"] - 1.0) * 100.0
@@ -171,9 +179,10 @@ def classify_regimes(
     fragile = (df["atr_pct"] > df["fragile_atr_pct"]) | (
         df["range_pct"] > df["fragile_range_pct"]
     )
+    liquid = df["volume_ratio"] >= limits.volume_min_ratio
     labels = pd.Series("range", index=df.index, dtype=object)
-    labels[up.fillna(False)] = "trend_up"
-    labels[down.fillna(False)] = "trend_down"
+    labels[up.fillna(False) & liquid.fillna(True)] = "trend_up"
+    labels[down.fillna(False) & liquid.fillna(True)] = "trend_down"
     labels[fragile.fillna(False)] = "fragile"
     return labels
 

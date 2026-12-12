@@ -40,7 +40,8 @@ from .lab_config import (
     lab_entry,
     lab_grid,
     lab_names,
-    lab_regime_filter_enabled,
+    lab_regime_filter_active,
+    lab_regime_limits,
     lab_regimes,
 )
 from .lab_signals import resample_candles, warmup_candles
@@ -335,6 +336,38 @@ def _window(frame: pd.DataFrame, start: datetime, end: datetime) -> pd.DataFrame
     return frame.loc[mask].reset_index(drop=True)
 
 
+def _regime_series_for(
+    full: pd.DataFrame, start: datetime, end: datetime, timeframe: str, limits: Any
+) -> pd.Series:
+    """Regime for the [start, end) window, built on the full trailing history.
+
+    The label of a candle uses candles up to that candle only, so building
+    it on the full frame first (then cutting the window) is the walk-
+    forward method. Building it only on the window would silently restart
+    MA200 at the window start and mislabel the first 200 candles.
+    """
+    from .regime import classify_regimes
+
+    if len(full) == 0:
+        return pd.Series(dtype=object)
+    labels = classify_regimes(full.reset_index(drop=True), limits, timeframe=timeframe)
+    out = labels.copy()
+    dates = full.reset_index(drop=True)["date"]
+    mask = (dates >= start) & (dates < end)
+    return out[mask].reset_index(drop=True)
+
+
+def _regime_limits_for(strategy: str, override: dict[str, Any] | None = None) -> Any:
+    from .regime import RegimeLimits
+
+    merged = dict(lab_regime_limits(strategy))
+    if override:
+        merged.update(override)
+    if not merged:
+        return RegimeLimits()
+    return RegimeLimits(**merged)
+
+
 def _run_one(
     strategy: str,
     params: dict[str, Any],
@@ -346,16 +379,17 @@ def _run_one(
     fg_map: dict[str, int | None] | None,
     funding_map: dict[str, float | None] | None,
     regime_filter: bool | None = None,
+    regime_limits: dict[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], Metrics]:
     entry = lab_entry(strategy)
     timeframe = str(entry.get("timeframe") or "1h")
     warm = warmup_candles(params)
-    use_filter = lab_regime_filter_enabled() if regime_filter is None else regime_filter
+    use_filter = (lab_regime_filter_active(strategy) if regime_filter is None else regime_filter)
     allowed = lab_regimes(strategy) if use_filter else None
+    limits = _regime_limits_for(strategy, regime_limits) if allowed is not None else None
     all_trades: list[dict[str, Any]] = []
     if strategy == "RelativeMomentum":
         from .lab_signals import momentum_series
-        from .regime import classify_regimes
 
         btc_full = _frame_for("BTC/USDT", timeframe)
         eth_full = _frame_for("ETH/USDT", timeframe)
@@ -376,13 +410,16 @@ def _run_one(
                 momentum_pick=picks,
                 timeframe=timeframe,
                 allowed_regimes=allowed,
-                regime_series=classify_regimes(frames[pair], timeframe=timeframe) if allowed is not None else None,
+                regime_series=(
+                    _regime_series_for(
+                        frames[pair] if pair == "BTC/USDT" else eth_full,
+                        start, end, timeframe, limits,
+                    ) if allowed is not None else None
+                ),
             )
             all_trades.extend(trades)
         all_trades.sort(key=lambda t: t["open_date"])
     else:
-        from .regime import classify_regimes
-
         for pair in PAIRS:
             frame = _frame_for(pair, timeframe)
             window = _window(frame, start, end)
@@ -399,7 +436,7 @@ def _run_one(
                 funding_map=funding_map,
                 timeframe=timeframe,
                 allowed_regimes=allowed,
-                regime_series=classify_regimes(window, timeframe=timeframe) if allowed is not None else None,
+                regime_series=_regime_series_for(frame, start, end, timeframe, limits) if allowed is not None else None,
             )
             all_trades.extend(trades)
         all_trades.sort(key=lambda t: t["open_date"])
