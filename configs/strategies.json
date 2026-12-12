@@ -9,7 +9,22 @@
   "regime_filter_enabled": false,
   "regime_filter_strategies": [],
   "regime_filter_note": "Block 7 check (reports/block7-trendh4.md): TrendH4+regime measured at entry inside the simulation does not beat plain TrendH4 (+0.81% vs +1.02%, 51 trades) nor buy & hold (+5.99%), does not hold out-of-sample, and turns negative under small parameter changes. The filter stays OFF for every strategy until a fresh measurement passes the declared rule.",
-  "sentiment_stake_enabled": false,
+    "sentiment_stake_enabled": false,
+  "multiasset_risk": {
+    "comment": "Block 10 laboratory variants. Measured in reports/block10-risk.md. None passes the Block 10 risk rule in reports/acceptance-rule.md, so all stay in the laboratory and are not defaults.",
+    "status": "laboratory", "passes_block10_rule": false,
+    "goal": "Return per unit of risk (Sharpe and Calmar after costs), return floor 80% of BTC buy & hold.",
+    "variants": {
+      "base_ma200": {"comment": "Block 9 base"},
+      "vol_target_15": {"vol_target": 0.15, "leverage_cap": 1.0, "economic_reason": "Cut exposure when held assets are volatile; cash earns 0%. Reduction only."},
+      "vol_target_25": {"vol_target": 0.25, "leverage_cap": 1.0, "economic_reason": "Same exposure cut at a higher annual volatility target. Reduction only."},
+      "risk_parity": {"economic_reason": "Equal risk per asset, not equal capital: weight inversely to each asset recent volatility."},
+      "abs_momentum": {"economic_reason": "Hold only above the average and while the average rises, else cash."}
+    },
+    "ma_days": 200, "rebalance": "monthly", "cost_per_side": 0.0015,
+    "universe": ["BTC", "ETH", "SOL", "BNB", "XRP", "GOLD", "SILVER", "OIL", "SP500"],
+    "bootstrap_n": 1000, "bootstrap_seed": 20261212
+  },
   "multiasset": {
     "comment": "Block 9 laboratory strategy. Measured in reports/block9-multiasset.md. It does NOT pass the acceptance rule, so it stays in the laboratory and is not a default.",
     "status": "laboratory",

@@ -70,6 +70,8 @@ Useful commands:
 | `nottra-quant agent` | one agent cycle: propose (never execute alone) |
 | `nottra-quant agent-report` | regenerate `reports/agent.md` from the proposal log |
 | `nottra-quant walkforward` | the honest walk-forward study |
+| `nottra-quant multiasset` | Block 9: multi-asset trend vs BTC buy & hold |
+| `nottra-quant multiasset-risk` | Block 10: risk-first variants, walk-forward, bootstrap |
 | `nottra-quant strategies` | the strategy lab behind the dashboard switches |
 | `nottra-quant live-feed` | watch the live websocket feed for a few seconds |
 
@@ -98,6 +100,18 @@ every 5 seconds and shows its last-update time.
   token; reads do not.
 
 ## Measured results (no promises)
+
+**Project promise (Block 10).** This project measures strategies honestly
+on paper with real costs and states plainly when nothing beats holding BTC.
+It has shown: single-asset BTC strategies at 1h/4h/1d lose to buy & hold
+after costs (Blocks 6–8); the Block 9 multi-asset trend (+395.90%) does not
+beat BTC buy & hold (+471.91%) on raw return, but cuts drawdown from
+-73.05% to -32.70% and raises Sharpe from 0.68 to 0.80. It has **not** shown
+any reliable way to beat holding BTC on raw return, and Block 10 risk-first
+variants (volatility control, risk parity, absolute momentum) still do not
+pass the pre-declared risk rule in `reports/acceptance-rule.md` (risk parity
+is best on Sharpe at 0.92 but returns +267.01%, below the 80% floor). No
+return is promised. Past paper results predict nothing.
 
 From `reports/strategy_lab.json` (walk-forward, fees and slippage included):
 
@@ -158,6 +172,27 @@ and no MA/rebalance/cost robustness row beats BTC buy & hold. Drawdown is
 much smaller (-32.70% vs -73.05%) but return is not higher. Verdict: stays
 in the laboratory; it does not pass `reports/acceptance-rule.md`.
 88 monthly rebalances (about 44 per half) — a moderate sample, declared.
+
+Block 10 (risk first: Sharpe and Calmar after costs, return floor 80% of
+BTC, rule written before measurement in `reports/acceptance-rule.md`;
+walk-forward 3 years / 1 year stepped yearly; bootstrap 1,000 resamples,
+seed 20261212; `reports/block10-risk.md`):
+
+| Variant | Net return | Max drawdown | Sharpe [95% interval] | Calmar | Rebalances |
+| --- | --- | --- | --- | --- | --- |
+| BTC buy & hold | +471.91% | -73.05% | 0.68 [-0.05, 1.41] | 0.38 | 88 |
+| Base MA200 | +394.09% | -32.70% | 0.79 | 0.76 | 88 |
+| Volatility control 15% | +95.68% | -13.35% | 0.78 | 0.73 | 88 |
+| Volatility control 25% | +191.98% | -21.12% | 0.80 | 0.76 | 88 |
+| Risk parity | +267.01% | -28.38% | 0.92 | 0.70 | 88 |
+| Absolute momentum | +299.70% | -35.34% | 0.71 | 0.60 | 88 |
+
+Best risk-adjusted result is risk parity on Sharpe (0.92, 95% interval
+[0.22, 1.66]; halves 1.00 and 0.90 against BTC 0.81 and 0.54; walk-forward
+pooled Sharpe 1.43 against BTC 0.96), but its return (+267.01%) is below
+the 80% floor (377.53%), so it does not pass and stays in the laboratory.
+Volatility control cuts drawdown most (-13.35% at 15%) but returns least.
+No variant beats BTC on raw return.
 
 ## Architecture
 
