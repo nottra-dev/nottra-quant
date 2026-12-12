@@ -4,3 +4,8 @@ freqtrade==2026.11
 # Report charts and Feather cache support.
 matplotlib==3.10.8
 pyarrow==22.0.0
+
+# Live price feed in the dashboard (public Coinbase websocket, no keys).
+# Pinned because the feed behaviour (reconnect, ping) is part of the product:
+# a major upgrade is reviewed with tests/test_livefeed_doctor.py.
+websockets==17.4

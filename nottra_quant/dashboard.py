@@ -9,7 +9,7 @@ What it shows:
 
 - prices: Coinbase first, Kraken as a reserve, and the page says which one
   answered;
-- risk: ``reports/risk_state.json`` plus the paper databases, and the equity
+- risk: the risk snapshot in ``paper/risk_state.json`` plus the paper databases, and the equity
   history chart from ``reports/equity_history.jsonl``;
 - registry: the last protection refusals and the last decisions, with reasons;
 - regime: ATR, candle width and ADX from the cached candles;
@@ -27,6 +27,7 @@ binds 127.0.0.1 only.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
 import sys
@@ -53,8 +54,11 @@ from .trends import trend_report
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORTS = ROOT / "reports"
-RISK_STATE = REPORTS / "risk_state.json"
 PAPER = ROOT / "paper"
+# The live risk snapshot is rewritten on every read, so it lives with the
+# other paper runtime state (git-ignored), not in the tracked reports
+# folder. The file name stays risk_state.json.
+RISK_STATE = PAPER / "risk_state.json"
 PROTECTION_STATE = PAPER / "protection_state.json"
 DECISIONS_DB = PAPER / "decisions.sqlite"
 TRADES_DB = PAPER / "trades.sqlite"
@@ -63,6 +67,7 @@ PROTECTION_CONFIG = ROOT / "configs" / "protection.json"
 DATA_DIR = ROOT / "user_data" / "data" / "coinbase"
 
 COINBASE_URL = "https://api.exchange.coinbase.com/products/{pair}/ticker"
+COINBASE_WS_URL = "wss://ws-feed.exchange.coinbase.com"
 KRAKEN_URL = "https://api.kraken.com/0/public/Ticker?pair={pair}"
 FEEDS = (
     ("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/"),
@@ -951,7 +956,7 @@ def risk_state(
 
 
 def write_risk_state(guard: ProtectionGuard | None = None) -> dict[str, Any]:
-    """Refresh reports/risk_state.json. Called by the risk command and the page."""
+    """Refresh the risk snapshot in the paper folder. Called by the risk command and the page."""
     state_path = None
     if guard is not None and guard.state_path is not None:
         state_path = guard.state_path
@@ -1105,6 +1110,10 @@ PAGE = """<!doctype html>
   <section>
     <h2>Process health</h2>
     <div id="health">...</div>
+  </section>
+  <section>
+    <h2>Live feed (websocket)</h2>
+    <div id="live-feed">...</div>
   </section>
   <section>
     <h2>Open positions</h2>
@@ -1558,6 +1567,26 @@ async function refresh() {
     "source: " + p.source + " - pair " + p.pair + " - " + p.ts +
     (p.note ? " - " + p.note : "") +
     (Object.keys(p.errors || {}).length ? " - errors: " + JSON.stringify(p.errors) : "");
+  const feedHost = document.getElementById("live-feed");
+  if (feedHost) {
+    try {
+      const feed = (await getJson("/api/live-feed")).body;
+      const latency = feed.latency_ms == null ? "non disponibile" : feed.latency_ms + " ms";
+      if (feed.available) {
+        feedHost.innerHTML = "<div class='ok'>connected - " + esc(feed.pair) + "</div>" +
+          "<div class='muted'>last tick " + esc(feed.received_at || NA) +
+          " - exchange " + esc(feed.exchange_ts || NA) +
+          " - latency " + latency + " (" + esc(feed.latency_note) + ")</div>";
+      } else {
+        feedHost.innerHTML = "<div class='warn'>feed " + esc(feed.state || "?") +
+          " - the price above comes from REST</div>" +
+          "<div class='muted'>last tick " + esc(feed.received_at || NA) +
+          " - attempts " + esc(feed.attempts) +
+          " - next try in " + esc(feed.next_delay_s) + " s" +
+          (feed.last_error ? " - last error " + esc(feed.last_error) : "") + "</div>";
+      }
+    } catch (err) { feedHost.textContent = "non disponibile: " + err; }
+  }
 
   const updated = document.getElementById("updated-at");
   if (updated) updated.textContent = new Date().toISOString();
@@ -1752,7 +1781,18 @@ class DashboardHandler(BaseHTTPRequestHandler):
             return
         try:
             if path == "/api/price":
-                self._json(200, live_price("BTC/USD", coinbase, kraken))
+                feed = getattr(self.server, "live_feed", None)
+                if feed is not None:
+                    self._json(200, feed.price_payload())
+                else:
+                    self._json(200, live_price("BTC/USD", coinbase, kraken))
+            elif path == "/api/live-feed":
+                feed = getattr(self.server, "live_feed", None)
+                if feed is None:
+                    self._json(200, {"available": False, "state": "off",
+                                     "reason": "live feed not started on this server"})
+                else:
+                    self._json(200, feed.status())
             elif path == "/api/risk":
                 self._json(200, risk_state())
             elif path == "/api/registry":
@@ -1886,6 +1926,8 @@ def make_server(
     coinbase_url: str = COINBASE_URL,
     kraken_url: str = KRAKEN_URL,
     token: str | None = None,
+    live_ws_url: str = COINBASE_WS_URL,
+    start_live_feed: bool = True,
 ) -> ThreadingHTTPServer:
     if host not in ("127.0.0.1", "localhost"):
         raise ValueError("the dashboard binds 127.0.0.1 only")
@@ -1893,6 +1935,22 @@ def make_server(
     server.coinbase_url = coinbase_url  # type: ignore[attr-defined]
     server.kraken_url = kraken_url  # type: ignore[attr-defined]
     server.token = token if token is not None else tokenstore.ensure_token()  # type: ignore[attr-defined]
+    if start_live_feed:
+        from .livefeed import LiveFeed, log_transition
+
+        def rest_price() -> dict[str, Any]:
+            return live_price("BTC/USD", coinbase_url, kraken_url)
+
+        def on_transition(state: str) -> None:
+            with contextlib.suppress(Exception):  # a log failure must not kill the feed
+                log_transition(DECISIONS_DB, state)
+
+        server.live_feed = LiveFeed(  # type: ignore[attr-defined]
+            live_ws_url, rest_price=rest_price, on_transition=on_transition
+        )
+        server.live_feed.start()  # type: ignore[attr-defined]
+    else:
+        server.live_feed = None  # type: ignore[attr-defined]
     return server
 
 
@@ -1904,8 +1962,18 @@ def serve(
     open_browser: bool = True,
     token: str | None = None,
     supervise: bool = True,
+    live_ws_url: str = COINBASE_WS_URL,
+    no_live_feed: bool = False,
 ) -> None:
-    server = make_server(host, port, coinbase_url, kraken_url, token=token)
+    server = make_server(
+        host,
+        port,
+        coinbase_url,
+        kraken_url,
+        token=token,
+        live_ws_url=live_ws_url,
+        start_live_feed=not no_live_feed,
+    )
     url = f"http://{host}:{server.server_address[1]}/"
     supervisor = None
     if supervise:
@@ -1920,6 +1988,9 @@ def serve(
     except KeyboardInterrupt:
         print("dashboard stopped")
     finally:
+        feed = getattr(server, "live_feed", None)
+        if feed is not None:
+            feed.stop(timeout=2.0)
         if supervisor is not None:
             supervisor.stop()
         server.server_close()

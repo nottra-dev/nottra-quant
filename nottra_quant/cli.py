@@ -191,7 +191,7 @@ def risk_resume(args: argparse.Namespace) -> None:
 def dashboard(args: argparse.Namespace) -> None:
     from .dashboard import serve
 
-    serve(host=args.host, port=args.port, coinbase_url=args.coinbase_url, open_browser=not args.no_open)
+    serve(host=args.host, port=args.port, coinbase_url=args.coinbase_url, open_browser=not args.no_open, live_ws_url=args.live_ws_url, no_live_feed=args.no_live_feed)
 
 
 def supervisor(args: argparse.Namespace) -> None:
@@ -422,6 +422,77 @@ def agent_reject_cmd(args: argparse.Namespace) -> None:
 
 
 
+def doctor_cmd(args: argparse.Namespace) -> None:
+    from .doctor import doctor
+
+    result = doctor(port=args.port)
+    print(result["table"])
+    print()
+    print(f"failures: {result['fail']}, warnings: {result['warn']}")
+    if result["fail"]:
+        raise SystemExit(1)
+    if result["warn"]:
+        raise SystemExit(2)
+
+
+def ci_cmd(args: argparse.Namespace) -> None:
+    """The same checks as the GitHub CI workflow, in one local command."""
+    import subprocess
+    import sys
+
+    python = sys.executable
+    steps = [
+        ("ruff", [python, "-m", "ruff", "check", "."]),
+        ("tests + coverage", [python, "-m", "pytest", "-q"]),
+    ]
+    failed: list[str] = []
+    for name, command in steps:
+        print(f"== {name}: {' '.join(command)}")
+        completed = subprocess.run(command, cwd=str(ROOT), check=False)
+        if completed.returncode != 0:
+            failed.append(name)
+            print(f"== {name}: FAILED (exit {completed.returncode})")
+        else:
+            print(f"== {name}: ok")
+    if failed:
+        print(f"ci: FAILED steps: {', '.join(failed)}")
+        raise SystemExit(1)
+    print("ci: all steps passed (same order as .github/workflows/ci.yml)")
+
+
+def live_feed_cmd(args: argparse.Namespace) -> None:
+    """Print live-feed ticks for a few seconds, then stop. For manual checks."""
+    import time
+
+    from .livefeed import LiveFeed
+
+    feed = LiveFeed(args.url)
+    feed.start()
+    try:
+        deadline = time.monotonic() + args.seconds
+        last_seen = None
+        while time.monotonic() < deadline:
+            current = feed.status()
+            key = (current["state"], current["received_at"], current["price"])
+            if key != last_seen:
+                last_seen = key
+                if current["price"] is not None:
+                    print(
+                        f"{current['received_at']} price {current['price']} "
+                        f"exchange {current['exchange_ts']} latency {current['latency_ms']} ms"
+                    )
+                else:
+                    print(
+                        f"state={current['state']} attempts={current['attempts']} "
+                        f"next try in {current['next_delay_s']}s error={current['last_error']}"
+                    )
+            time.sleep(0.25)
+    finally:
+        feed.stop(timeout=2.0)
+    print(f"final: {feed.status()['state']}")
+
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="nottra-quant", description="Crypto research, paper trading only")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -499,6 +570,20 @@ def main(argv: list[str] | None = None) -> None:
         "--coinbase-url", default="https://api.exchange.coinbase.com/products/{pair}/ticker"
     )
     dash.add_argument("--no-open", action="store_true", help="do not open the browser")
+    dash.add_argument("--no-live-feed", action="store_true", help="disable the live websocket feed")
+    dash.add_argument(
+        "--live-ws-url", default="wss://ws-feed.exchange.coinbase.com",
+        help="public websocket endpoint for the live ticker feed",
+    )
+
+    doctor_cmd_parser = sub.add_parser("doctor", help="check Python, dependencies, disk, ports and network")
+    doctor_cmd_parser.add_argument("--port", type=int, default=8787)
+
+    sub.add_parser("ci", help="run ruff and the test suite with coverage, like the CI workflow")
+
+    live = sub.add_parser("live-feed", help="watch the live websocket feed for a few seconds")
+    live.add_argument("--seconds", type=float, default=6.0)
+    live.add_argument("--url", default="wss://ws-feed.exchange.coinbase.com")
 
     sup = sub.add_parser("supervisor", help="restart the dry run when it dies, with a ceiling")
     sup.add_argument("--once", action="store_true", help="one watch step, then exit")
@@ -576,6 +661,12 @@ def main(argv: list[str] | None = None) -> None:
         compare(args)
     elif args.command == "dashboard":
         dashboard(args)
+    elif args.command == "doctor":
+        doctor_cmd(args)
+    elif args.command == "ci":
+        ci_cmd(args)
+    elif args.command == "live-feed":
+        live_feed_cmd(args)
     elif args.command == "supervisor":
         supervisor(args)
     elif args.command == "compare-context":

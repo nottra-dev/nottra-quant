@@ -1,0 +1,44 @@
+{
+  "$comment": "Paper trading with the agent: Freqtrade dry-run bot + dashboard + agent proposals. Every proposal needs a human approval on the dashboard; the agent never executes alone (execute_approved only accepts status 'approved').",
+  "trading": {
+    "dry_run": true,
+    "dry_run_wallet_usd_paper": 1000,
+    "freqtrade_config": "configs/paper.json",
+    "note": "configs/paper.json is the bot config (dry_run: true). This file adds the agent settings on top."
+  },
+  "protection": {
+    "config": "configs/protection.json",
+    "max_daily_loss_pct": 0.02,
+    "max_drawdown_pct": 0.15,
+    "max_stake_pct": 0.2,
+    "note": "Editable from the dashboard with the local token and an explicit confirmation."
+  },
+  "agent": {
+    "enabled": true,
+    "min_consensus": 2,
+    "size_pct": 0.2,
+    "pair": "BTC/USDT",
+    "commands": [
+      "nottra-quant agent (write one proposal; never executes)",
+      "approve or reject on the dashboard (token required)",
+      "nottra-quant agent-report"
+    ],
+    "state": {
+      "proposals": "paper/proposals.sqlite",
+      "broker_state": "paper/agent_state.json",
+      "memory": "paper/agent_memory.json",
+      "strategy_switches": "paper/strategy_switches.json"
+    }
+  },
+  "dashboard": {
+    "enabled": true,
+    "bind": "127.0.0.1",
+    "port": 8787,
+    "live_feed": {
+      "enabled": true,
+      "url": "wss://ws-feed.exchange.coinbase.com",
+      "pair": "BTC-USD",
+      "fallback": "REST ticker (Coinbase, then Kraken), declared on the page and in the decision log"
+    }
+  }
+}

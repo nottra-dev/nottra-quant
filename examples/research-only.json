@@ -1,0 +1,36 @@
+{
+  "$comment": "Research only: backtests and walk-forward on cached candles. No bot process, no dashboard, no agent. Copy to configs/ and adapt, or pass the values to the CLI flags.",
+  "trading": {
+    "dry_run": true,
+    "note": "dry_run stays true even here: this profile never opens a process, it only measures."
+  },
+  "data": {
+    "source": "coinbase_public_candles",
+    "download_command": "nottra-quant data",
+    "cache_dir": "user_data/data/coinbase"
+  },
+  "research": {
+    "commands": [
+      "nottra-quant audit",
+      "nottra-quant walkforward",
+      "nottra-quant compare-context",
+      "nottra-quant strategies"
+    ],
+    "outputs": [
+      "reports/walkforward.json",
+      "reports/strategy_lab.json",
+      "reports/comparison.md"
+    ]
+  },
+  "costs": {
+    "commission_per_side": 0.001,
+    "slippage_per_side": 0.0005,
+    "note": "Same costs as configs/strategies.json; a result without them is not a result."
+  },
+  "dashboard": {
+    "enabled": false
+  },
+  "agent": {
+    "enabled": false
+  }
+}
