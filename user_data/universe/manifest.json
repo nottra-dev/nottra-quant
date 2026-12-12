@@ -81,6 +81,78 @@
       "source": "Yahoo Finance chart API (free, no key)",
       "ticker": "^GSPC",
       "ok": true
+    },
+    "SPY": {
+      "file": "SPY.csv",
+      "rows": 2752,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (public, no key), daily closes",
+      "downloaded_at": "2026-12-12T18:20:53.844828+00:00",
+      "ok": true
+    },
+    "QQQ": {
+      "file": "QQQ.csv",
+      "rows": 2752,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (public, no key), daily closes",
+      "downloaded_at": "2026-12-12T18:09:55.595217+00:00",
+      "ok": true
+    },
+    "IWM": {
+      "file": "IWM.csv",
+      "rows": 2752,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (public, no key), daily closes",
+      "downloaded_at": "2026-12-12T18:09:55.595217+00:00",
+      "ok": true
+    },
+    "EFA": {
+      "file": "EFA.csv",
+      "rows": 2752,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (public, no key), daily closes",
+      "downloaded_at": "2026-12-12T18:09:55.595217+00:00",
+      "ok": true
+    },
+    "TLT": {
+      "file": "TLT.csv",
+      "rows": 2752,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (public, no key), daily closes",
+      "downloaded_at": "2026-12-12T18:09:55.595217+00:00",
+      "ok": true
+    },
+    "GLD": {
+      "file": "GLD.csv",
+      "rows": 2752,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (public, no key), daily closes",
+      "downloaded_at": "2026-12-12T18:09:55.595217+00:00",
+      "ok": true
+    },
+    "AAPL": {
+      "file": "AAPL.csv",
+      "rows": 2752,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (public, no key), daily closes",
+      "downloaded_at": "2026-12-12T18:09:55.595217+00:00",
+      "ok": true
+    },
+    "MSFT": {
+      "file": "MSFT.csv",
+      "rows": 2752,
+      "first": "2016-01-04",
+      "last": "2026-12-11",
+      "source": "Yahoo Finance chart API (public, no key), daily closes",
+      "downloaded_at": "2026-12-12T18:09:55.595217+00:00",
+      "ok": true
     }
   },
   "assets_ok": 9,

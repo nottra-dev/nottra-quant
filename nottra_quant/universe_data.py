@@ -100,9 +100,10 @@ def crypto_daily_close(symbol: str, pair: str) -> pd.DataFrame:
     return coinbase_daily_close(pair)
 
 
-def _write_asset(name: str, frame: pd.DataFrame) -> dict[str, Any]:
-    UNIVERSE_DIR.mkdir(parents=True, exist_ok=True)
-    path = UNIVERSE_DIR / f"{name}.csv"
+def _write_asset(name: str, frame: pd.DataFrame, universe_dir: Path | None = None) -> dict[str, Any]:
+    base_dir = Path(universe_dir) if universe_dir is not None else UNIVERSE_DIR
+    base_dir.mkdir(parents=True, exist_ok=True)
+    path = base_dir / f"{name}.csv"
     rows = [
         {"date": pd.Timestamp(row["date"]).strftime("%Y-%m-%d"), "close": float(row["close"])}
         for _, row in frame.iterrows()

@@ -1,0 +1,190 @@
+{
+  "generated_at": "2026-12-12T18:21:25.962622+00:00",
+  "declared_in": "configs/extended_universe.json + reports/block18-preregistration.md",
+  "method": "Block 12 profiles unchanged (MA200 monthly risk parity, cost 0.15% per side), same out-of-sample window for both universes",
+  "window": {
+    "start": "2023-05-07",
+    "end": "2026-12-12",
+    "kind": "second half of common window (fuori campione), same as Block 12"
+  },
+  "common_window_full": {
+    "start": "2019-09-30",
+    "end": "2026-12-12"
+  },
+  "cost_per_side_pct": 0.15,
+  "crypto_only_universe": [
+    "BTC",
+    "ETH",
+    "SOL",
+    "BNB",
+    "XRP",
+    "GOLD",
+    "SILVER",
+    "OIL",
+    "SP500"
+  ],
+  "full_universe": [
+    "BTC",
+    "ETH",
+    "SOL",
+    "BNB",
+    "XRP",
+    "GOLD",
+    "SILVER",
+    "OIL",
+    "SP500",
+    "SPY",
+    "QQQ",
+    "IWM",
+    "EFA",
+    "TLT",
+    "GLD",
+    "AAPL",
+    "MSFT"
+  ],
+  "extended_symbols_declared": [
+    "SPY",
+    "QQQ",
+    "IWM",
+    "EFA",
+    "TLT",
+    "GLD",
+    "AAPL",
+    "MSFT"
+  ],
+  "extended_symbols_available": [
+    "SPY",
+    "QQQ",
+    "IWM",
+    "EFA",
+    "TLT",
+    "GLD",
+    "AAPL",
+    "MSFT"
+  ],
+  "crypto_only": {
+    "prudente": {
+      "total_return_pct": 80.6938,
+      "sharpe": 0.9224,
+      "max_drawdown_pct": -24.4431,
+      "calmar": 0.7307,
+      "volatility_pct": 20.2038,
+      "points": 43,
+      "cagr_pct": 17.8603,
+      "worst_month_pct": -15.4585,
+      "forced_pauses": 2,
+      "months": 43,
+      "worst_episode_months": 7,
+      "label": "prudente (risk parity congelata, tetto 40%)",
+      "cap": 0.4,
+      "leverage_declared": 1.0
+    },
+    "equilibrato": {
+      "total_return_pct": 70.1615,
+      "sharpe": 0.895,
+      "max_drawdown_pct": -20.7927,
+      "calmar": 0.7652,
+      "volatility_pct": 18.5894,
+      "points": 43,
+      "cagr_pct": 15.9106,
+      "worst_month_pct": -15.4585,
+      "forced_pauses": 1,
+      "months": 43,
+      "worst_episode_months": 6,
+      "label": "equilibrato (risk parity senza tetto 40%)",
+      "cap": null,
+      "leverage_declared": 1.0
+    },
+    "aggressivo": {
+      "total_return_pct": 116.7961,
+      "sharpe": 0.9006,
+      "max_drawdown_pct": -32.581,
+      "calmar": 0.7359,
+      "volatility_pct": 28.7809,
+      "points": 43,
+      "cagr_pct": 23.9768,
+      "worst_month_pct": -23.1878,
+      "forced_pauses": 4,
+      "months": 43,
+      "worst_episode_months": 6,
+      "label": "aggressivo (risk parity, leva 1.5x, tetto 50%)",
+      "cap": 0.5,
+      "leverage_declared": 1.5
+    }
+  },
+  "full_universe_results": {
+    "prudente": {
+      "total_return_pct": 52.9336,
+      "sharpe": 0.9971,
+      "max_drawdown_pct": -15.693,
+      "calmar": 0.7981,
+      "volatility_pct": 12.7471,
+      "points": 43,
+      "cagr_pct": 12.5245,
+      "worst_month_pct": -7.9244,
+      "forced_pauses": 1,
+      "months": 43,
+      "worst_episode_months": 3,
+      "label": "prudente (risk parity congelata, tetto 40%)",
+      "cap": 0.4,
+      "leverage_declared": 1.0
+    },
+    "equilibrato": {
+      "total_return_pct": 51.2136,
+      "sharpe": 0.9608,
+      "max_drawdown_pct": -16.6411,
+      "calmar": 0.7314,
+      "volatility_pct": 12.9197,
+      "points": 43,
+      "cagr_pct": 12.1715,
+      "worst_month_pct": -7.9521,
+      "forced_pauses": 1,
+      "months": 43,
+      "worst_episode_months": 3,
+      "label": "equilibrato (risk parity senza tetto 40%)",
+      "cap": null,
+      "leverage_declared": 1.0
+    },
+    "aggressivo": {
+      "total_return_pct": 80.5775,
+      "sharpe": 0.9486,
+      "max_drawdown_pct": -24.7202,
+      "calmar": 0.7216,
+      "volatility_pct": 19.4732,
+      "points": 43,
+      "cagr_pct": 17.8393,
+      "worst_month_pct": -11.9281,
+      "forced_pauses": 2,
+      "months": 43,
+      "worst_episode_months": 3,
+      "label": "aggressivo (risk parity, leva 1.5x, tetto 50%)",
+      "cap": 0.5,
+      "leverage_declared": 1.5
+    }
+  },
+  "differences_full_minus_crypto_pp": {
+    "prudente": {
+      "return_pp": -27.7602,
+      "drawdown_pp": 8.7501,
+      "worst_month_pp": 7.5341,
+      "sharpe_diff": 0.0747
+    },
+    "equilibrato": {
+      "return_pp": -18.9479,
+      "drawdown_pp": 4.1516,
+      "worst_month_pp": 7.5064,
+      "sharpe_diff": 0.0658
+    },
+    "aggressivo": {
+      "return_pp": -36.2186,
+      "drawdown_pp": 7.8608,
+      "worst_month_pp": 11.2597,
+      "sharpe_diff": 0.048
+    }
+  },
+  "self_checks": {
+    "max_single_weight_gross": 0.487085,
+    "max_gross_exposure": 1.5,
+    "caps_and_leverage_respected": true
+  }
+}

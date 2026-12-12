@@ -66,6 +66,36 @@ skips the change and drawdown instead of inventing them. On Windows,
 `scripts/register_weekly_task.ps1` adds it to the scheduled task
 `NottraQuant-WeeklySunday` (Sunday 20:00) and verifies the task exists.
 
+## Extended universe Block 18 (ETF/stocks, daily data)
+
+The readable config `configs/extended_universe.json` declares 8 liquid
+instruments next to the crypto assets: SPY, QQQ, IWM, EFA, TLT, GLD (US
+ETFs), AAPL and MSFT (US stocks), each with its market and currency (USD).
+Free data source, no key: public Yahoo Finance chart API (daily closes);
+real history in cache `user_data/universe/<SYMBOL>.csv` with the download
+date in `manifest.json`. A failed symbol is declared in the manifest and
+on the dashboard; the others continue, prices are never invented. Same
+Block 12 protections (40% single-instrument cap, leverage, 2% daily loss,
+15% drawdown kill switch, freshness) verified by `tests/test_block18.py`
+on the new universe too. **Written limit:** mind the timezone and US
+market close; equity data are daily, not intraday (the last datum can be
+1 day old; beyond 7 days the dashboard marks it "dato vecchio", stale).
+
+Out-of-sample measure, same Block 12 window (second half of the common
+window, 2023-05-07 → 2026-12-12, 0.15%/side costs included). Detail:
+`reports/block18-extended.md`. No promise of return: descriptive numbers
+about the measured past.
+
+| Profile | Crypto only (9) | Full universe (17) | Difference (pp) |
+| --- | --- | --- | --- |
+| Prudente: return/DD/worst month/Sharpe | +80.69% / -24.44% / -15.46% / 0.92 | +52.93% / -15.69% / -7.92% / 1.00 | -27.76 / +8.75 / +7.53 / +0.07 |
+| Equilibrato | +70.16% / -20.79% / -15.46% / 0.90 | +51.21% / -16.64% / -7.95% / 0.96 | -18.95 / +4.15 / +7.51 / +0.07 |
+| Aggressivo | +116.80% / -32.58% / -23.19% / 0.90 | +80.58% / -24.72% / -11.93% / 0.95 | -36.22 / +7.86 / +11.26 / +0.05 |
+
+Dashboard: "Universo esteso (ETF e azioni)" section with last-close price,
+last-data date and state (aggiornato/vecchio/non disponibile); API
+`/api/extended-universe`. Command: `nottra-quant extended-universe`.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |

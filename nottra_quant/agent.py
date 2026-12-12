@@ -542,6 +542,8 @@ def decision_score(
     news_fetched_at: str | None = None,
     risk_parity_weight: float | None = None,
     risk_parity_source: str | None = None,
+    risk_parity_extended_weight: float | None = None,
+    risk_parity_extended_source: str | None = None,
     signals: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Block 12 D18 / Block 13 A: one score, real factors with source+time.
@@ -549,6 +551,10 @@ def decision_score(
     Score in [-1,+1]. Regime .35, sentiment/news .25, risk parity .25,
     signals .15. Missing factor weighs 0 and is declared; never blocks.
     Descriptive only; it never claims to predict the future.
+
+    Block 18: the extended-universe risk parity (crypto + declared
+    ETF/stocks, same MA200/cap 0.40 rule) is an extra declared factor with
+    weight 0.0, so the historical score series does not change.
     """
     factors: list[dict[str, Any]] = []
     if regime_label is None:
@@ -582,6 +588,16 @@ def decision_score(
                         "contribution": round(0.25 * value, 4), "available": True,
                         "source": risk_parity_source,
                         "note": f"peso {float(risk_parity_weight):.4f}"})
+    if risk_parity_extended_weight is None:
+        factors.append({"name": "risk_parity_extended", "value": None, "weight": 0.0,
+                        "contribution": 0.0, "available": False, "source": risk_parity_extended_source,
+                        "note": "non disponibile: peso universo esteso (Block 18) non calcolato"})
+    else:
+        value = max(-1.0, min(1.0, float(risk_parity_extended_weight) * 2.0 - 1.0))
+        factors.append({"name": "risk_parity_extended", "value": round(value, 4), "weight": 0.0,
+                        "contribution": 0.0, "available": True,
+                        "source": risk_parity_extended_source,
+                        "note": f"peso {float(risk_parity_extended_weight):.4f} (vista Block 18, peso 0.0 nello score)"})
     sig = signals or {}
     measured = [v for v in sig.values() if v is not None]
     if not measured:
@@ -623,6 +639,7 @@ def decide_action(
     if entry_signal:
         return "none", "entry signal present but consensus below the threshold"
     return "none", "no entry signal on the last candle"
+
 
 
 def run_filters(
@@ -975,6 +992,8 @@ def propose(
         sentiment_val = max(-1.0, min(1.0, (float(fg_value) - 50.0) / 50.0))
     rp_weight: float | None = None
     rp_source: str | None = None
+    rp_extended_weight: float | None = None
+    rp_extended_source: str | None = None
     try:
         from .multiasset import ALL_ASSETS
         from .multiasset import load_prices as _load_prices
@@ -988,8 +1007,31 @@ def propose(
             rp_weight = float(weights.get(asset, 0.0)) if asset else None
             if rp_weight is None:
                 rp_source = f"asset BTC assente dai dati paper al {day}"
+            try:
+                from .extended_universe import extended_symbols as _es
+                from .multiasset_risk import forward_weights_extended as _fwe
+
+                ew = _fwe(prices_frame, day)
+                rp_extended_weight = float(ew.get(asset, 0.0)) if asset else None
+                rp_extended_source = (
+                    f"risk parity congelata MA200/cap 0.40, vista universo esteso "
+                    f"Block 18 (crypto + {', '.join(_es())}) su dati paper al {day}"
+                )
+            except Exception:  # noqa: BLE001 - declared, never fatal
+                rp_extended_weight, rp_extended_source = (
+                    None,
+                    "vista universo esteso non disponibile: dati assenti o calcolo fallito",
+                )
+            # Block 18: same frozen risk parity (MA200, cap 0.40) seen on the
+            # extended universe (crypto + declared ETF/stocks). The frozen
+            # weight above stays the reference series; this is an extra
+            # declared view, never a hidden switch.
     except Exception:  # noqa: BLE001 - declared, never fatal
         rp_weight, rp_source = None, "non disponibile: dati paper assenti o calcolo fallito"
+        rp_extended_weight, rp_extended_source = (
+            None,
+            "vista universo esteso non disponibile: dati assenti o calcolo fallito",
+        )
     proposal.decision_score = decision_score(
         regime_label=summary.get("label") if summary.get("available") else None,
         sentiment_score=sentiment_val,
@@ -998,6 +1040,8 @@ def propose(
         news_fetched_at=news_fetched_at,
         risk_parity_weight=rp_weight,
         risk_parity_source=rp_source,
+        risk_parity_extended_weight=rp_extended_weight,
+        risk_parity_extended_source=rp_extended_source,
         signals={k: (None if v is None else bool(v)) for k, v in signals.items()},
     )
     log = ProposalLog(proposals_path)

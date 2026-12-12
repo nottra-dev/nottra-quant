@@ -66,6 +66,37 @@ variazione invece di inventarla. Su Windows,
 `scripts/register_weekly_task.ps1` aggiunge il report al task
 `NottraQuant-WeeklySunday` (domenica 20:00) e verifica che esista.
 
+## Universo esteso Block 18 (ETF/azioni, dati giornalieri)
+
+La config leggibile `configs/extended_universe.json` dichiara 8 strumenti
+liquidI accanto agli asset crypto: SPY, QQQ, IWM, EFA, TLT, GLD (ETF USA),
+AAPL e MSFT (azioni USA), ognuno con mercato e valuta (USD). Fonte dati
+gratuita, nessuna chiave: Yahoo Finance chart API pubblica (chiusure
+giornaliere); storico vero in cache `user_data/universe/<SIMBOLO>.csv` con
+data di scaricamento nel `manifest.json`. Se un simbolo non si scarica, è
+dichiarato nel manifest e nella dashboard: si continua con gli altri, mai
+prezzi inventati. Stesse protezioni Block 12 (tetto strumento 40%,leva,
+perdita giornaliera 2%, kill switch drawdown 15%, freschezza) verificate
+da `tests/test_block18.py` anche sul nuovo universo. **Limite scritto:**
+attenzione al fuso e alla chiusura dei mercati USA; i dati azionari sono
+giornalieri e non intraday (l ultimo dato può avere 1 giorno; oltre 7
+giorni la dashboard lo marca «dato vecchio»).
+
+Misura fuori campione, stessa finestra Block 12 (seconda metà finestra
+comune, 2023-05-07 → 2026-12-12, costi 0,15%/lato inclusi). Dettaglio:
+`reports/block18-extended.md`. Nessuna promessa di rendimento: numeri
+descrittivi del passato misurato.
+
+| Profilo | Crypto da sole (9) | Universo completo (17) | Differenza (pp) |
+| --- | --- | --- | --- |
+| Prudente: rend./DD/peggior mese/Sharpe | +80,69% / -24,44% / -15,46% / 0,92 | +52,93% / -15,69% / -7,92% / 1,00 | -27,76 / +8,75 / +7,53 / +0,07 |
+| Equilibrato | +70,16% / -20,79% / -15,46% / 0,90 | +51,21% / -16,64% / -7,95% / 0,96 | -18,95 / +4,15 / +7,51 / +0,07 |
+| Aggressivo | +116,80% / -32,58% / -23,19% / 0,90 | +80,58% / -24,72% / -11,93% / 0,95 | -36,22 / +7,86 / +11,26 / +0,05 |
+
+Dashboard: sezione «Universo esteso (ETF e azioni)» con prezzo ultima
+chiusura, data ultimo dato e stato (aggiornato/vecchio/non disponibile);
+API `/api/extended-universe`. Comando: `nottra-quant extended-universe`.
+
 ## Numeri veri misurati (2026-12-12, costi inclusi)
 
 | Studio | Risultato |

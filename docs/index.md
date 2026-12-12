@@ -66,3 +66,15 @@ Then open <http://127.0.0.1:8787/>. Docs: [Architecture](architecture.md),
 [Decision score](decision-score.md), [Risks](risks.md),
 [What is not measured](not-measured.md). Code and full history:
 <https://github.com/nottra-dev/nottra-quant>.
+
+
+## Block 18 extended universe
+
+Eight declared ETF/stock instruments (SPY, QQQ, IWM, EFA, TLT, GLD,
+AAPL, MSFT) with daily Yahoo closes join the crypto universe in
+`configs/extended_universe.json`; the dashboard's "Universo esteso"
+section shows price, last-data date and stale flag (daily data, not
+intraday: mind US timezone and market close). Out-of-sample comparison
+with the same Block 12 window and costs: `reports/block18-extended.md`
+— the full universe lowers return but also drawdown versus crypto only,
+on all three profiles. No promise of return.

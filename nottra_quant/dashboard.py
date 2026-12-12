@@ -1327,6 +1327,10 @@ PAGE = """<!doctype html>
     <h2>Process health</h2>
     <div id="health">...</div>
   </section>
+  <section id="universo-esteso">
+    <h2>Universo esteso (ETF e azioni)</h2>
+    <div id="ext-universe">...</div>
+  </section>
   <section id="salute">
     <h2>Salute sistema</h2>
     <div id="sys-health">...</div>
@@ -1614,6 +1618,22 @@ async function loadHealth() {
         " - last decision " + esc(h.last_decision_ts || NA) + "</div>";
   } catch (err) { host.textContent = NA + ": " + err; }
 }
+async function loadExtUniverse() {
+  const host = document.getElementById("ext-universe"); if (!host) return;
+  try {
+    const data = (await getJson("/api/extended-universe")).body;
+    const rows = (data.instruments || []).map(function (r) {
+      const price = (r.price === null || r.price === undefined) ? "non scaricato" : r.price.toFixed(2) + " " + (r.currency || "");
+      const stato = !r.available ? "non disponibile" : (r.stale ? "dato vecchio" : "aggiornato");
+      return "<tr><td>" + esc(r.symbol) + "</td><td>" + esc(r.name || "") + "</td><td>" +
+        esc(r.market || "") + "</td><td>" + esc(price) + "</td><td>" +
+        esc(r.last_date || "—") + "</td><td>" + esc(stato) + "</td></tr>";
+    }).join("");
+    host.innerHTML = "<table><thead><tr><th>Simbolo</th><th>Nome</th><th>Mercato</th><th>Prezzo (ultima chiusura)</th><th>Data ultimo dato</th><th>Stato</th></tr></thead><tbody>" +
+      rows + "</tbody></table><p class='muted'>" + esc(data.note || "") +
+      " Fonte: " + esc(data.source || "") + ". Lettura: " + esc(data.read_at || "") + "</p>";
+  } catch (e) { host.textContent = "Universo esteso non disponibile: " + e.message; }
+}
 async function loadSysHealth() {
   const host = document.getElementById("sys-health"); if (!host) return;
   try {
@@ -1801,7 +1821,7 @@ async function loadStrategies2() {
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function refresh() {
-  loadStrategies2(); loadHealth(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
+  loadStrategies2(); loadHealth(); loadExtUniverse(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -2191,6 +2211,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, market_regime())
             elif path == "/api/trends":
                 self._json(200, trends())
+            elif path == "/api/extended-universe":
+                from .extended_universe import instrument_status as _ext_status
+                self._json(200, _ext_status())
             elif path == "/api/context":
                 self._json(200, context())
             elif path == "/api/context-note":

@@ -93,8 +93,11 @@ def _apply_cap(weights: dict[str, float], cap: float | None) -> dict[str, float]
         share = excess / len(under)
         for n in under:
             out[n] += share
-    total = sum(out.values())
-    return {n: w / total for n, w in out.items()} if total else out
+    # Block 18 fix: dividing through the total re-inflates a capped weight
+    # when excess has nowhere to go (e.g. only one asset passes the MA rule).
+    # Clamp to the cap instead; gross exposure then stays <= 1 by construction.
+    clamped = {n: min(w, cap) for n, w in out.items()}
+    return clamped
 
 
 def _target_weights(prices: pd.DataFrame, day: pd.Timestamp, ma_days: int,
@@ -304,7 +307,27 @@ def _variant_stats(prices: pd.DataFrame, spec: dict[str, Any],
 
 
 def forward_weights(prices: pd.DataFrame, day: pd.Timestamp) -> dict[str, float]:
+    """Frozen risk parity on the BLOCK 17 universe (Block 9 assets).
+
+    Kept unchanged on purpose: the whole Block 10/11/12 history (and the
+    forward register) was measured on these 9 assets. Block 18 adds a
+    wider view (``extended_universe``) used by the dashboard and by
+    ``block18_measure``; switching this function would rewrite history.
+    """
     return _target_weights(prices, day, FROZEN["ma_days"], ALL_ASSETS, "risk_parity")
+
+
+def forward_weights_extended(prices: pd.DataFrame, day: pd.Timestamp) -> dict[str, float]:
+    """Block 18: same frozen risk parity, cap 0.40, on crypto + declared ETF/stocks.
+
+    Same engine, same MA200 rule, same costs. Symbols without cached data
+    are simply absent from ``prices`` and skipped, never invented.
+    """
+    from .extended_universe import extended_symbols
+
+    universe = tuple(dict.fromkeys(ALL_ASSETS + extended_symbols()))
+    present = tuple(n for n in universe if n in prices.columns)
+    return _target_weights(prices, day, FROZEN["ma_days"], present, "risk_parity", cap=FROZEN["cap"])
 
 
 def robustness_eval() -> dict[str, Any]:

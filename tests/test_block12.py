@@ -122,7 +122,7 @@ def test_decision_score_factors():
                            signals={"trend": True, "context": False})
     assert -1.0 <= score["score"] <= 1.0
     names = {f["name"] for f in score["factors"]}
-    assert names == {"regime", "sentiment_news", "risk_parity", "signals"}
+    assert names == {"regime", "sentiment_news", "risk_parity", "risk_parity_extended", "signals"}  # Block 18 extra factor, weight 0.0
     assert "non prevede il futuro" in score["note"]
     empty = decision_score()
     assert empty["available_factors"] == 0

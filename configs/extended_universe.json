@@ -1,0 +1,14 @@
+{
+  "$comment": "Block 18: liquid ETF/stock instruments added to the agent view. Daily closes only, free Yahoo Finance chart API (no key). Stock data are daily, not intraday: watch the timezone and market closing hours.",
+  "source": "Yahoo Finance chart API (public, no key), daily closes",
+  "instruments": [
+    {"symbol": "SPY", "name": "SPDR S&P 500 ETF", "market": "NYSE Arca (USA)", "currency": "USD", "kind": "etf"},
+    {"symbol": "QQQ", "name": "Invesco QQQ Trust", "market": "Nasdaq (USA)", "currency": "USD", "kind": "etf"},
+    {"symbol": "IWM", "name": "iShares Russell 2000 ETF", "market": "NYSE Arca (USA)", "currency": "USD", "kind": "etf"},
+    {"symbol": "EFA", "name": "iShares MSCI EAFE ETF", "market": "NYSE Arca (USA)", "currency": "USD", "kind": "etf"},
+    {"symbol": "TLT", "name": "iShares 20+ Year Treasury Bond ETF", "market": "Nasdaq (USA)", "currency": "USD", "kind": "etf"},
+    {"symbol": "GLD", "name": "SPDR Gold Shares", "market": "NYSE Arca (USA)", "currency": "USD", "kind": "etf"},
+    {"symbol": "AAPL", "name": "Apple Inc.", "market": "Nasdaq (USA)", "currency": "USD", "kind": "stock"},
+    {"symbol": "MSFT", "name": "Microsoft Corp.", "market": "Nasdaq (USA)", "currency": "USD", "kind": "stock"}
+  ]
+}

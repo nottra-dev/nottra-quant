@@ -481,6 +481,25 @@ def session_resume(args: argparse.Namespace) -> None:
     print(f"state: {status()}")
 
 
+def extended_universe_cmd(args: argparse.Namespace) -> None:
+    from .block18_measure import write_block18
+    from .extended_universe import download_extended, instrument_status
+
+    dl = download_extended()
+    for symbol, info in (dl.get("assets") or {}).items():
+        if info and info.get("ok"):
+            print(f"{symbol}: ok {info.get('rows')} righe {info.get('first')} -> {info.get('last')} scaricato il {info.get('downloaded_at')}")
+        else:
+            print(f"{symbol}: NON SCARICATO - {(info or {}).get('error', 'errore non dichiarato')}")
+    status = instrument_status()
+    for row in status["instruments"]:
+        print(row["symbol"], row["price"], row["last_date"], "vecchio" if row["stale"] else "aggiornato")
+    payload = write_block18()
+    print(f"misura: {payload['window']['start']} -> {payload['window']['end']}")
+    for name, res in payload["full_universe_results"].items():
+        print(name, res.get("total_return_pct"), res.get("max_drawdown_pct"))
+
+
 def profiles_cmd(args: argparse.Namespace) -> None:
     from .profiles import write_profiles
 
@@ -916,6 +935,7 @@ def main(argv: list[str] | None = None) -> None:
     resume_cmd.add_argument("--reason", default="")
 
     sub.add_parser("profiles", help="Block 12: three declared profiles, out of sample")
+    sub.add_parser("extended-universe", help="Block 18: download declared ETF/stock daily data, measure out of sample")
 
     stop_cmd = sub.add_parser("stop", help="stop the paper dry run process")
     stop_cmd.add_argument("--reason", default="")
@@ -995,6 +1015,8 @@ def main(argv: list[str] | None = None) -> None:
         session_start(args)
     elif args.command == "resume":
         session_resume(args)
+    elif args.command == "extended-universe":
+        extended_universe_cmd(args)
     elif args.command == "profiles":
         profiles_cmd(args)
     elif args.command == "stop":

@@ -59,3 +59,18 @@ Detail: .
 A cold, single-run install time on a fast network is not measured — the
 recorded clean-folder runs reused a venv after network failures and say
 so in the README quick-start section.
+
+
+## Extended-universe (ETF/stock) limits
+
+Block 18 (2026-12-12) downloaded real daily closes for all 8 declared
+instruments from the free Yahoo Finance chart API (no key); a failed
+symbol would be declared in the manifest and on the dashboard, never
+invented (`tests/test_block18.py`). Not measured: intraday behaviour
+(equity data are daily closes, market hours and US timezone apply — the
+last datum can be one trading day old; beyond 7 days it is flagged stale),
+and the exact close-time alignment across markets (the CSV dates are
+normalized to UTC midnight for alignment, as with the Block 9 universe).
+The cap-0.40 `forward_weights` series is unchanged: the extended view is
+a declared extra factor at weight 0.0 in `decision_score`, used by the
+dashboard and by the Block 18 measure, never a silent switch.
