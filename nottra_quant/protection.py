@@ -27,10 +27,11 @@ see who stopped what and when.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 from dataclasses import asdict, dataclass, field, fields
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -243,6 +244,7 @@ class ProtectionGuard:
         self.state.last_equity = float(equity)
         self._update_breaker()
         self.save()
+        self._flush_breaker_alert()
 
     # -- Block 12: breaker, switches, concentration --------------------------
     def is_enabled(self, limit_name: str) -> bool:
@@ -272,6 +274,7 @@ class ProtectionGuard:
         current = int(self.state.breaker_level or 0)
         if level > current:
             self.state.breaker_level = level
+            self._pending_breaker_alert = (current, level, dd)  # noqa: SLF001
             return
         if level < current:
             # Stay at the higher level until the drawdown is hysteresis
@@ -282,11 +285,35 @@ class ProtectionGuard:
                 dd < thresholds[current] - lim.breaker_hysteresis_pct
             ):
                 current -= 1
+            if current != int(self.state.breaker_level or 0):
+                self._pending_breaker_alert = (int(self.state.breaker_level or 0), current, dd)  # noqa: SLF001
             self.state.breaker_level = current
+
+    def _flush_breaker_alert(self) -> None:
+        info = getattr(self, "_pending_breaker_alert", None)
+        if not info:
+            return
+        self._pending_breaker_alert = None
+        old, new, dd = info
+        if old == new:
+            return
+        labels = {0: "normale", 1: "riduci (stake dimezzato)",
+                  2: "ferma le nuove entrate", 3: "chiudi tutto (kill switch)"}
+        reason = (f"breaker dal livello {old} ({labels.get(old, '?')}) al livello {new} "
+                  f"({labels.get(new, '?')}); drawdown {dd:.2%}")
+        with contextlib.suppress(Exception):
+            from .notify import notify_quiet as _notify
+            _notify("breaker", f"Breaker livello {old} -> {new}", price=None,
+                    reason=reason, now=datetime.now(UTC))
+        if self.log is not None:
+            with contextlib.suppress(Exception):
+                self.log.record_protection(ts=datetime.now(UTC).isoformat(), pair="paper",
+                                           limit="breaker_change", reason=reason)
 
     def breaker_level(self, equity: float) -> int:
         self.state.last_equity = float(equity)
         self._update_breaker()
+        self._flush_breaker_alert()
         return int(self.state.breaker_level or 0)
 
     def concentration_block(
@@ -329,6 +356,11 @@ class ProtectionGuard:
         self.state.halt_reason = reason
         self.state.halt_ts = parse_ts(now).isoformat()
         self.save()
+        with contextlib.suppress(Exception):
+            from .notify import notify_quiet as _notify
+            _nlabels = {"kill_switch": "Kill switch scattato: tutto fermo"}
+            _notify("protection", _nlabels.get(limit, f"Protezione scattata: {limit}"),
+                    price=None, reason=reason, now=parse_ts(now))
 
     def resume(self, now: datetime | None = None, note: str = "") -> str:
         """Clear the kill switch and rebase the peak on the current equity.
@@ -458,6 +490,9 @@ class ProtectionGuard:
             self.save()
             if self.log is not None:
                 self.log.record_protection(ts=now, pair="paper", limit="daily_loss", reason=reason)
+            with contextlib.suppress(Exception):
+                from .notify import notify_quiet as _notify
+                _notify("protection", "Protezione scattata: perdita giornaliera", price=None, reason=reason, now=parse_ts(now))
             return Block("daily_loss", reason)
         if open_positions >= self.limits.max_open_positions:
             return Block(

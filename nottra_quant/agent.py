@@ -538,24 +538,23 @@ def decision_score(
     regime_label: str | None = None,
     sentiment_score: float | None = None,
     news_available: bool = False,
+    news_source: str | None = None,
+    news_fetched_at: str | None = None,
     risk_parity_weight: float | None = None,
+    risk_parity_source: str | None = None,
     signals: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Block 12 D18: ONE declared score, factors shown per decision.
+    """Block 12 D18 / Block 13 A: one score, real factors with source+time.
 
-    Score in [-1, +1]. Weights (declared here, frozen for this block):
-    regime 0.35 (calmo +0.35, instabile -0.35), sentiment/news 0.25
-    (the sentiment score when present, else Fear & Greed through context,
-    else 0 with ``available=False``), risk parity 0.25 (the frozen-pool
-    weight mapped weight*2-1, clamped), signals 0.15 (consensus share).
-    A factor that is not measured weighs 0 and is declared as such; the
-    score is descriptive: it never claims to predict the future.
+    Score in [-1,+1]. Regime .35, sentiment/news .25, risk parity .25,
+    signals .15. Missing factor weighs 0 and is declared; never blocks.
+    Descriptive only; it never claims to predict the future.
     """
     factors: list[dict[str, Any]] = []
     if regime_label is None:
         factors.append({"name": "regime", "value": None, "weight": 0.35,
                         "contribution": 0.0, "available": False,
-                        "note": "non misurato: regime non disponibile"})
+                        "note": "non disponibile: regime non disponibile"})
     else:
         value = 1.0 if str(regime_label).lower().startswith("calm") or str(regime_label) == "calmo" else -1.0
         factors.append({"name": "regime", "value": value, "weight": 0.35,
@@ -564,42 +563,42 @@ def decision_score(
     if sentiment_score is None:
         factors.append({"name": "sentiment_news", "value": None, "weight": 0.25,
                         "contribution": 0.0, "available": False,
-                        "note": "non misurato: sentiment/news non disponibile"})
+                        "source": None, "fetched_at": news_fetched_at,
+                        "note": "non disponibile: news RSS e Fear & Greed non disponibili"})
     else:
         value = max(-1.0, min(1.0, float(sentiment_score)))
-        note = "news disponibili" if news_available else "solo Fear & Greed (news non disponibili)"
+        note = (f"news RSS disponibili ({news_source or 'fonte RSS'}), raccolta {news_fetched_at or 'ora non dichiarata'}"
+                if news_available else "solo Fear & Greed (news RSS non disponibili)")
         factors.append({"name": "sentiment_news", "value": round(value, 4), "weight": 0.25,
                         "contribution": round(0.25 * value, 4), "available": True,
-                        "note": note})
+                        "source": news_source, "fetched_at": news_fetched_at, "note": note})
     if risk_parity_weight is None:
         factors.append({"name": "risk_parity", "value": None, "weight": 0.25,
-                        "contribution": 0.0, "available": False,
-                        "note": "non misurato: peso risk parity non calcolato"})
+                        "contribution": 0.0, "available": False, "source": risk_parity_source,
+                        "note": "non disponibile: peso risk parity non calcolato dai dati del paper"})
     else:
         value = max(-1.0, min(1.0, float(risk_parity_weight) * 2.0 - 1.0))
         factors.append({"name": "risk_parity", "value": round(value, 4), "weight": 0.25,
                         "contribution": round(0.25 * value, 4), "available": True,
+                        "source": risk_parity_source,
                         "note": f"peso {float(risk_parity_weight):.4f}"})
     sig = signals or {}
     measured = [v for v in sig.values() if v is not None]
     if not measured:
         factors.append({"name": "signals", "value": None, "weight": 0.15,
                         "contribution": 0.0, "available": False,
-                        "note": "non misurato: nessun segnale"})
+                        "note": "non disponibile: nessun segnale"})
     else:
         share = sum(1 for v in measured if v is True) / len(measured)
         value = share * 2.0 - 1.0
         factors.append({"name": "signals", "value": round(value, 4), "weight": 0.15,
                         "contribution": round(0.15 * value, 4), "available": True,
                         "note": f"{sum(1 for v in measured if v is True)}/{len(measured)} segnali favorevoli"})
-    total = round(sum(f["contribution"] for f in factors), 4)
-    return {
-        "score": max(-1.0, min(1.0, total)),
-        "factors": factors,
-        "available_factors": sum(1 for f in factors if f["available"]),
-        "note": ("punteggio descrittivo delle condizioni misurate ora; "
-                 "non prevede il futuro e non è una promessa di rendimento"),
-    }
+    return {"score": max(-1.0, min(1.0, round(sum(f["contribution"] for f in factors), 4))),
+            "factors": factors,
+            "available_factors": sum(1 for f in factors if f["available"]),
+            "note": ("punteggio descrittivo delle condizioni misurate ora; "
+                     "non prevede il futuro e non è una promessa di rendimento")}
 
 
 def decide_action(
@@ -799,6 +798,8 @@ def propose(
     memory: dict[str, Any] | None = None,
     fear_greed: dict[str, Any] | None = None,
     funding: dict[str, Any] | None = None,
+    sentiment_payload: dict[str, Any] | None = None,
+    risk_parity_prices: Any = None,
     price: float | None = None,
     broker_state_path: Path | str = AGENT_STATE,
     proposals_path: Path | str = PROPOSALS_DB,
@@ -922,14 +923,64 @@ def propose(
     except Exception:  # noqa: BLE001 - a missing factor is declared, not fatal
         summary = {"available": False}
     fg_value = _num((fg or {}).get("value")) if isinstance(fg, dict) else None
+    # Block 13 A1/A2: real news factor (RSS) and real risk-parity weight,
+    # measured in this cycle from the same data the paper uses. A factor
+    # that cannot be measured stays declared-unavailable; it never blocks.
+    news_available = False
+    news_source: str | None = None
+    news_fetched_at: str | None = None
     sentiment_val = None
-    if fg_value is not None:
+    payload = sentiment_payload
+    if payload is None:
+        try:
+            from .sentiment import current_sentiment
+            payload = current_sentiment(now=stamp, use_cache=True)
+        except Exception:  # noqa: BLE001 - declared in the score, never fatal
+            payload = None
+    if isinstance(payload, dict):
+        news_fetched_at = str(payload.get("news_fetched_at") or "") or stamp.isoformat()
+        parts = payload.get("news") or {}
+        items_count = parts.get("items_24h")
+        errors = payload.get("news_errors") or {}
+        if parts.get("component") is not None:
+            news_available = True
+            sources = sorted({str(i.get("source")) for i in (payload.get("items") or []) if i.get("source")})
+            news_source = ", ".join(sources) or "RSS CoinDesk/Cointelegraph"
+        elif items_count:
+            news_source = "RSS (titoli senza data utilizzabile)"
+        if payload.get("score") is not None:
+            sentiment_val = max(-1.0, min(1.0, float(payload["score"])))
+            if "news" not in (payload.get("components_used") or []):
+                news_available = False
+        elif errors:
+            news_source = f"RSS non disponibile: {sorted(errors)[:2]}"
+    if sentiment_val is None and fg_value is not None:
         sentiment_val = max(-1.0, min(1.0, (float(fg_value) - 50.0) / 50.0))
+    rp_weight: float | None = None
+    rp_source: str | None = None
+    try:
+        from .multiasset import ALL_ASSETS
+        from .multiasset import load_prices as _load_prices
+        from .multiasset_risk import forward_weights as _fw
+        prices_frame = risk_parity_prices if risk_parity_prices is not None else _load_prices()
+        if prices_frame is not None and len(prices_frame):
+            day = prices_frame.index.max()
+            weights = _fw(prices_frame, day)
+            asset = "BTC" if "BTC" in getattr(prices_frame, "columns", []) else None
+            rp_source = f"risk parity congelata MA200/cap 0.40 su dati paper al {day} ({', '.join(ALL_ASSETS)})"
+            rp_weight = float(weights.get(asset, 0.0)) if asset else None
+            if rp_weight is None:
+                rp_source = f"asset BTC assente dai dati paper al {day}"
+    except Exception:  # noqa: BLE001 - declared, never fatal
+        rp_weight, rp_source = None, "non disponibile: dati paper assenti o calcolo fallito"
     proposal.decision_score = decision_score(
         regime_label=summary.get("label") if summary.get("available") else None,
         sentiment_score=sentiment_val,
-        news_available=False,
-        risk_parity_weight=None,
+        news_available=news_available,
+        news_source=news_source,
+        news_fetched_at=news_fetched_at,
+        risk_parity_weight=rp_weight,
+        risk_parity_source=rp_source,
         signals={k: (None if v is None else bool(v)) for k, v in signals.items()},
     )
     log = ProposalLog(proposals_path)
@@ -1015,6 +1066,19 @@ def execute_approved(
             ok, detail, pct, absolute, outcome = True, "no action to execute", None, None, None
         if ok and proposal.action in ("open", "close", "reduce"):
             broker.save()
+            # Block 13 B4: true phone alert for a real paper execution.
+            with contextlib.suppress(Exception):
+                from .notify import notify_quiet as _notify
+                _labels = {"open": "Aperta posizione paper", "close": "Chiusa posizione paper",
+                           "reduce": "Ridotta posizione paper"}
+                _notify(proposal.action, _labels.get(proposal.action, proposal.action),
+                        price=proposal.price,
+                        reason=f"{proposal.strategy}: {detail}", now=stamp)
+        elif not ok and proposal.action in ("open", "close", "reduce"):
+            with contextlib.suppress(Exception):
+                from .notify import notify_quiet as _notify
+                _notify("protection", f"Esecuzione paper fallita ({proposal.action})",
+                        price=proposal.price, reason=detail, now=stamp)
         if proposal.action == "close" and ok:
             save_memory_entry(
                 {

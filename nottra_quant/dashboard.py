@@ -1290,6 +1290,14 @@ PAGE = """<!doctype html>
     <div id="activity">...</div>
   </section>
   <section>
+    <h2>Avvisi</h2>
+    <div id="avvisi">...</div>
+  </section>
+  <section>
+    <h2>Registro forward</h2>
+    <div id="forward-status">...</div>
+  </section>
+  <section>
     <h2>Come funziona</h2>
     <div id="come-funziona">
       <p><strong> Cosa fa l'agente.</strong> Ogni ciclo legge prezzi e contesto, propone al massimo un'operazione paper (apri, chiudi, riduci o niente) e la proposta passa tre filtri: limiti di rischio, strategia attiva, consenso dei segnali. Nessuna proposta si esegue da sola: serve l'approvazione di una persona.</p>
@@ -2010,13 +2018,45 @@ async function loadProtectionSwitches() {
     const p = (await getJson("/api/protection-switches")).body;
     host.innerHTML = "<div>protezioni: " + (p.switches || []).map(function (x) {
       return esc(x.name) + " " + (x.on ? "attiva" : "SPENTA") +
-        " <button onclick='toggleProtection(\"" + esc(x.name) + "\", " + (!x.on) + ")'>" + (x.on ? "spegni" : "accendi") + "</button>";
+        " <button data-protection=\'" + esc(x.name) + "\' data-on=\'" + (!x.on) + "\'>" + (x.on ? "spegni" : "accendi") + "</button>";
     }).join(" - ") + "</div>";
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function toggleProtection(name, on) {
   try { await postJson("/api/protection-switch", {name: name, on: on}); } catch (err) { /* shown below */ }
   loadProtectionSwitches();
+}
+document.addEventListener("click", function (event) {
+  const btn = event.target && event.target.closest ? event.target.closest("[data-protection]") : null;
+  if (btn) toggleProtection(btn.getAttribute("data-protection"), btn.getAttribute("data-on") === "true");
+});
+async function loadAvvisi() {
+  const host = document.getElementById("avvisi"); if (!host) return;
+  try {
+    const a = (await getJson("/api/notifications")).body;
+    const rows = (a.notifications || []).map(function (n) {
+      const esito = n.delivered ? "inviato" : "avviso non inviato";
+      return "<tr><td>" + esc(String(n.ts || "").slice(0, 19)) + "</td><td>" + esc(n.kind || "") +
+        "</td><td>" + esc(n.what || "") + "</td><td>" + esc(esito) + "</td><td>" +
+        esc(n.price == null ? "prezzo non disponibile" : n.price) + "</td><td>" + esc(n.reason || "") + "</td></tr>";
+    }).join("");
+    host.innerHTML = (a.notifications && a.notifications.length)
+      ? "<table><thead><tr><th>ora</th><th>tipo</th><th>cosa</th><th>esito</th><th>prezzo</th><th>motivo</th></tr></thead><tbody>" + rows + "</tbody></table>"
+      : "<div>nessun avviso nel registro locale (prova: nottra-quant notify-test)</div>";
+    host.innerHTML += "<div class='muted'>mezzo: ntfy.sh pubblico, argomento " + esc(a.topic || "") +
+      " — se ntfy non risponde l'evento resta in " + esc(a.url ? "" : "") + "reports/notifications.jsonl con esito 'avviso non inviato'</div>";
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
+async function loadForward() {
+  const host = document.getElementById("forward-status"); if (!host) return;
+  try {
+    const f = (await getJson("/api/forward")).body;
+    host.innerHTML = f.available
+      ? "<div>ultimo punto forward: <strong>" + esc(f.last_date) + "</strong> (punti: " + esc(f.points) +
+        ", età: " + esc(f.age_days) + " giorni)</div>" +
+        (f.stale ? "<div class='bad'>" + esc(f.warning || "") + " — esegui: nottra-quant forward-paper</div>" : "<div class='ok'>punto recente</div>")
+      : "<div class='bad'>" + esc(f.warning || "nessun punto forward") + " — esegui: nottra-quant forward-paper</div>";
+  } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function loadStatoChart() {
   const canvas = document.getElementById("stato-chart"); if (!canvas) return;
@@ -2045,8 +2085,8 @@ async function loadStatoChart() {
       (live.stale_note ? " - " + live.stale_note : "") + (live.price && live.price.source ? " - fonte prezzo: " + live.price.source : "");
   } catch (err) { /* chart stays empty rather than inventing a curve */ }
 }
-refresh(); loadStato(); loadActivity(); loadStatoChart(); loadProtectionSwitches();
-setInterval(function () { refresh(); loadStato(); loadActivity(); loadStatoChart(); }, 5000);
+refresh(); loadStato(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAvvisi(); loadForward();
+setInterval(function () { refresh(); loadStato(); loadActivity(); loadStatoChart(); loadAvvisi(); loadForward(); }, 5000);
 </script>
 </body>
 </html>
@@ -2173,6 +2213,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             elif path == "/api/live-ticks":
                 feed = getattr(self.server, "live_feed", None)
                 self._json(200, live_ticks(feed))
+            elif path == "/api/notifications":
+                from .notify import load_notifications as _ln
+                self._json(200, _ln())
+            elif path == "/api/forward":
+                from .forward import forward_status as _fs
+                self._json(200, _fs())
             elif path == "/api/protection-switches":
                 guard = ProtectionGuard(load_limits(PROTECTION_CONFIG), PROTECTION_STATE)
                 disabled = list(guard.state.disabled_limits or [])

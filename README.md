@@ -83,7 +83,8 @@ Useful commands:
 | `nottra-quant walkforward` | the honest walk-forward study |
 | `nottra-quant multiasset` | Block 9: multi-asset trend vs BTC buy & hold |
 | `nottra-quant multiasset-risk` | Block 10: risk-first variants, walk-forward, bootstrap |
-| `nottra-quant forward-paper` | Block 11: frozen risk parity in forward paper trading; one daily JSONL line in `reports/block11_forward.jsonl`, monthly rebalance |
+| `nottra-quant forward-paper` | Block 11/13: frozen risk parity in forward paper trading; one daily JSONL line in `reports/block11_forward.jsonl` (date, weights, asset prices, equity), monthly rebalance, anti-duplicate per day |
+| `nottra-quant notify-test` | Block 13: send a test phone alert via public ntfy.sh (no account/key), measure POST + arrival time; the event always stays in `reports/notifications.jsonl` |
 | `nottra-quant strategies` | the strategy lab behind the dashboard switches |
 | `nottra-quant live-feed` | watch the live websocket feed for a few seconds |
 
@@ -241,6 +242,15 @@ true Start/Pause/Resume/Emergency-stop controls and one switch per
 protection. One decision score joins regime, news, sentiment and risk
 parity; it describes conditions now and never claims to predict the future.
 No return is promised.
+
+## Cosa fa / cosa non fa / cosa non è ancora misurato (Block 13)
+
+| Cosa fa | Cosa non fa | Cosa non è ancora misurato |
+| --- | --- | --- |
+| Punteggio di decisione con fattore news RSS vero (fonte CoinDesk/Cointelegraph + ora) e fattore risk parity vero dai dati del paper; fattore mancante dichiarato "non disponibile", mai bloccante | Non fa trading reale, non usa chiavi exchange, non promette rendimenti, non dice di prevedere il futuro; le protezioni possono solo fermare o ridurre, mai aprire | Se il feed RSS o i dati risk parity mancano in un ciclo, il fattore resta dichiarato non disponibile (comportamento voluto, misurato nei test) |
+| Avvisi sul telefono via ntfy.sh pubblico (argomento `nottra-quant-ahsen-alerts-9f3k2`, no account/chiave) su aperture/chiusure paper, protezioni scattate e cambi di livello del breaker; ogni evento resta in `reports/notifications.jsonl` con esito inviato/non inviato | Non lascia mai perdere un evento in silenzio: se ntfy non risponde la dashboard scrive "avviso non inviato" | L'arrivo sul telefono dipende dalla rete e dall'app ntfy: `notify-test` misura POST e arrivo via flusso pubblico quando possibile; senza app installata l'arrivo non è misurabile da qui |
+| Registro forward giornaliero automatico: `nottra-quant forward-paper` (data, pesi, prezzi asset, patrimonio, anti-duplicato del giorno) + attività pianificata Windows `NottraQuant-ForwardDaily` creata da `scripts/register_forward_task.ps1` (08:05, verifica con `Get-ScheduledTask`) | Non è un servizio cloud: gira solo sul PC locale quando è acceso/in standby con StartWhenAvailable | Su questo PC l'attività è stata creata e verificata con `Get-ScheduledTask`; esecuzioni future non ancora osservate (il primo punto automatico sarà dopo la prossima esecuzione delle 08:05) |
+| Dashboard: pannelli **Avvisi** (ultimi avvisi, esito, ora) e **Registro forward** (ultimo punto; avviso se >2 giorni) | La dashboard resta su 127.0.0.1, sola lettura senza token | Screenshot del pannello Avvisi in `docs/dashboard-block13-avvisi.png` (da server reale locale) |
 
 ## Architecture
 

@@ -277,9 +277,27 @@ def forward_paper_cmd(args: argparse.Namespace) -> None:
     from .forward import LOG, STATE, record_once
 
     row = record_once(Path(args.log) if args.log else LOG, Path(args.state) if args.state else STATE)
-    print(f"forward date: {row['date']} value: {row['portfolio_value']} rebalance: {row['rebalance']}")
+    if row.get("duplicate"):
+        print(f"forward date: {row['date']} gia registrato (nessun duplicato) value: {row['portfolio_value']}")
+    else:
+        print(f"forward date: {row['date']} value: {row['portfolio_value']} rebalance: {row['rebalance']}")
     print(f"weights: {row['weights']}")
+    print(f"asset_prices: {row.get('asset_prices')}")
     print(f"log: {args.log or LOG}")
+
+
+def notify_test_cmd(args: argparse.Namespace) -> None:
+    from .notify import LOG as NLOG
+    from .notify import send_test
+
+    result = send_test(log_path=Path(args.log) if args.log else NLOG)
+    print(f"notify-test: consegnato={result['delivered']} dettaglio: {result['detail']}")
+    print(f"topic: {result['topic']} url: {result['url']}")
+    print(f"tempo POST: {result['post_seconds']}s")
+    print(f"tempo evento->arrivo (misurato via flusso ntfy): {result['arrival_seconds']}")
+    print(f"{result['arrival_note']}")
+    print(f"messaggio: {result['message']}")
+    print(f"registro: {args.log or NLOG} (l'evento resta qui anche se ntfy non risponde)")
 
 
 def multiasset_risk_cmd(args: argparse.Namespace) -> None:
@@ -784,6 +802,8 @@ def main(argv: list[str] | None = None) -> None:
     live_measure.add_argument("--url", default="wss://ws-feed.exchange.coinbase.com")
     sent_cmd = sub.add_parser("sentiment", help="print the declared news + Fear & Greed score")
     sent_cmd.add_argument("--json", action="store_true")
+    notify_cmd = sub.add_parser("notify-test", help="Block 13: send a test phone alert via public ntfy.sh and measure arrival time")
+    notify_cmd.add_argument("--log", default="")
 
     dash = sub.add_parser("dashboard", help="local dashboard on 127.0.0.1")
     dash.add_argument("--host", default="127.0.0.1")
@@ -941,6 +961,8 @@ def main(argv: list[str] | None = None) -> None:
         live_measure_cmd(args)
     elif args.command == "sentiment":
         sentiment_cmd(args)
+    elif args.command == "notify-test":
+        notify_test_cmd(args)
     elif args.command == "report":
         report(args)
     elif args.command == "paper-cycle":

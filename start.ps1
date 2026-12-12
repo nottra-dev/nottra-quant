@@ -39,8 +39,13 @@ if (-not $pythonCmd -and (Get-Command python -ErrorAction SilentlyContinue)) {
 if (-not $pythonCmd) {
     Die "no Python found. Install Python 3.13 from python.org (tick 'Add python.exe to PATH'), then re-run .\start.ps1"
 }
-# version probe (works for both @("py","-3.13") and @("python"))
-$version = & $pythonCmd -c "import sys; print(str(sys.version_info.major) + '.' + str(sys.version_info.minor))"
+# version probe: $pythonCmd is an array like @("py","-3.13") or @("python")
+function Invoke-Python {
+    param([string[]]$Prefix, [string[]]$Rest)
+    if ($Prefix.Count -gt 1) { & $Prefix[0] $Prefix[1..($Prefix.Count-1)] @Rest }
+    else { & $Prefix[0] @Rest }
+}
+$version = (Invoke-Python $pythonCmd @("-c", "import sys; print(str(sys.version_info.major) + '.' + str(sys.version_info.minor))"))
 if ($LASTEXITCODE -ne 0) { Die "could not run Python. Install Python 3.13 from python.org and re-run." }
 $parts = $version.Trim().Split(".")
 $major = [int]$parts[0]; $minor = [int]$parts[1]
@@ -51,7 +56,7 @@ Write-Host "    using Python $version"
 
 Say "Creating the virtual environment (.venv)"
 if (-not (Test-Path -LiteralPath ".venv\Scripts\python.exe")) {
-    & $pythonCmd -m venv .venv
+    Invoke-Python $pythonCmd @("-m", "venv", ".venv")
     if ($LASTEXITCODE -ne 0) { Die "could not create .venv. Install Python 3.13 and re-run." }
 }
 $py = ".venv\Scripts\python.exe"

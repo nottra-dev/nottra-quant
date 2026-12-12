@@ -1,6 +1,6 @@
 # Block 10: risk first, return per unit of risk
 
-- generated: 2026-12-12T12:34:11.734782+00:00
+- generated: 2026-12-12T15:49:37.169061+00:00
 - window: 2019-09-30 to 2026-12-12 (monthly points)
 - base: MA200, monthly, cost 0.15% per side on every weight change, no lookahead
 - bootstrap: 1000 resamples of monthly returns, seed 20261212, 95% interval

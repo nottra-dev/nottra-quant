@@ -31,9 +31,46 @@ def _last_weights(path: Path) -> dict[str, float]:
     return last
 
 
+def _existing_dates(path: Path) -> set[str]:
+    if not path.exists():
+        return set()
+    out: set[str] = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            try:
+                out.add(str(json.loads(line).get("date")))
+            except ValueError:
+                continue
+    return out
+
+
+def forward_status(log_path: Path = LOG) -> dict[str, Any]:
+    """Last forward point + staleness warning (>2 days), for the dashboard."""
+    dates = sorted(_existing_dates(Path(log_path)))
+    if not dates:
+        return {"available": False, "last_date": None, "points": 0,
+                "stale": True, "warning": "nessun punto forward registrato"}
+    last = dates[-1]
+    try:
+        age = (datetime.now(UTC).date() - datetime.fromisoformat(last).date()).days
+    except ValueError:
+        age = None
+    stale = age is None or age > 2
+    return {"available": True, "last_date": last, "points": len(dates),
+            "age_days": age, "stale": stale,
+            "warning": (f"ultimo punto forward del {last}: sono passati {age} giorni (>2)" if stale else "")}
+
+
 def record_once(log_path: Path = LOG, state_path: Path = STATE) -> dict[str, Any]:
     prices = load_prices()
     day = prices.index.max()
+    date_str = str(day.date())
+    # Block 13 C8: anti-duplicate for the same day.
+    if date_str in _existing_dates(Path(log_path)):
+        rows = [json.loads(line) for line in Path(log_path).read_text(encoding="utf-8").splitlines()
+                if line.strip()]
+        existing = next(r for r in reversed(rows) if r.get("date") == date_str)
+        return {**existing, "duplicate": True}
     weights = forward_weights(prices, day)
     prev = _last_weights(log_path)
     value = START_EQUITY
@@ -44,11 +81,18 @@ def record_once(log_path: Path = LOG, state_path: Path = STATE) -> dict[str, Any
             value = START_EQUITY
     # Daily mark-to-market from previous weights' closes is applied by the
     # caller loop in run_daily; a single record is the starting point.
-    date_str = str(day.date())
+    asset_prices = {}
+    for col in prices.columns:
+        try:
+            v = prices.loc[day, col]
+            asset_prices[str(col)] = None if v is None or (isinstance(v, float) and v != v) else round(float(v), 8)
+        except Exception:  # noqa: BLE001 - missing price stays declared
+            asset_prices[str(col)] = None
     row = {
         "date": date_str,
         "recorded_at": datetime.now(UTC).isoformat(),
         "weights": {k: round(v, 8) for k, v in sorted(weights.items())},
+        "asset_prices": asset_prices,
         "portfolio_value": round(value, 8),
         "equity": round(value, 8),
         "cash_weight": round(1.0 - sum(weights.values()), 8),

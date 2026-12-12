@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -365,6 +366,10 @@ def test_context_note_reads_the_verdict_line(tmp_path):
 
 
 def test_token_file_is_created_with_mode_600(tmp_path, monkeypatch):
+    # POSIX permission bits exist only on POSIX; Windows reports 0o666-ish
+    # modes regardless of chmod, so the bit check is skipped there.
+    if sys.platform.startswith("win"):
+        pytest.skip("POSIX file modes are not available on Windows")
     target = tmp_path / "dashboard_token.txt"
     monkeypatch.setattr(dashboard.tokenstore, "TOKEN_PATH", target)
     token = dashboard.tokenstore.ensure_token()

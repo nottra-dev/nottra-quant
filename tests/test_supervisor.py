@@ -43,14 +43,24 @@ def sleeper(tmp_path):
 
 def kill_recorded(tmp_path, pid_rel: str = "dryrun.pid") -> None:
     pid = int((tmp_path / pid_rel).read_text(encoding="utf-8").strip())
-    os.kill(pid, 9)
+    if sys.platform.startswith("win"):
+        # os.kill(pid, 9) is a no-op for a foreign process on Windows;
+        # taskkill /F actually terminates it.
+        subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True, check=False)  # noqa: S603 - pid read from the test pid file
+    else:
+        os.kill(pid, 9)
     deadline = time.time() + 10
     while session.is_running(pid):
         # A zombie still answers os.kill(pid, 0). Reap it when it is ours.
         try:
-            done, _ = os.waitpid(pid, os.WNOHANG)
-            if done == pid:
-                return
+            if sys.platform.startswith("win"):
+                # Windows has no waitpid/WNOHANG; child.kill() in the
+                # fixture teardown reaps the process instead.
+                pass
+            else:
+                done, _ = os.waitpid(pid, os.WNOHANG)
+                if done == pid:
+                    return
         except ChildProcessError:
             pass
         if time.time() > deadline:

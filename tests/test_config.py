@@ -5,6 +5,11 @@ from pathlib import Path
 
 import pytest
 
+strategy_base = pytest.importorskip(
+    "nottra_quant.strategy_base",
+    reason="freqtrade not importable on this platform (DLL blocked)")
+NottraStrategy = strategy_base.NottraStrategy
+
 ROOT = Path(__file__).resolve().parents[1]
 
 

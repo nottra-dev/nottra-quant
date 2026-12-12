@@ -1,6 +1,6 @@
 # Block 9: multi-asset trend following, same window, honest costs
 
-- generated: 2026-12-12T12:24:36.370675+00:00
+- generated: 2026-12-12T15:50:50.564620+00:00
 - window: 2019-09-30 to 2026-12-12 (monthly rebalance points)
 - base: MA200, monthly, cost 0.15% per side on every weight change
 - signal at each rebalance day uses only data up to that day (no lookahead)

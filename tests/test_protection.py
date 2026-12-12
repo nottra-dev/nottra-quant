@@ -154,10 +154,15 @@ def test_a_refusal_is_written_to_the_registry(tmp_path):
         block = protection.gate(8_000, NOW + timedelta(hours=1))
         protection.record_block(block, "BTC/USDT", NOW + timedelta(hours=1), 47_000.0)
         events = log.protection_events()
-        assert len(events) == 1
-        assert events[0]["limit_name"] == "kill_switch"
-        assert "drawdown" in events[0]["reason"]
-        assert log.summary()["protection_blocks"] == {"kill_switch": 1}
+        # Block 13 declares every breaker change in the same register, so a
+        # -20% drawdown that halts the system writes two rows: the breaker
+        # jump (0 -> 3, at the kill-switch threshold) via gate(), then the
+        # kill_switch refusal via record_block().
+        by_limit = {event["limit_name"]: event for event in events}
+        assert set(by_limit) == {"breaker_change", "kill_switch"}
+        assert "drawdown" in by_limit["kill_switch"]["reason"]
+        assert log.summary()["protection_blocks"] == {
+            "breaker_change": 1, "kill_switch": 1}
     finally:
         log.close()
 

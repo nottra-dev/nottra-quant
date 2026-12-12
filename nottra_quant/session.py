@@ -67,15 +67,48 @@ def _pid(path: Path) -> int | None:
         return None
 
 
+def _windows_is_running(pid: int) -> bool | None:
+    """Windows liveness via exit code; None when the check is unavailable.
+
+    ``os.kill(pid, 0)`` succeeds even for a dead-but-unreaped child on
+    Windows, so it cannot be trusted there. ``GetExitCodeProcess`` returns
+    STILL_ACTIVE (259) only while the process runs; a finished child
+    reports its real exit code, and a missing pid fails OpenProcess.
+    """
+    try:
+        import ctypes  # noqa: PLC0415 - Windows-only, kept local
+
+        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            return None
+        try:
+            code = ctypes.c_ulong(0)
+            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
+                return None
+            return code.value == 259  # STILL_ACTIVE
+        finally:
+            kernel32.CloseHandle(handle)
+    except Exception:  # noqa: BLE001 - never let a liveness probe crash callers
+        return None
+
+
 def is_running(pid: int | None) -> bool:
     if not pid:
         return False
+    if sys.platform.startswith("win"):
+        checked = _windows_is_running(int(pid))
+        if checked is not None:
+            return checked
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
     except PermissionError:
         return True
+    except OSError:
+        # Windows raises WinError 87 for a pid that no longer exists.
+        return False
     return True
 
 
