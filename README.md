@@ -96,6 +96,31 @@ Dashboard: "Universo esteso (ETF e azioni)" section with last-close price,
 last-data date and state (aggiornato/vecchio/non disponibile); API
 `/api/extended-universe`. Command: `nottra-quant extended-universe`.
 
+## Learning Block 19 (walk-forward: does the agent learn?)
+
+Honest walk-forward on the Block 18 full universe (17 instruments), same
+data, same 0.15%/side costs. Declared before the measure in
+`reports/block19-preregistration.md`: 12 candidates (MA 100/150/200/250 x
+cap none/40%), 12-month estimation, 3-month test, step 3 months. The
+parameter is picked only on the past (highest estimation Sharpe); test
+data never enter the fit (verified by `tests/test_block19.py`).
+**Result: walk-forward does NOT beat the fixed parameters, so it is not
+activated** — the agent keeps MA200 with the 40% cap. The paper switch
+`configs/walkforward_switch.json` is `enabled: false` with the reason;
+the stability rule (pooled Sharpe above fixed AND a majority of folds
+won) was not met: 0 of 24 folds won, pooled Sharpe edge -0.1002.
+Detail: `reports/block19-walkforward.md`; per-fold register:
+`reports/block19-register.md` (chosen parameters, plain-Italian reason,
+test result). Dashboard: "Apprendimento walk-forward" section, API
+`/api/block19`, screenshot `docs/dashboard-apprendimento.png`. Command:
+`nottra-quant walkforward19`. No promise of return.
+
+| Row | Return | Max DD | Worst month | Sharpe | Operations |
+| --- | --- | --- | --- | --- | --- |
+| Fixed parameters (MA200, cap 40%) | +49.92% | -20.68% | -7.92% | 0.85 | 766 |
+| Walk-forward (recalibrated) | +42.64% | -23.29% | -7.86% | 0.75 | 793 |
+| No trading (cash) | 0.00% | 0.00% | 0.00% | not measured | 0 |
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |
@@ -105,7 +130,7 @@ last-data date and state (aggiornato/vecchio/non disponibile); API
 | Risk parity, inverse volatility (Block 10) | +267.01%, Sharpe 0.92, max drawdown -28.38% — below the 80% return floor, stays in the laboratory |
 | Profiles out of sample, second half (`reports/block12-profiles.md`) | Prudent +81.11% / Sharpe 0.93 / DD -24.27%; Balanced +70.16% / 0.90 / -20.79%; Aggressive +116.37% / 0.90 / -32.71% |
 | Aggressive with the circuit breaker | Max loss 19.22% instead of 32.71% over the same worst stretch — measured, not promised |
-| Test suite, last local `ci` run | 314 passed, 2 skipped, coverage 80.55% (80% gate) |
+| Test suite, last local `ci` run | see Block 19 commit (suite + coverage gate 80%) |
 
 No strategy beats buy-and-hold on raw return after costs. Full tables are
 in "Measured results" below.

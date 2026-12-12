@@ -74,3 +74,17 @@ normalized to UTC midnight for alignment, as with the Block 9 universe).
 The cap-0.40 `forward_weights` series is unchanged: the extended view is
 a declared extra factor at weight 0.0 in `decision_score`, used by the
 dashboard and by the Block 18 measure, never a silent switch.
+
+## Walk-forward learning (Block 19)
+
+Block 19 (2026-12-12) measured rolling walk-forward (12-month estimation,
+3-month test) on the Block 18 full universe with the pre-declared grid
+(MA 100/150/200/250 x cap none/40%) and costs 0.15%/side. Result: it does
+not beat the fixed parameters (0 of 24 folds won on per-fold Sharpe;
+pooled Sharpe 0.75 versus 0.85 fixed), so it is not activated in paper
+(`enabled: false` in `configs/walkforward_switch.json`, reason inside).
+This measurement says nothing about the future: a different universe, a
+different grid or a future period can give a different answer, and the
+declared tie-breaking and stability rule are part of the method, not a
+proof of optimality. Not measured: whether recalibration with live paper
+decisions (rather than this offline replay) would behave the same.

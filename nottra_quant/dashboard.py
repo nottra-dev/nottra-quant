@@ -1331,6 +1331,10 @@ PAGE = """<!doctype html>
     <h2>Universo esteso (ETF e azioni)</h2>
     <div id="ext-universe">...</div>
   </section>
+  <section id="apprendimento">
+    <h2>Apprendimento walk-forward (Block 19)</h2>
+    <div id="wf-register">...</div>
+  </section>
   <section id="salute">
     <h2>Salute sistema</h2>
     <div id="sys-health">...</div>
@@ -1634,6 +1638,34 @@ async function loadExtUniverse() {
       " Fonte: " + esc(data.source || "") + ". Lettura: " + esc(data.read_at || "") + "</p>";
   } catch (e) { host.textContent = "Universo esteso non disponibile: " + e.message; }
 }
+async function loadWfRegister() {
+  const host = document.getElementById("wf-register"); if (!host) return;
+  try {
+    const data = (await getJson("/api/block19")).body;
+    const fmtP = function (v) { return (v === null || v === undefined) ? "non misurato" : v.toFixed(2) + "%"; };
+    const fmtN = function (v) { return (v === null || v === undefined) ? "non misurato" : v.toFixed(2); };
+    const stato = data.available ? [(data.walkforward_active ? "walk-forward ATTIVO" : "walk-forward SPENTO (parametri fissi)")].join("") : "non disponibile";
+    const res = data.results || {};
+    const lines = [];
+    if (data.available) {
+      const rF = res.fixed || {}, rW = res.walkforward || {}, rC = res.cash || {};
+      lines.push("<table><thead><tr><th>Riga</th><th>Rendimento</th><th>Drawdown max</th><th>Peggior mese</th><th>Sharpe</th><th>Operazioni</th></tr></thead><tbody>");
+      lines.push("<tr><td>Parametri fissi</td><td>" + fmtP(rF.total_return_pct) + "</td><td>" + fmtP(rF.max_drawdown_pct) + "</td><td>" + fmtP(rF.worst_month_pct) + "</td><td>" + fmtN(rF.sharpe) + "</td><td>" + (rF.operations ?? "non misurato") + "</td></tr>");
+      lines.push("<tr><td>Walk-forward</td><td>" + fmtP(rW.total_return_pct) + "</td><td>" + fmtP(rW.max_drawdown_pct) + "</td><td>" + fmtP(rW.worst_month_pct) + "</td><td>" + fmtN(rW.sharpe) + "</td><td>" + (rW.operations ?? "non misurato") + "</td></tr>");
+      lines.push("<tr><td>Nessuna operazione (cassa)</td><td>" + fmtP(rC.total_return_pct) + "</td><td>" + fmtP(rC.max_drawdown_pct) + "</td><td>" + fmtP(rC.worst_month_pct) + "</td><td>" + fmtN(rC.sharpe) + "</td><td>" + (rC.operations ?? "non misurato") + "</td></tr>");
+      lines.push("</tbody></table>");
+      lines.push("<p class='muted'>" + esc(stato) + " — finestre vinte: " + esc(String(data.beat_folds ?? "non misurato")) + "/" + esc(String(data.folds_total ?? "non misurato")) + ", vantaggio Sharpe: " + esc(String(data.pooled_sharpe_edge ?? "non misurato")) + ". Generato: " + esc(data.generated_at || "") + "</p>");
+    }
+    const rows = (data.folds || []).map(function (f) {
+      const ch = f.chosen || {};
+      const cap = ch.cap === null || ch.cap === undefined ? "nessuno" : Math.round(ch.cap * 100) + "%";
+      return "<tr><td>" + esc(String(f.fold)) + "</td><td>" + esc(f.test_start || "") + " → " + esc(f.test_end || "") + "</td><td>MA " + esc(String(ch.ma_days ?? "")) + "</td><td>" + esc(cap) + "</td><td>" + esc(f.reason_it || "") + "</td><td>" + fmtP((f.test_walkforward || {}).total_return_pct) + "</td></tr>";
+    }).join("");
+    if (rows) lines.push("<table><thead><tr><th>Finestra</th><th>Prova</th><th>Media mobile</th><th>Tetto</th><th>Perché (italiano)</th><th>Risultato prova walk-forward</th></tr></thead><tbody>" + rows + "</tbody></table>");
+    if (!data.available) lines.push("<p class='muted'>" + esc(data.reason || "") + "</p>");
+    host.innerHTML = lines.join("");
+  } catch (e) { host.textContent = "Registro walk-forward non disponibile: " + e.message; }
+}
 async function loadSysHealth() {
   const host = document.getElementById("sys-health"); if (!host) return;
   try {
@@ -1821,7 +1853,7 @@ async function loadStrategies2() {
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function refresh() {
-  loadStrategies2(); loadHealth(); loadExtUniverse(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
+  loadStrategies2(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -2211,6 +2243,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, market_regime())
             elif path == "/api/trends":
                 self._json(200, trends())
+            elif path == "/api/block19":
+                from .block19_measure import load_register as _wf_reg
+                self._json(200, _wf_reg())
             elif path == "/api/extended-universe":
                 from .extended_universe import instrument_status as _ext_status
                 self._json(200, _ext_status())

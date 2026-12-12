@@ -97,6 +97,33 @@ Dashboard: sezione «Universo esteso (ETF e azioni)» con prezzo ultima
 chiusura, data ultimo dato e stato (aggiornato/vecchio/non disponibile);
 API `/api/extended-universe`. Comando: `nottra-quant extended-universe`.
 
+## Apprendimento Block 19 (walk-forward: l'agente impara davvero?)
+
+Walk-forward onesto sull'universo completo Block 18 (17 strumenti),
+stessi dati, stessi costi 0,15% per lato. Dichiarato prima della misura
+in `reports/block19-preregistration.md`: 12 candidati (MA 100/150/200/250
+x tetto nessuno/40%), stima 12 mesi, prova 3 mesi, passo 3 mesi. I
+parametri si scelgono solo sul passato (Sharpe di stima più alto); i dati
+di prova non entrano mai nella stima (verificato da
+`tests/test_block19.py`). **Risultato: il walk-forward NON batte i
+parametri fissi, quindi non è attivo** — l'agente resta a MA200 con tetto
+40%. L'interruttore paper `configs/walkforward_switch.json` ha
+`enabled: false` con il motivo; la regola di stabilità (Sharpe
+complessivo sopra i fissi E maggioranza di finestre vinte) non è
+passata: 0 finestre vinte su 24, vantaggio Sharpe complessivo -0,1002.
+Dettaglio: `reports/block19-walkforward.md`; registro per finestra:
+`reports/block19-register.md` (parametri scelti, motivo in italiano
+semplice, risultato della prova). Dashboard: sezione «Apprendimento
+walk-forward», API `/api/block19`, screenshot
+`docs/dashboard-apprendimento.png`. Comando:
+`nottra-quant walkforward19`. Nessuna promessa di rendimento.
+
+| Riga | Rendimento | Drawdown max | Peggior mese | Sharpe | Operazioni |
+| --- | --- | --- | --- | --- | --- |
+| Parametri fissi (MA200, tetto 40%) | +49,92% | -20,68% | -7,92% | 0,85 | 766 |
+| Walk-forward (ricalibrato) | +42,64% | -23,29% | -7,86% | 0,75 | 793 |
+| Nessuna operazione (cassa) | 0,00% | 0,00% | 0,00% | non misurato | 0 |
+
 ## Numeri veri misurati (2026-12-12, costi inclusi)
 
 | Studio | Risultato |

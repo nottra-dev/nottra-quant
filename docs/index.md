@@ -78,3 +78,20 @@ intraday: mind US timezone and market close). Out-of-sample comparison
 with the same Block 12 window and costs: `reports/block18-extended.md`
 — the full universe lowers return but also drawdown versus crypto only,
 on all three profiles. No promise of return.
+
+
+## Block 19 walk-forward (does the agent learn?)
+
+Honest rolling walk-forward (12-month estimation, 3-month test, 3-month
+step) on the Block 18 full universe, same costs (0.15%/side). The
+candidate grid and the selection rule were declared before measuring
+(`reports/block19-preregistration.md`): 12 candidates, Sharpe on
+estimation only, test data never used to fit (`tests/test_block19.py`:
+corrupting the future cannot change the pick, and fold results are
+recomputed by hand). **Measured: walk-forward does not beat the fixed
+parameters** (+42.64% / Sharpe 0.75 versus +49.92% / 0.85 for fixed
+MA200 cap 40%; 0 of 24 folds won), so it is not activated — the switch
+`configs/walkforward_switch.json` is `enabled: false` with the reason.
+Per-fold register: `reports/block19-register.md`. Dashboard:
+"Apprendimento walk-forward" section, API `/api/block19`, screenshot
+`docs/dashboard-apprendimento.png`. No promise of return.

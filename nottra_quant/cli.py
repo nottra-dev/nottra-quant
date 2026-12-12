@@ -500,6 +500,22 @@ def extended_universe_cmd(args: argparse.Namespace) -> None:
         print(name, res.get("total_return_pct"), res.get("max_drawdown_pct"))
 
 
+def walkforward19_cmd(args: argparse.Namespace) -> None:
+    from .block19_measure import walkforward_switch_enabled, write_block19
+
+    payload = write_block19()
+    res = payload["results"]
+    for label, key in (("fissi", "fixed"), ("walk-forward", "walkforward"), ("cassa", "cash")):
+        row = res[key]
+        print(f"{label}: rendimento {row.get('total_return_pct')}% drawdown {row.get('max_drawdown_pct')}% "
+              f"peggior mese {row.get('worst_month_pct')}% sharpe {row.get('sharpe')} operazioni {row.get('operations')}")
+    print(f"walk-forward attivo: {payload['walkforward_active']} "
+          f"(finestre vinte {payload['walkforward_beats_fixed_folds']}/{payload['windows']['folds']}, "
+          f"vantaggio Sharpe {payload['pooled_sharpe_edge']})")
+    print(f"interruttore: {walkforward_switch_enabled()}")
+    print("registro: reports/block19-register.md")
+
+
 def profiles_cmd(args: argparse.Namespace) -> None:
     from .profiles import write_profiles
 
@@ -936,6 +952,7 @@ def main(argv: list[str] | None = None) -> None:
 
     sub.add_parser("profiles", help="Block 12: three declared profiles, out of sample")
     sub.add_parser("extended-universe", help="Block 18: download declared ETF/stock daily data, measure out of sample")
+    sub.add_parser("walkforward19", help="Block 19: honest walk-forward vs fixed params, register, switch")
 
     stop_cmd = sub.add_parser("stop", help="stop the paper dry run process")
     stop_cmd.add_argument("--reason", default="")
@@ -1017,6 +1034,8 @@ def main(argv: list[str] | None = None) -> None:
         session_resume(args)
     elif args.command == "extended-universe":
         extended_universe_cmd(args)
+    elif args.command == "walkforward19":
+        walkforward19_cmd(args)
     elif args.command == "profiles":
         profiles_cmd(args)
     elif args.command == "stop":
