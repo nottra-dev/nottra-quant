@@ -130,7 +130,9 @@ def test_risk_bars_change_with_the_limit_value(tmp_path, monkeypatch):
     )
     config = tmp_path / "protection.json"
     config.write_text(
-        json.dumps({"max_daily_loss_pct": 0.10, "max_drawdown_pct": 0.10}),
+        json.dumps({"max_daily_loss_pct": 0.10, "max_drawdown_pct": 0.10,
+                    "breaker_reduce_pct": 0.03, "breaker_stop_pct": 0.06,
+                    "breaker_hysteresis_pct": 0.01}),
         encoding="utf-8",
     )
     monkeypatch.setattr(dashboard, "PROTECTION_STATE", state)
@@ -143,7 +145,9 @@ def test_risk_bars_change_with_the_limit_value(tmp_path, monkeypatch):
     assert payload["drawdown"]["used_pct"] == pytest.approx(50.0)
     assert payload["daily_loss"]["used_pct"] == pytest.approx(50.0)
     config.write_text(
-        json.dumps({"max_daily_loss_pct": 0.05, "max_drawdown_pct": 0.05}),
+        json.dumps({"max_daily_loss_pct": 0.05, "max_drawdown_pct": 0.05,
+                    "breaker_reduce_pct": 0.02, "breaker_stop_pct": 0.04,
+                    "breaker_hysteresis_pct": 0.01}),
         encoding="utf-8",
     )
     tighter = dashboard.risk_bars()

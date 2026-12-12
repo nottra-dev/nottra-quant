@@ -441,6 +441,33 @@ def session_restart(args: argparse.Namespace) -> None:
     print(restart())
 
 
+def session_start(args: argparse.Namespace) -> None:
+    from .session import set_paused, start, status
+
+    print(set_paused(False, args.reason or "started by the operator"))
+    print(start())
+    print(f"state: {status()}")
+
+
+def session_resume(args: argparse.Namespace) -> None:
+    from .session import set_paused, status
+
+    print(set_paused(False, args.reason or "resumed by the operator"))
+    print(f"state: {status()}")
+
+
+def profiles_cmd(args: argparse.Namespace) -> None:
+    from .profiles import write_profiles
+
+    payload = write_profiles()
+    for name, data in payload["profiles"].items():
+        print(f"{name}: return {data.get('total_return_pct')}% "
+              f"maxdd {data.get('max_drawdown_pct')}% sharpe {data.get('sharpe')} "
+              f"worst_month {data.get('worst_month_pct')}% pauses {data.get('forced_pauses')}")
+    print("json: reports/block12_profiles.json")
+    print("report: reports/block12-profiles.md")
+
+
 def report(args: argparse.Namespace) -> None:
     from .report import build_report
 
@@ -805,6 +832,14 @@ def main(argv: list[str] | None = None) -> None:
     pause_cmd = sub.add_parser("pause", help="stop opening new paper positions")
     pause_cmd.add_argument("--reason", default="")
 
+    start_cmd = sub.add_parser("start", help="clear the pause and start the paper dry run")
+    start_cmd.add_argument("--reason", default="")
+
+    resume_cmd = sub.add_parser("resume", help="clear the pause without starting a process")
+    resume_cmd.add_argument("--reason", default="")
+
+    sub.add_parser("profiles", help="Block 12: three declared profiles, out of sample")
+
     stop_cmd = sub.add_parser("stop", help="stop the paper dry run process")
     stop_cmd.add_argument("--reason", default="")
 
@@ -872,6 +907,12 @@ def main(argv: list[str] | None = None) -> None:
         strategies_cmd(args)
     elif args.command == "pause":
         session_pause(args)
+    elif args.command == "start":
+        session_start(args)
+    elif args.command == "resume":
+        session_resume(args)
+    elif args.command == "profiles":
+        profiles_cmd(args)
     elif args.command == "stop":
         session_stop(args)
     elif args.command == "restart":

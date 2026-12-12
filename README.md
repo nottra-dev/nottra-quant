@@ -228,6 +228,20 @@ trading started 2026-12-12 with real data (`nottra-quant forward-paper`):
 100% cash, 10,000.00 paper USD, because all 9 assets are below their
 200-day average today. It stays in the laboratory and is not promoted.
 
+Block 12 worst cases, plain words (out of sample, second half of the
+window, 2023-05-07 to 2026-12-12, costs included;
+`reports/block12-profiles.md`): the aggressive profile would have lost
+32.71% in 6 months (1.5x leverage, worst single month -23.19%); the
+balanced profile would have lost 20.79% in 6 months; the prudent profile
+would have lost 24.27% in 7 months. With the three-level circuit breaker
+the same aggressive run loses 19.22% maximum instead of 32.71% — measured,
+not promised. Dashboard: Stato page with equity, variations, positions
+with stop/target distances, real-time price with REST fallback declared,
+true Start/Pause/Resume/Emergency-stop controls and one switch per
+protection. One decision score joins regime, news, sentiment and risk
+parity; it describes conditions now and never claims to predict the future.
+No return is promised.
+
 ## Architecture
 
 ```

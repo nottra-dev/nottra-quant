@@ -1,0 +1,76 @@
+{
+  "generated_at": "2026-12-12T14:34:51.941168+00:00",
+  "declared_in": "reports/block12-preregistration.md",
+  "window": {
+    "start": "2023-05-07",
+    "end": "2026-12-12",
+    "kind": "second half of common window (fuori campione)"
+  },
+  "cost_per_side_pct": 0.15,
+  "profiles": {
+    "prudente": {
+      "total_return_pct": 81.1089,
+      "sharpe": 0.9251,
+      "max_drawdown_pct": -24.2695,
+      "calmar": 0.739,
+      "volatility_pct": 20.2177,
+      "points": 43,
+      "cagr_pct": 17.9355,
+      "worst_month_pct": -15.4585,
+      "forced_pauses": 2,
+      "months": 43,
+      "worst_episode_months": 7,
+      "label": "prudente (risk parity congelata, tetto 40%)",
+      "cap": 0.4,
+      "leverage_declared": 1.0,
+      "gross_exposure_max": 1.0
+    },
+    "equilibrato": {
+      "total_return_pct": 70.1615,
+      "sharpe": 0.895,
+      "max_drawdown_pct": -20.7927,
+      "calmar": 0.7652,
+      "volatility_pct": 18.5894,
+      "points": 43,
+      "cagr_pct": 15.9106,
+      "worst_month_pct": -15.4585,
+      "forced_pauses": 1,
+      "months": 43,
+      "worst_episode_months": 6,
+      "label": "equilibrato (risk parity senza tetto 40%)",
+      "cap": null,
+      "leverage_declared": 1.0,
+      "gross_exposure_max": 1.0
+    },
+    "aggressivo": {
+      "total_return_pct": 116.3737,
+      "sharpe": 0.8984,
+      "max_drawdown_pct": -32.7123,
+      "calmar": 0.7309,
+      "volatility_pct": 28.7964,
+      "points": 43,
+      "cagr_pct": 23.9097,
+      "worst_month_pct": -23.1878,
+      "forced_pauses": 4,
+      "months": 43,
+      "worst_episode_months": 6,
+      "label": "aggressivo (risk parity, leva 1.5x, tetto 50%)",
+      "cap": 0.5,
+      "leverage_declared": 1.5,
+      "gross_exposure_max": 1.5
+    }
+  },
+  "without_protections": {
+    "profile": "aggressivo",
+    "with_breaker": {
+      "total_return_pct": 114.349,
+      "max_drawdown_pct": -19.2185
+    },
+    "without_breaker": {
+      "total_return_pct": 116.3737,
+      "max_drawdown_pct": -32.7123
+    },
+    "drawdown_avoided_pct": 13.4938,
+    "method": "monthly replay: drawdown >=10% -> flat next month; >=15% -> flat until drawdown > -13% (isteresi 2pp)"
+  }
+}

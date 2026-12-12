@@ -78,7 +78,9 @@ FEEDS = (
 )
 NEWS_TTL = 300.0
 CONTEXT_TTL = 120.0
-ACTIONS = ("pause", "stop", "restart", "risk-resume")
+ACTIONS = ("pause", "stop", "restart", "risk-resume", "start", "resume", "emergency-stop")
+# Block 12 A5: one switch per protection. Names match protection.py limits.
+PROTECTION_SWITCHES = ("daily_loss", "kill_switch", "breaker_reduce", "breaker_stop", "data", "single_asset", "total_exposure", "leverage")
 
 _news_cache: dict[str, Any] = {"at": 0.0, "payload": None}
 _context_cache: dict[str, Any] = {"at": 0.0, "payload": None}
@@ -1069,7 +1071,20 @@ def run_action(action: str) -> dict[str, Any]:
         return {"code": 2, "output": f"unknown action: {action}", "action": action}
     import subprocess
 
-    command = [sys.executable, "-m", "nottra_quant.cli", action]
+    cli_action = {"start": "start", "resume": "resume", "emergency-stop": "stop"}.get(action, action)
+    # Avvia/Riprendi/Stop di emergenza (A5) act on the paper session files
+    # and the dry-run process directly; verified by a real state change.
+    if action in ("start", "resume"):
+        message = session.set_paused(False, f"{action} from dashboard")
+        note = session.start() if action == "start" else "resumed (no new process)"
+        return {"code": 0, "output": f"{message}; {note}", "action": action,
+                "state": session.status()}
+    if action == "emergency-stop":
+        message = session.set_paused(True, "emergenza: stop richiesto dalla dashboard")
+        note = session.stop()
+        return {"code": 0, "output": f"{message}; {note}", "action": action,
+                "state": session.status()}
+    command = [sys.executable, "-m", "nottra_quant.cli", cli_action]
     completed = subprocess.run(  # noqa: S603 - fixed command, no shell
         command,
         cwd=ROOT,
@@ -1080,6 +1095,127 @@ def run_action(action: str) -> dict[str, Any]:
     )
     output = (completed.stdout + completed.stderr).strip()
     return {"code": completed.returncode, "output": output, "action": action}
+
+
+def status_page(price: float | None = None, feed: Any = None) -> dict[str, Any]:
+    """Block 12 A1: the Stato page payload. Every number carries its read time."""
+    risk = risk_state()
+    history = equity_history.load_history("all")
+    series = history.get("series") or []
+    read_at = now_iso()
+
+    def variation(days: int) -> dict[str, Any]:
+        target = None
+        for row in reversed(series):
+            stamp = _parse_dt(row.get("ts"))
+            if stamp is None:
+                continue
+            age = (datetime.now(UTC) - stamp).days
+            if age >= days:
+                target = row
+                break
+        if target is None or risk.get("equity") is None or not target.get("equity"):
+            return {"value_pct": None, "base_ts": None,
+                    "note": "non misurato: storico insufficiente"}
+        base = float(target["equity"])
+        return {"value_pct": round((float(risk["equity"]) / base - 1.0) * 100.0, 4),
+                "base_ts": target.get("ts"), "base_equity": base}
+
+    positions_payload = open_positions(price=price)
+    positions: list[dict[str, Any]] = []
+    from .risk import RiskLimits, stop_price, take_profit_price
+
+    risk_limits = RiskLimits()
+    for pos in positions_payload.get("positions") or []:
+        entry = pos.get("entry_price")
+        dist_stop = dist_target = None
+        if entry and price:
+            direction = -1.0 if pos.get("direction") == "short" else 1.0
+            stop = stop_price(float(entry), risk_limits) if direction > 0 else float(entry) * (1.0 + risk_limits.stoploss_pct)
+            target = take_profit_price(float(entry), risk_limits) if direction > 0 else float(entry) * (1.0 - risk_limits.takeprofit_pct)
+            dist_stop = round((float(price) / stop - 1.0) * 100.0 * direction, 4) if stop else None
+            dist_target = round((target / float(price) - 1.0) * 100.0 * direction, 4) if target and price else None
+        positions.append({**pos, "distance_stop_pct": dist_stop,
+                          "distance_target_pct": dist_target,
+                          "read_at": read_at})
+    price_payload: dict[str, Any] = {}
+    if feed is not None:
+        price_payload = feed.price_payload()
+    return {
+        "available": risk.get("available", False),
+        "read_at": read_at,
+        "equity": risk.get("equity"),
+        "equity_read_at": risk.get("updated_at"),
+        "variation_today": variation(0),
+        "variation_week": variation(7),
+        "variation_month": variation(30),
+        "positions": positions,
+        "positions_available": positions_payload.get("available", False),
+        "positions_reason": positions_payload.get("reason"),
+        "price": price_payload,
+        "history_points": history.get("points", 0),
+        "source": "wallet paper + profitti chiusi (trades.sqlite) e stato protezioni",
+    }
+
+
+def activity_log(limit: int = 50) -> dict[str, Any]:
+    """Block 12 A6: last 50 entries in plain Italian, with the decision score."""
+    records = decision_records(limit=limit)
+    items: list[dict[str, Any]] = []
+    for row in records.get("records") or []:
+        reason_it = italian_reason(row)
+        items.append({**row, "reason_it": reason_it})
+    return {"available": records.get("available", False),
+            "reason": records.get("reason"),
+            "count": len(items), "records": items, "read_at": now_iso()}
+
+
+def italian_reason(row: dict[str, Any]) -> str:
+    """Plain-Italian motive from the structured row; never invents a cause."""
+    signal = str(row.get("signal") or "")
+    reason = str(row.get("reason") or "")
+    block = row.get("risk_block") if isinstance(row.get("risk_block"), dict) else None
+    if block and block.get("reason"):
+        return f"bloccato dalla protezione: {block['reason']}"
+    low = reason.lower()
+    if "stop" in low and signal in ("exit", "close"):
+        return "venduto perché stop colpito"
+    if "take" in low or "target" in low:
+        return "venduto perché target raggiunto"
+    if signal == "exit":
+        return f"venduto: {reason}" if reason else "venduto (motivo non scritto nel registro)"
+    if signal == "enter":
+        return f"comprato perché: {reason}" if reason else "comprato (motivo non scritto nel registro)"
+    if signal == "hold":
+        return f"tenuto senza nuove operazioni: {reason}" if reason else "nessuna operazione"
+    return reason or "non misurato: motivo non scritto nel registro"
+
+
+def set_protection_switch(name: str, on: bool) -> dict[str, Any]:
+    """A5: one real switch per protection, persisted in the guard state."""
+    if name not in PROTECTION_SWITCHES:
+        return {"ok": False, "reason": f"unknown protection: {name}"}
+    guard = ProtectionGuard(load_limits(PROTECTION_CONFIG), PROTECTION_STATE)
+    guard.set_limit_enabled(name, on)
+    return {"ok": True, "name": name, "on": on,
+            "disabled": list(guard.state.disabled_limits or []),
+            "state": session.status(), "read_at": now_iso()}
+
+
+def live_ticks(feed: Any, limit: int = 120) -> dict[str, Any]:
+    """A3/A4: recent measured ticks for the real-time price curve."""
+    if feed is None:
+        return {"available": False, "reason": "non disponibile: feed non avviato su questo server",
+                "ticks": [], "read_at": now_iso()}
+    status = feed.status()
+    ticks = list(getattr(feed, "tick_log", []) or [])[-limit:]
+    payload = feed.price_payload()
+    stale_note = None
+    if not status.get("available"):
+        stale_note = ("dati in ritardo, fonte REST" if payload.get("available")
+                      else "ultimo tick alle " + str(status.get("received_at") or "non disponibile"))
+    return {"available": bool(ticks), "ticks": ticks, "status": status,
+            "price": payload, "stale_note": stale_note, "read_at": now_iso()}
 
 
 PAGE = """<!doctype html>
@@ -1133,6 +1269,35 @@ PAGE = """<!doctype html>
   <p class="muted">last updated: <span id="updated-at">...</span></p>
 </header>
 <main>
+  <section>
+    <h2>Stato</h2>
+    <div id="stato">...</div>
+    <div style="margin-top:10px">
+      <button onclick="act('start')">Avvia</button>
+      <button onclick="act('pause')">Pausa</button>
+      <button onclick="act('resume')">Riprendi</button>
+      <button onclick="act('emergency-stop')" class="danger">Stop di emergenza</button>
+    </div>
+    <div id="protection-switches" class="muted"></div>
+  </section>
+  <section>
+    <h2>Curva del patrimonio e del prezzo in tempo reale</h2>
+    <canvas id="stato-chart" width="640" height="180"></canvas>
+    <div id="stato-chart-meta" class="muted"></div>
+  </section>
+  <section>
+    <h2>Registro attività (ultime 50)</h2>
+    <div id="activity">...</div>
+  </section>
+  <section>
+    <h2>Come funziona</h2>
+    <div id="come-funziona">
+      <p><strong> Cosa fa l'agente.</strong> Ogni ciclo legge prezzi e contesto, propone al massimo un'operazione paper (apri, chiudi, riduci o niente) e la proposta passa tre filtri: limiti di rischio, strategia attiva, consenso dei segnali. Nessuna proposta si esegue da sola: serve l'approvazione di una persona.</p>
+      <p><strong>Da dove prende i dati.</strong> Candele pubbliche Coinbase (senza chiave), contesto pubblico (Fear &amp; Greed, funding), RSS CoinDesk/Cointelegraph, e i file locali del paper. Il prezzo in tempo reale arriva dal websocket pubblico Coinbase; se cade, la pagina passa a REST e lo scrive («dati in ritardo, fonte REST»); se manca il tick, mostra l'ora vecchia dichiarata. Mai un prezzo inventato.</p>
+      <p><strong>Ogni quanto decide.</strong> A ogni ciclo dell'agente, sulle candele chiuse: i tempi esatti sono scritti nel registro attività, con ora e motivo.</p>
+      <p><strong>Cosa NON fa.</strong> Non fa trading reale, non usa chiavi exchange, non promette rendimenti, non afferma di prevedere il futuro: reagisce ai dati e riduce il rischio. Le protezioni possono solo fermare o ridurre, mai aprire.</p>
+    </div>
+  </section>
   <section>
     <h2>Price</h2>
     <div id="price" class="big">...</div>
@@ -1804,8 +1969,84 @@ async function act(name) {
   refresh();
 }
 document.getElementById("token").value = localStorage.getItem("nottra-token") || "";
-refresh();
-setInterval(refresh, 5000);
+async function loadStato() {
+  const host = document.getElementById("stato"); if (!host) return;
+  try {
+    const s = (await getJson("/api/status-page")).body;
+    const v = function (x) { return x && x.value_pct != null ? pct(x.value_pct) + " (base " + esc(x.base_ts || NA) + ")" : "non misurato"; };
+    const price = s.price || {};
+    const priceLine = price.available
+      ? "BTC/USD " + num(price.price) + " - fonte " + esc(price.source || NA) + " - letto " + esc(price.ts || NA)
+      : "prezzo: non disponibile - " + esc(price.reason || price.feed_note || NA);
+    const posRows = (s.positions || []).map(function (x) {
+      return "<tr><td>" + esc(x.pair) + "</td><td>" + num(x.entry_price) + "</td><td>" + num(x.current_price) +
+        "</td><td>" + pct(x.pnl_pct) + "</td><td>" + pct(x.distance_stop_pct) + "</td><td>" + pct(x.distance_target_pct) +
+        "</td><td>" + esc(x.read_at || "") + "</td></tr>";
+    }).join("");
+    host.innerHTML = "<table><thead><tr><th>voce</th><th>valore</th><th>letto alle</th></tr></thead><tbody>" +
+      "<tr><td>patrimonio ora</td><td>" + (s.equity == null ? "non misurato" : num(s.equity, 2)) + "</td><td>" + esc(s.equity_read_at || s.read_at || NA) + "</td></tr>" +
+      "<tr><td>variazione oggi</td><td>" + v(s.variation_today) + "</td><td>" + esc(s.read_at) + "</td></tr>" +
+      "<tr><td>variazione settimana</td><td>" + v(s.variation_week) + "</td><td>" + esc(s.read_at) + "</td></tr>" +
+      "<tr><td>variazione mese</td><td>" + v(s.variation_month) + "</td><td>" + esc(s.read_at) + "</td></tr>" +
+      "<tr><td>prezzo</td><td colspan='2'>" + esc(priceLine) + "</td></tr></tbody></table>" +
+      (s.positions_available === false ? "<div class='muted'>posizioni: " + esc(s.positions_reason || NA) + "</div>" :
+        (posRows ? "<table><thead><tr><th>pair</th><th>entrata</th><th>ora</th><th>P/L</th><th>distanza stop</th><th>distanza target</th><th>letto alle</th></tr></thead><tbody>" + posRows + "</tbody></table>" : "<div>nessuna posizione aperta (misurato)</div>"));
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
+async function loadActivity() {
+  const host = document.getElementById("activity"); if (!host) return;
+  try {
+    const a = (await getJson("/api/activity?limit=50")).body;
+    if (!a.available) { host.textContent = esc(a.reason || NA); return; }
+    host.innerHTML = "<table><thead><tr><th>ora</th><th>pair</th><th>segnale</th><th>motivo</th></tr></thead><tbody>" +
+      (a.records || []).map(function (r) {
+        return "<tr><td>" + esc(String(r.ts).slice(0, 19)) + "</td><td>" + esc(r.pair) + "</td><td>" + esc(r.signal) + "</td><td>" + esc(r.reason_it || r.reason || "") + "</td></tr>";
+      }).join("") + "</tbody></table>";
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
+async function loadProtectionSwitches() {
+  const host = document.getElementById("protection-switches"); if (!host) return;
+  try {
+    const p = (await getJson("/api/protection-switches")).body;
+    host.innerHTML = "<div>protezioni: " + (p.switches || []).map(function (x) {
+      return esc(x.name) + " " + (x.on ? "attiva" : "SPENTA") +
+        " <button onclick='toggleProtection(\"" + esc(x.name) + "\", " + (!x.on) + ")'>" + (x.on ? "spegni" : "accendi") + "</button>";
+    }).join(" - ") + "</div>";
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
+async function toggleProtection(name, on) {
+  try { await postJson("/api/protection-switch", {name: name, on: on}); } catch (err) { /* shown below */ }
+  loadProtectionSwitches();
+}
+async function loadStatoChart() {
+  const canvas = document.getElementById("stato-chart"); if (!canvas) return;
+  const ctx = canvas.getContext("2d"); ctx.clearRect(0, 0, canvas.width, canvas.height);
+  try {
+    const hist = (await getJson("/api/equity-history?window=all")).body;
+    const live = (await getJson("/api/live-ticks")).body;
+    const eq = (hist.series || []).map(function (p) { return p.equity; }).filter(function (v) { return v != null; });
+    const ticks = (live.ticks || []).map(function (t) { return t.price; }).filter(function (v) { return v != null; });
+    function plot(values, color, y0) {
+      if (!values.length) return;
+      let lo = Math.min.apply(null, values), hi = Math.max.apply(null, values);
+      if (hi === lo) { hi += 1; lo -= 1; }
+      ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.beginPath();
+      values.forEach(function (v, i) {
+        const x = values.length > 1 ? i * (canvas.width - 4) / (values.length - 1) + 2 : 2;
+        const yy = canvas.height - 10 - (v - lo) / (hi - lo) * (canvas.height - 20);
+        if (i === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+      });
+      ctx.stroke();
+    }
+    plot(eq, "#3fb950");
+    plot(ticks, "#58a6ff");
+    const meta = document.getElementById("stato-chart-meta");
+    if (meta) meta.textContent = "verde: patrimonio (" + eq.length + " punti) - blu: prezzo BTC tick websocket (" + ticks.length + " tick)" +
+      (live.stale_note ? " - " + live.stale_note : "") + (live.price && live.price.source ? " - fonte prezzo: " + live.price.source : "");
+  } catch (err) { /* chart stays empty rather than inventing a curve */ }
+}
+refresh(); loadStato(); loadActivity(); loadStatoChart(); loadProtectionSwitches();
+setInterval(function () { refresh(); loadStato(); loadActivity(); loadStatoChart(); }, 5000);
 </script>
 </body>
 </html>
@@ -1920,6 +2161,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, market_events())
             elif path == "/api/status":
                 self._json(200, session.status())
+            elif path == "/api/status-page":
+                feed = getattr(self.server, "live_feed", None)
+                current = None
+                if feed is not None and feed.status().get("available"):
+                    current = feed.status().get("price")
+                self._json(200, status_page(price=current, feed=feed))
+            elif path == "/api/activity":
+                limit_value = int((query.get("limit") or ["50"])[0])
+                self._json(200, activity_log(limit=max(1, min(50, limit_value))))
+            elif path == "/api/live-ticks":
+                feed = getattr(self.server, "live_feed", None)
+                self._json(200, live_ticks(feed))
+            elif path == "/api/protection-switches":
+                guard = ProtectionGuard(load_limits(PROTECTION_CONFIG), PROTECTION_STATE)
+                disabled = list(guard.state.disabled_limits or [])
+                self._json(200, {"switches": [{"name": n, "on": n not in disabled} for n in PROTECTION_SWITCHES], "read_at": now_iso()})
             else:
                 self._json(404, {"error": f"no route {path}"})
         except Exception as exc:  # noqa: BLE001 - the page must answer, not crash
@@ -1985,6 +2242,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, {"ok": executed.get("ok"), "reason": executed.get("reason"), "proposal": (executed.get("proposal") or decided.as_dict())})
                 return
             self._json(200, {"ok": True, "proposal": decided.as_dict()})
+            return
+        if path == "/api/protection-switch":
+            name = str(payload.get("name", ""))
+            on = bool(payload.get("on"))
+            result = set_protection_switch(name, on)
+            self._json(200 if result.get("ok") else 400, result)
             return
         if path == "/api/limits":
             result = update_limits(

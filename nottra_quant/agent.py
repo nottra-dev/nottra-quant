@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS proposals (
     signals TEXT NOT NULL DEFAULT '{}',
     filters TEXT NOT NULL DEFAULT '{}',
     memory_used TEXT NOT NULL DEFAULT '[]',
+    decision_score TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending','approved','rejected','blocked_risk','blocked_off','below_consensus','executed','failed')),
     reject_reason TEXT NOT NULL DEFAULT '',
@@ -108,6 +109,7 @@ class Proposal:
     signals: dict[str, Any] = field(default_factory=dict)
     filters: list[dict[str, Any]] = field(default_factory=list)
     memory_used: list[str] = field(default_factory=list)
+    decision_score: dict[str, Any] = field(default_factory=dict)
     status: str = "pending"
     reject_reason: str = ""
     executed_ts: str | None = None
@@ -133,6 +135,12 @@ class ProposalLog:
         self.connection = sqlite3.connect(self.path)
         self.connection.row_factory = sqlite3.Row
         self.connection.executescript(SCHEMA)
+        # Migration for proposals.sqlite files created before Block 12.
+        cols = {row[1] for row in self.connection.execute("PRAGMA table_info(proposals)")}
+        if "decision_score" not in cols:
+            self.connection.execute(
+                "ALTER TABLE proposals ADD COLUMN decision_score TEXT NOT NULL DEFAULT '{}'"
+            )
         self.connection.commit()
 
     def close(self) -> None:
@@ -147,9 +155,9 @@ class ProposalLog:
     def record(self, proposal: Proposal) -> int:
         cursor = self.connection.execute(
             "INSERT INTO proposals (ts, action, pair, strategy, size_pct, price, reason,"
-            " consensus, consensus_needed, signals, filters, memory_used, status,"
+            " consensus, consensus_needed, signals, filters, memory_used, decision_score, status,"
             " reject_reason, recorded_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 proposal.ts,
                 proposal.action,
@@ -163,6 +171,7 @@ class ProposalLog:
                 json.dumps(proposal.signals, sort_keys=True, default=str),
                 json.dumps(proposal.filters, sort_keys=True, default=str),
                 json.dumps(proposal.memory_used, sort_keys=True, default=str),
+                json.dumps(proposal.decision_score, sort_keys=True, default=str),
                 proposal.status,
                 proposal.reject_reason,
                 now_iso(),
@@ -281,6 +290,7 @@ class ProposalLog:
         return row[0] if row else None
 
     def _to_proposal(self, row: sqlite3.Row) -> Proposal:
+        keys = row.keys() if hasattr(row, "keys") else []
         return Proposal(
             ts=row["ts"],
             action=row["action"],
@@ -294,6 +304,7 @@ class ProposalLog:
             signals=json.loads(row["signals"] or "{}"),
             filters=json.loads(row["filters"] or "[]"),
             memory_used=json.loads(row["memory_used"] or "[]"),
+            decision_score=json.loads(row["decision_score"] or "{}") if "decision_score" in keys else {},
             status=row["status"],
             reject_reason=row["reject_reason"] or "",
             executed_ts=row["executed_ts"],
@@ -520,6 +531,75 @@ def collect_signals(
 
 def count_consensus(signals: dict[str, Any]) -> int:
     return sum(1 for value in signals.values() if value is True)
+
+
+def decision_score(
+    *,
+    regime_label: str | None = None,
+    sentiment_score: float | None = None,
+    news_available: bool = False,
+    risk_parity_weight: float | None = None,
+    signals: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Block 12 D18: ONE declared score, factors shown per decision.
+
+    Score in [-1, +1]. Weights (declared here, frozen for this block):
+    regime 0.35 (calmo +0.35, instabile -0.35), sentiment/news 0.25
+    (the sentiment score when present, else Fear & Greed through context,
+    else 0 with ``available=False``), risk parity 0.25 (the frozen-pool
+    weight mapped weight*2-1, clamped), signals 0.15 (consensus share).
+    A factor that is not measured weighs 0 and is declared as such; the
+    score is descriptive: it never claims to predict the future.
+    """
+    factors: list[dict[str, Any]] = []
+    if regime_label is None:
+        factors.append({"name": "regime", "value": None, "weight": 0.35,
+                        "contribution": 0.0, "available": False,
+                        "note": "non misurato: regime non disponibile"})
+    else:
+        value = 1.0 if str(regime_label).lower().startswith("calm") or str(regime_label) == "calmo" else -1.0
+        factors.append({"name": "regime", "value": value, "weight": 0.35,
+                        "contribution": round(0.35 * value, 4), "available": True,
+                        "note": str(regime_label)})
+    if sentiment_score is None:
+        factors.append({"name": "sentiment_news", "value": None, "weight": 0.25,
+                        "contribution": 0.0, "available": False,
+                        "note": "non misurato: sentiment/news non disponibile"})
+    else:
+        value = max(-1.0, min(1.0, float(sentiment_score)))
+        note = "news disponibili" if news_available else "solo Fear & Greed (news non disponibili)"
+        factors.append({"name": "sentiment_news", "value": round(value, 4), "weight": 0.25,
+                        "contribution": round(0.25 * value, 4), "available": True,
+                        "note": note})
+    if risk_parity_weight is None:
+        factors.append({"name": "risk_parity", "value": None, "weight": 0.25,
+                        "contribution": 0.0, "available": False,
+                        "note": "non misurato: peso risk parity non calcolato"})
+    else:
+        value = max(-1.0, min(1.0, float(risk_parity_weight) * 2.0 - 1.0))
+        factors.append({"name": "risk_parity", "value": round(value, 4), "weight": 0.25,
+                        "contribution": round(0.25 * value, 4), "available": True,
+                        "note": f"peso {float(risk_parity_weight):.4f}"})
+    sig = signals or {}
+    measured = [v for v in sig.values() if v is not None]
+    if not measured:
+        factors.append({"name": "signals", "value": None, "weight": 0.15,
+                        "contribution": 0.0, "available": False,
+                        "note": "non misurato: nessun segnale"})
+    else:
+        share = sum(1 for v in measured if v is True) / len(measured)
+        value = share * 2.0 - 1.0
+        factors.append({"name": "signals", "value": round(value, 4), "weight": 0.15,
+                        "contribution": round(0.15 * value, 4), "available": True,
+                        "note": f"{sum(1 for v in measured if v is True)}/{len(measured)} segnali favorevoli"})
+    total = round(sum(f["contribution"] for f in factors), 4)
+    return {
+        "score": max(-1.0, min(1.0, total)),
+        "factors": factors,
+        "available_factors": sum(1 for f in factors if f["available"]),
+        "note": ("punteggio descrittivo delle condizioni misurate ora; "
+                 "non prevede il futuro e non è una promessa di rendimento"),
+    }
 
 
 def decide_action(
@@ -835,6 +915,22 @@ def propose(
         filters=[asdict(item) for item in results],
         memory_used=[str(memory_entry.get("ts"))] if memory_entry else [],
         status=status,
+    )
+    # Block 12 D18: attach the single decision score with its factors.
+    try:
+        summary = regime_summary(frame) if frame is not None else {"available": False}
+    except Exception:  # noqa: BLE001 - a missing factor is declared, not fatal
+        summary = {"available": False}
+    fg_value = _num((fg or {}).get("value")) if isinstance(fg, dict) else None
+    sentiment_val = None
+    if fg_value is not None:
+        sentiment_val = max(-1.0, min(1.0, (float(fg_value) - 50.0) / 50.0))
+    proposal.decision_score = decision_score(
+        regime_label=summary.get("label") if summary.get("available") else None,
+        sentiment_score=sentiment_val,
+        news_available=False,
+        risk_parity_weight=None,
+        signals={k: (None if v is None else bool(v)) for k, v in signals.items()},
     )
     log = ProposalLog(proposals_path)
     try:

@@ -5,5 +5,12 @@
   "max_gap_minutes": 90,
   "max_open_positions": 1,
   "max_stake_pct": 0.2,
-  "unstable_stake_factor": 0.5
+  "unstable_stake_factor": 0.5,
+  "max_single_asset_pct": 0.4,
+  "max_total_exposure_pct": 1.0,
+  "max_leverage": 1.0,
+  "breaker_reduce_pct": 0.05,
+  "breaker_stop_pct": 0.1,
+  "breaker_hysteresis_pct": 0.02,
+  "kill_switch_cooldown_hours": 24
 }

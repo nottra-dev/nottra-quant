@@ -1,6 +1,6 @@
 """Capital protection: hard limits that refuse entries.
 
-Five limits, all in ``configs/protection.json`` and overridable with
+Limits, all in ``configs/protection.json`` and overridable with
 ``NOTTRA_PROT_<NAME>`` environment variables:
 
 - ``max_daily_loss_pct``: below this return for the UTC day, no new entry until
@@ -11,7 +11,14 @@ Five limits, all in ``configs/protection.json`` and overridable with
   candle or across a hole in the data;
 - ``max_open_positions`` and ``max_stake_pct``: position limits, checked before
   every entry;
-- ``unstable_stake_factor``: smaller stake when the regime is unstable.
+- ``unstable_stake_factor``: smaller stake when the regime is unstable;
+- ``max_single_asset_pct`` / ``max_total_exposure_pct`` / ``max_leverage``:
+  concentration brakes (Block 12, B11);
+- ``breaker_reduce_pct`` / ``breaker_stop_pct`` / ``breaker_hysteresis_pct``:
+  the three-level circuit breaker (Block 12, B13), thresholds declared in
+  ``reports/block12-preregistration.md`` before any measurement;
+- ``kill_switch_cooldown_hours``: the kill switch cannot be resumed for this
+  many hours after it fires, and never resumes by itself (B10 hysteresis).
 
 The limits never open a trade and never promise a return. They only refuse.
 Every refusal is written to the decision log with its reason, so a reviewer can
@@ -22,7 +29,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -66,6 +73,16 @@ class ProtectionLimits:
     max_open_positions: int = 1
     max_stake_pct: float = 0.20
     unstable_stake_factor: float = 0.5
+    # Block 12 concentration brakes (B11). Declared before measuring.
+    max_single_asset_pct: float = 0.40
+    max_total_exposure_pct: float = 1.0
+    max_leverage: float = 1.0
+    # Block 12 circuit breaker (B13): reduce at 5%, stop entries at 10%,
+    # close everything at the 15% kill switch; 2pp hysteresis to de-escalate.
+    breaker_reduce_pct: float = 0.05
+    breaker_stop_pct: float = 0.10
+    breaker_hysteresis_pct: float = 0.02
+    kill_switch_cooldown_hours: float = 24.0
 
     def validate(self) -> None:
         if not 0 < self.max_daily_loss_pct < 1:
@@ -82,6 +99,20 @@ class ProtectionLimits:
             raise ValueError("max_stake_pct must be in (0, 1]")
         if not 0 <= self.unstable_stake_factor <= 1:
             raise ValueError("unstable_stake_factor must be in [0, 1]")
+        if not 0 < self.max_single_asset_pct <= 1:
+            raise ValueError("max_single_asset_pct must be in (0, 1]")
+        if not 0 < self.max_total_exposure_pct <= 10:
+            raise ValueError("max_total_exposure_pct must be in (0, 10]")
+        if not 0 < self.max_leverage <= 10:
+            raise ValueError("max_leverage must be in (0, 10]")
+        # A config that only lowers the drawdown limit keeps the breaker
+        # inside it: reduce/stop scale down with the kill switch.
+        if not 0 < self.breaker_reduce_pct < self.breaker_stop_pct <= self.max_drawdown_pct:
+            raise ValueError("breaker thresholds must satisfy reduce < stop <= drawdown")
+        if not 0 <= self.breaker_hysteresis_pct < self.breaker_reduce_pct:
+            raise ValueError("breaker_hysteresis_pct must be in [0, breaker_reduce_pct)")
+        if self.kill_switch_cooldown_hours < 0:
+            raise ValueError("kill_switch_cooldown_hours must be >= 0")
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -120,6 +151,10 @@ class ProtectionState:
     halt_reason: str = ""
     halt_ts: str = ""
     resumed_ts: str = ""
+    # Block 12: circuit-breaker level actually in force (0, 1, 2, 3) and the
+    # protections the operator switched off from the dashboard (B13/A5).
+    breaker_level: int = 0
+    disabled_limits: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -206,7 +241,77 @@ class ProtectionGuard:
         if equity > self.state.peak_equity:
             self.state.peak_equity = float(equity)
         self.state.last_equity = float(equity)
+        self._update_breaker()
         self.save()
+
+    # -- Block 12: breaker, switches, concentration --------------------------
+    def is_enabled(self, limit_name: str) -> bool:
+        """False when the operator switched this protection off (A5)."""
+        return limit_name not in (self.state.disabled_limits or [])
+
+    def set_limit_enabled(self, limit_name: str, on: bool) -> None:
+        disabled = list(self.state.disabled_limits or [])
+        if on and limit_name in disabled:
+            disabled.remove(limit_name)
+        if not on and limit_name not in disabled:
+            disabled.append(limit_name)
+        self.state.disabled_limits = disabled
+        self.save()
+
+    def _update_breaker(self) -> None:
+        """Escalate at once, de-escalate only past the hysteresis band (B13)."""
+        dd = self.drawdown_pct(self.state.last_equity)
+        lim = self.limits
+        level = 0
+        if dd >= lim.breaker_reduce_pct:
+            level = 1
+        if dd >= lim.breaker_stop_pct:
+            level = 2
+        if dd >= lim.max_drawdown_pct:
+            level = 3
+        current = int(self.state.breaker_level or 0)
+        if level > current:
+            self.state.breaker_level = level
+            return
+        if level < current:
+            # Stay at the higher level until the drawdown is hysteresis
+            # below that level's threshold: no flip-flopping at the edge.
+            thresholds = {1: lim.breaker_reduce_pct, 2: lim.breaker_stop_pct,
+                          3: lim.max_drawdown_pct}
+            while current > level and current > 0 and (
+                dd < thresholds[current] - lim.breaker_hysteresis_pct
+            ):
+                current -= 1
+            self.state.breaker_level = current
+
+    def breaker_level(self, equity: float) -> int:
+        self.state.last_equity = float(equity)
+        self._update_breaker()
+        return int(self.state.breaker_level or 0)
+
+    def concentration_block(
+        self, *, equity: float, asset_exposure: float = 0.0,
+        new_stake: float = 0.0, total_exposure: float = 0.0,
+        new_leverage: float = 1.0,
+    ) -> Block | None:
+        """Concentration brakes (B11): single asset, total exposure, leverage."""
+        lim = self.limits
+        if equity <= 0:
+            return None
+        checks = (
+            ("single_asset", self.is_enabled("single_asset"),
+             (asset_exposure + new_stake) / equity, lim.max_single_asset_pct,
+             "single-asset exposure {:.2%} > tetto {:.2%}"),
+            ("total_exposure", self.is_enabled("total_exposure"),
+             (total_exposure + new_stake) / equity, lim.max_total_exposure_pct,
+             "total exposure {:.2%} > tetto {:.2%}"),
+            ("leverage", self.is_enabled("leverage"),
+             new_leverage, lim.max_leverage, "leva {:.2f}x > tetto {:.2f}x"),
+        )
+        for name, enabled, value, cap, template in checks:
+            if enabled and value > cap:
+                return Block(name, template.format(value, cap))
+        return None
 
     def daily_loss_pct(self, equity: float) -> float:
         if self.state.day_start_equity <= 0:
@@ -230,13 +335,28 @@ class ProtectionGuard:
 
         Without the rebase the same loss would trip the switch again on the next
         candle, and the operator could never restart the paper run.
+
+        Block 12 hysteresis (B10): the resume is refused during the cooldown
+        declared in ``kill_switch_cooldown_hours`` after the halt, so the
+        switch never reactivates itself a minute later. Only an explicit
+        operator resume after the cooldown clears it.
         """
         stamp = parse_ts(now or datetime.now().astimezone())
         if not self.state.halted:
             return "not halted"
+        halted_at = parse_ts(self.state.halt_ts) if self.state.halt_ts else None
+        if halted_at is not None and self.limits.kill_switch_cooldown_hours > 0:
+            waited_h = (stamp - halted_at).total_seconds() / 3600.0
+            if waited_h < self.limits.kill_switch_cooldown_hours:
+                return (
+                    f"kill switch in raffreddamento: attesa {waited_h:.1f}h, "
+                    f"minimo {self.limits.kill_switch_cooldown_hours:.0f}h "
+                    f"(ripresa manuale dopo {self.state.halt_ts})"
+                )
         self.state.halted = False
         self.state.resumed_ts = stamp.isoformat()
         self.state.peak_equity = self.state.last_equity
+        self.state.breaker_level = 0
         self.state.halt_reason = f"resumed {stamp.isoformat()} {note}".strip()
         self.state.day = ""
         self.state.day_start_equity = 0.0
@@ -306,27 +426,38 @@ class ProtectionGuard:
             return Block("kill_switch", self.state.halt_reason or "kill switch is on")
         if paused:
             return Block("paused", "the paper session is paused")
-        if not data_ok:
+        if not data_ok and self.is_enabled("data"):
             return Block("data", data_reason)
         drawdown = self.drawdown_pct(equity)
-        if drawdown >= self.limits.max_drawdown_pct:
+        if drawdown >= self.limits.max_drawdown_pct and self.is_enabled("kill_switch"):
             reason = (
                 f"drawdown {drawdown:.2%} from the peak of {self.state.peak_equity:.2f} "
                 f">= {self.limits.max_drawdown_pct:.2%}: system halted"
             )
             self.halt("kill_switch", reason, now)
             return Block("kill_switch", reason)
-        if self.state.day_halted:
+        # Circuit breaker level 2 (B13): stop new entries. Level 1 only
+        # halves the stake (see allowed_stake); level 3 is the halt above.
+        if self.state.breaker_level >= 2 and self.is_enabled("breaker_stop"):
+            return Block(
+                "breaker_stop",
+                f"circuit breaker livello 2: drawdown {drawdown:.2%} >= "
+                f"{self.limits.breaker_stop_pct:.2%}: niente nuove entrate",
+            )
+        if self.state.day_halted and self.is_enabled("daily_loss"):
             return Block("daily_loss", self.state.day_halt_reason)
         daily = self.daily_loss_pct(equity)
-        if daily >= self.limits.max_daily_loss_pct:
+        if daily >= self.limits.max_daily_loss_pct and self.is_enabled("daily_loss"):
             reason = (
-                f"daily loss {daily:.2%} >= {self.limits.max_daily_loss_pct:.2%}: "
-                "no entry until the next UTC day"
+                f"perdita giornaliera {daily:.2%} >= "
+                f"{self.limits.max_daily_loss_pct:.2%}: agente fermato fino "
+                f"al prossimo giorno UTC (scritto nel registro)"
             )
             self.state.day_halted = True
             self.state.day_halt_reason = reason
             self.save()
+            if self.log is not None:
+                self.log.record_protection(ts=now, pair="paper", limit="daily_loss", reason=reason)
             return Block("daily_loss", reason)
         if open_positions >= self.limits.max_open_positions:
             return Block(
@@ -337,6 +468,9 @@ class ProtectionGuard:
 
     def allowed_stake(self, equity: float, stake: float) -> tuple[float, str]:
         cap = max(0.0, equity * self.limits.max_stake_pct)
+        # Breaker level 1 (B13): halve the stake while it is in force.
+        if int(self.state.breaker_level or 0) >= 1 and self.is_enabled("breaker_reduce"):
+            cap *= 0.5
         if stake > cap:
             return cap, (
                 f"stake {stake:.2f} above the {cap:.2f} cap "
@@ -353,6 +487,15 @@ class ProtectionGuard:
         return {
             "limits": self.limits.as_dict(),
             "state": self.state.as_dict(),
+            "breaker_level": int(self.state.breaker_level or 0),
+            "breaker_thresholds_pct": {
+                "riduci": round(self.limits.breaker_reduce_pct * 100.0, 2),
+                "ferma_entrate": round(self.limits.breaker_stop_pct * 100.0, 2),
+                "chiudi_tutto": round(self.limits.max_drawdown_pct * 100.0, 2),
+                "isteresi_pct": round(self.limits.breaker_hysteresis_pct * 100.0, 2),
+            },
+            "disabled_limits": list(self.state.disabled_limits or []),
+            "cooldown_hours": self.limits.kill_switch_cooldown_hours,
             "daily_loss_pct": round(self.daily_loss_pct(self.state.last_equity) * 100.0, 4),
             "drawdown_pct": round(self.drawdown_pct(self.state.last_equity) * 100.0, 4),
             "state_path": str(self.state_path) if self.state_path else None,
