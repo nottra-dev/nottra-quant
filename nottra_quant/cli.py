@@ -138,6 +138,13 @@ def compare(args: argparse.Namespace) -> None:
 
 
 def weekly(args: argparse.Namespace) -> None:
+    if getattr(args, "auto", False):
+        from .weekly_report import build_report
+
+        path = build_report()
+        print(f"weekly report: {path}")
+        print(path.read_text(encoding="utf-8"))
+        return
     from .weekly import build_weekly
 
     path = build_weekly(
@@ -669,8 +676,29 @@ def agent_reject_cmd(args: argparse.Namespace) -> None:
 def doctor_cmd(args: argparse.Namespace) -> None:
     from .doctor import doctor
 
+    if getattr(args, "json", False):
+        import json
+
+        from .health import health_report
+
+        report = doctor(port=args.port)
+        health = health_report()
+        payload = {
+            "checked_at": report["checked_at"],
+            "ok": report["ok"],
+            "warn": report["warn"],
+            "fail": report["fail"],
+            "environment_checks": report["checks"],
+            "health": health,
+        }
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+    from .health import health_report, render_health_text
+
     result = doctor(port=args.port)
     print(result["table"])
+    print()
+    print(render_health_text(health_report()))
     print()
     print(f"failures: {result['fail']}, warnings: {result['warn']}")
     if result["fail"]:
@@ -792,6 +820,7 @@ def main(argv: list[str] | None = None) -> None:
     wk.add_argument("--walkforward", default=str(REPORTS / "walkforward.json"))
     wk.add_argument("--out", default=str(REPORTS / "weekly_report.md"))
     wk.add_argument("--days", type=int, default=7)
+    wk.add_argument("--auto", action="store_true", help="Block 16: write reports/weekly-YYYY-WW.md from last full ISO week")
 
     risk_cmd = sub.add_parser("risk", help="print the capital protection status")
     risk_cmd.add_argument("--config", default=str(ROOT / "configs" / "protection.json"))
@@ -847,6 +876,7 @@ def main(argv: list[str] | None = None) -> None:
 
     doctor_cmd_parser = sub.add_parser("doctor", help="check Python, dependencies, disk, ports and network")
     doctor_cmd_parser.add_argument("--port", type=int, default=8787)
+    doctor_cmd_parser.add_argument("--json", action="store_true", help="Block 16: print environment checks and system health as JSON")
 
     sub.add_parser("ci", help="run ruff and the test suite with coverage, like the CI workflow")
 

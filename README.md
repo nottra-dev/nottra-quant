@@ -25,6 +25,46 @@ data requests.
 
 ![Alerts panel: phone alert log with sent/not-sent outcomes](docs/dashboard-block13-avvisi.png)
 
+![System health panel: feed, forward register, protections, scheduled task, CI, disk, version — each with proof](docs/dashboard-health.png)
+
+## System health (Salute) and weekly report (Block 16)
+
+The dashboard "Salute sistema" panel lists seven checks with a status
+(green/yellow/red) and the proof behind it: price feed (last tick age and
+source), forward register (last point, days late), active protections,
+the Windows scheduled task (read with `Get-ScheduledTask`), the last CI
+run, free disk space, and version + commit. Every yellow/red line says
+what to do in one line. The same checks run from the command line:
+
+```text
+$ nottra-quant doctor --json   # same checks as JSON, for automation
+$ nottra-quant doctor          # table + Salute text (real output below, 2026-12-12)
+
+Salute sistema — 2026-12-12T17:06:53+00:00 — esito: FAIL
+[FAIL] Feed prezzi: nessun tick ricevuto (tick=0, fonte: nessuna fonte)
+       -> feed mai partito: avvia la dashboard con il feed live e controlla la rete
+[OK  ] Registro forward: ultimo punto 2026-12-12, ritardo 0 giorni (1 punti)
+[OK  ] Protezioni: accese: daily_loss, drawdown, data, single_asset, total_exposure, leverage, kill_switch, breaker_reduce, breaker_stop; tutte accese
+[OK  ] Task pianificato: task NottraQuant-ForwardDaily esiste, stato Ready, prossima esecuzione domenica 13 dicembre 2026 08:05:00
+[OK  ] Ultimo CI: CI success il 2026-12-12T22:42:36Z (https://github.com/nottra-dev/nottra-quant/actions/runs/49035689914)
+[OK  ] Spazio disco: 23.1 GB liberi di 235.5 GB
+[OK  ] Versione e commit: versione 0.1.0, commit 32ba0fa, Python 3.13.5
+6 ok, 0 gialli, 1 rossi, 0 non misurabili
+```
+
+The red feed line was true at that moment: `doctor` runs without a
+dashboard, so no live tick exists there. Run the dashboard with the live
+feed and the same check turns green.
+
+`nottra-quant weekly --auto` writes `reports/weekly-YYYY-WW.md`: start and
+end equity of the week from the forward register, change, the week's max
+drawdown, decisions, protections that fired and why, profile state, and
+one honest line about what still cannot be said. With fewer than 7 points
+in the register the report says "dati insufficienti: X giorni su 7" and
+skips the change and drawdown instead of inventing them. On Windows,
+`scripts/register_weekly_task.ps1` adds it to the scheduled task
+`NottraQuant-WeeklySunday` (Sunday 20:00) and verifies the task exists.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |

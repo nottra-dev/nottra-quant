@@ -1327,6 +1327,10 @@ PAGE = """<!doctype html>
     <h2>Process health</h2>
     <div id="health">...</div>
   </section>
+  <section id="salute">
+    <h2>Salute sistema</h2>
+    <div id="sys-health">...</div>
+  </section>
   <section>
     <h2>Live feed (websocket)</h2>
     <div id="live-feed">...</div>
@@ -1610,6 +1614,19 @@ async function loadHealth() {
         " - last decision " + esc(h.last_decision_ts || NA) + "</div>";
   } catch (err) { host.textContent = NA + ": " + err; }
 }
+async function loadSysHealth() {
+  const host = document.getElementById("sys-health"); if (!host) return;
+  try {
+    const rep = (await getJson("/api/system-health")).body;
+    const dot = {ok: "🟢", warn: "🟡", fail: "🔴", na: "⚪"};
+    const rows = (rep.checks || []).map(function (c) {
+      return "<tr><td>" + (dot[c.status] || "⚪") + " " + esc(c.status) + "</td><td>" + esc(c.name) +
+        "</td><td>" + esc(c.proof || "") + (c.fix ? "<div class='warn'>" + esc(c.fix) + "</div>" : "") + "</td></tr>";
+    }).join("");
+    host.innerHTML = "<div class='muted'>controllo: " + esc(rep.checked_at || "") + " — esito: " + esc(rep.status || "") + "</div>" +
+      "<table><thead><tr><th>stato</th><th>controllo</th><th>prova</th></tr></thead><tbody>" + rows + "</tbody></table>";
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
 async function loadPositions() {
   const host = document.getElementById("positions"); if (!host) return;
   try {
@@ -1784,7 +1801,7 @@ async function loadStrategies2() {
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function refresh() {
-  loadStrategies2(); loadHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
+  loadStrategies2(); loadHealth(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -2205,6 +2222,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, limit_values())
             elif path == "/api/health":
                 self._json(200, process_health())
+            elif path == "/api/system-health":
+                from .health import health_report as _hr
+                feed = getattr(self.server, "live_feed", None)
+                self._json(200, _hr(feed))
             elif path == "/api/export/decisions.csv":
                 self._send(200, decisions_csv(), "text/csv; charset=utf-8")
             elif path == "/api/export/equity.csv":

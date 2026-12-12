@@ -161,6 +161,15 @@ class DecisionLog:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    def protection_events_since(self, start: str, end: str) -> list[dict[str, Any]]:
+        """Block 16: protection events inside [start, end] ISO window."""
+        rows = self.connection.execute(
+            "SELECT ts, pair, limit_name, reason FROM protection_events "
+            "WHERE ts >= ? AND ts <= ? ORDER BY ts",
+            (start, end),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
     def rows(self, limit: int | None = None, signal: str | None = None) -> list[Decision]:
         query = "SELECT * FROM decisions"
         params: list[Any] = []

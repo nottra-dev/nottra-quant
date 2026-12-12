@@ -27,6 +27,44 @@ dashboard locale. Un agente propone operazioni; una persona le approva.
   completato. L'invio di ordini reali **non** è stato collaudato: qui non
   c'è un conto finanziato.
 
+## Salute sistema e report settimanale (Block 16)
+
+Il pannello dashboard “Salute sistema” elenca sette controlli con stato
+(verde/giallo/rosso) e prova: feed prezzi (età ultimo tick e fonte),
+registro forward (ultimo punto e giorni di ritardo), protezioni accese,
+task pianificato di Windows (letto con `Get-ScheduledTask`), ultimo run
+CI, spazio disco libero, versione e commit. Ogni riga gialla/rossa dice
+cosa fare in una riga. Stessi controlli da riga di comando:
+`nottra-quant doctor --json` e `nottra-quant doctor`. Output vero
+(2026-12-12):
+
+```text
+Salute sistema — 2026-12-12T17:06:53+00:00 — esito: FAIL
+[FAIL] Feed prezzi: nessun tick ricevuto (tick=0, fonte: nessuna fonte)
+       -> feed mai partito: avvia la dashboard con il feed live e controlla la rete
+[OK  ] Registro forward: ultimo punto 2026-12-12, ritardo 0 giorni (1 punti)
+[OK  ] Protezioni: accese: daily_loss, drawdown, data, single_asset, total_exposure, leverage, kill_switch, breaker_reduce, breaker_stop; tutte accese
+[OK  ] Task pianificato: task NottraQuant-ForwardDaily esiste, stato Ready, prossima esecuzione domenica 13 dicembre 2026 08:05:00
+[OK  ] Ultimo CI: CI success il 2026-12-12T22:42:36Z (https://github.com/nottra-dev/nottra-quant/actions/runs/49035689914)
+[OK  ] Spazio disco: 23.1 GB liberi di 235.5 GB
+[OK  ] Versione e commit: versione 0.1.0, commit 32ba0fa, Python 3.13.5
+6 ok, 0 gialli, 1 rossi, 0 non misurabili
+```
+
+La riga rossa del feed era vera in quel momento: `doctor` gira senza
+dashboard, quindi nessun tick live esiste lì. Con la dashboard e il feed
+live il controllo diventa verde. Screenshot del pannello:
+[Salute](docs/dashboard-health.png).
+
+`nottra-quant weekly --auto` scrive `reports/weekly-YYYY-WW.md`: patrimonio
+di inizio e fine settimana dal registro forward, variazione, drawdown
+massimo della settimana, decisioni, protezioni scattate e perché, stato
+dei profili e una riga onesta su cosa non si può ancora dire. Con meno di
+7 punti il report dice “dati insufficienti: X giorni su 7” e salta la
+variazione invece di inventarla. Su Windows,
+`scripts/register_weekly_task.ps1` aggiunge il report al task
+`NottraQuant-WeeklySunday` (domenica 20:00) e verifica che esista.
+
 ## Numeri veri misurati (2026-12-12, costi inclusi)
 
 | Studio | Risultato |
