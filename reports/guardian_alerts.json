@@ -5,6 +5,12 @@
       "sent_at": "2026-12-12T19:25:47.358452+00:00",
       "delivered": true,
       "proof": "mai eseguito (ultima esecuzione: 1999-11-29T23:00:00+00:00); esito ultima esecuzione: 267011, prossima esecuzione: 2026-12-13T07:05:00+00:00, stato: Ready"
+    },
+    "NottraQuant-ForwardDaily:task_result": {
+      "date": "2026-12-13",
+      "sent_at": "2026-12-13T08:17:28.844012+00:00",
+      "delivered": true,
+      "proof": "ultima esecuzione 2026-12-13T07:49:53+00:00 con esito 267009 (diverso da 0); esito ultima esecuzione: 267009, prossima esecuzione: 2026-12-14T07:05:00+00:00, stato: Running"
     }
   }
 }
