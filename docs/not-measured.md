@@ -113,3 +113,15 @@ Trigger timezone read from the system: no one-hour error (08:05 local =
 three tasks at their scheduled times on later days, phone arrival
 without the ntfy app, and a guardian task fault injected for real
 (the fault paths stay simulated in `tests/test_block20.py`).
+
+## Exchange link wizard (Block 28)
+
+Block 28 (2026-12-13) adds the guided exchange link in the dashboard
+(Binance, Coinbase, Kraken, Bybit, OKX, KuCoin, Bitstamp, Gate.io,
+Bitget, MEXC) and rewrote the dashboard into 7 sections. No real
+exchange connection was made in this block — declared, not measured:
+the probe was tested only with fake clients (`real_connection: false`
+in every answer). A real balance read, real fees, slippage and order
+behaviour on a live exchange remain not measured. Paper stays the
+default; live still needs the handwritten confirmation sentence, keys
+only in `configs/live.local.json`, and a completed dry-run.

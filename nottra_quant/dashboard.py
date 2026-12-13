@@ -1228,8 +1228,10 @@ PAGE = """<!doctype html>
 <title>Nottra Quant - local dashboard</title>
 <style>
   :root { color-scheme: dark; }
-  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: #0d1117; color: #e6edf3; }
-  header { padding: 18px 22px 10px; border-bottom: 1px solid #30363d; }
+  * { box-sizing: border-box; }
+  html, body { max-width: 100%; overflow-x: hidden; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: #0d1117; color: #e6edf3; overflow-wrap: anywhere; }
+  header { padding: 18px 22px 10px; border-bottom: 1px solid #30363d; min-width: 0; }
   h1 { margin: 0 0 6px; font-size: 20px; }
   .banner { background: #3d2b00; color: #ffd479; border: 1px solid #7a5c00; padding: 8px 12px;
             border-radius: 6px; font-weight: 600; display: inline-block; }
@@ -1237,10 +1239,10 @@ PAGE = """<!doctype html>
             border-radius: 6px; font-weight: 700; display: inline-block; }
   .mode-live { background: #3d0d0d; color: #ff7b72; border: 1px solid #b62324; padding: 8px 12px;
             border-radius: 6px; font-weight: 700; display: inline-block; }
-  main { padding: 18px 22px 40px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-  section { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 14px 16px; }
+  main { padding: 18px 22px 40px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  section { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 14px 16px; min-width: 0; overflow-wrap: anywhere; box-sizing: border-box; }
   h2 { margin: 0 0 10px; font-size: 16px; color: #9ecbff; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; overflow-wrap: anywhere; }
   th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #21262d; vertical-align: top; }
   th { color: #8b949e; font-weight: 600; }
   .big { font-size: 26px; font-weight: 700; }
@@ -1259,12 +1261,42 @@ PAGE = """<!doctype html>
   a { color: #9ecbff; }
   input[type=number], input[type=password] { background: #0b0f14; color: #e6edf3;
     border: 1px solid #30363d; border-radius: 6px; padding: 7px 10px; margin: 0 8px 8px 0; }
-  canvas { width: 100%; height: 180px; background: #0b0f14; border: 1px solid #30363d; border-radius: 6px; }
+  canvas { width: 100%; max-width: 100%; height: 180px; background: #0b0f14; border: 1px solid #30363d; border-radius: 6px; box-sizing: border-box; }
   .bar { height: 14px; background: #21262d; border: 1px solid #30363d; border-radius: 6px; margin: 4px 0 10px; }
   .bar > div { height: 100%; background: #3fb950; border-radius: 6px; }
   .bar > div.warnbar { background: #d29922; }
   .bar > div.badbar { background: #ff7b72; }
   select { background: #0b0f14; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 7px 10px; margin: 0 8px 8px 0; }
+  .lead { color: #c9d1d9; font-size: 13px; margin: 0 0 8px; }
+  .cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+  .card { background: #0b0f14; border: 1px solid #30363d; border-radius: 8px; padding: 10px 12px; }
+  .card .label { color: #c9d1d9; font-size: 12px; font-weight: 600; }
+  .card .value { font-size: 22px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+  .card .sub { color: #c9d1d9; font-size: 12px; }
+  .topnav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-width: 100%; }
+  .topnav a { background: #21262d; border: 1px solid #30363d; border-radius: 6px;
+              padding: 6px 10px; color: #9ecbff; font-size: 13px; text-decoration: none; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+  .topnav a:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid #9ecbff; outline-offset: 2px; }
+  .field { display: block; margin: 8px 0; font-size: 13px; color: #c9d1d9; }
+  .field input, .field select { display: block; width: 100%; max-width: 420px; margin-top: 4px;
+    background: #0b0f14; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 8px 10px; }
+  .okmsg { color: #3fb950; font-weight: 700; }
+  .errmsg { color: #ff7b72; font-weight: 700; }
+  .warnbox { background: #3d2b00; color: #ffd479; border: 1px solid #7a5c00; border-radius: 6px;
+             padding: 8px 12px; margin: 10px 0; }
+  @media (max-width: 500px) {
+    main { grid-template-columns: minmax(0, 1fr) !important; padding: 10px 10px 30px; }
+    html, body { max-width: 100%; overflow-x: hidden; }
+    header { padding: 12px 12px 8px; }
+    .big { font-size: 22px; }
+    table { font-size: 12px; }
+    section { min-width: 0; overflow-wrap: anywhere; }
+    .cards { grid-template-columns: minmax(0, 1fr); }
+    .topnav a { max-width: 100%; overflow-wrap: anywhere; }
+    .card .value { font-size: 19px; }
+  }
+  .banner, .mode-paper, .mode-live { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; } { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
@@ -1274,10 +1306,22 @@ PAGE = """<!doctype html>
   <p id="mode-banner" class="mode-paper">modalita: caricamento...</p>
   <p class="muted">127.0.0.1 only - no key - no paid service - no personal data - commands need the local token</p>
   <p class="muted">last updated: <span id="updated-at">...</span></p>
+<nav class="topnav" aria-label="sezioni">
+  <a href="#stato-adesso">1. Stato adesso</a>
+  <a href="#fonti-dati">2. Fonti dati</a>
+  <a href="#decisioni-evidenza">3. Decisioni e posizioni</a>
+  <a href="#laboratorio">4. Laboratorio strategie</a>
+  <a href="#avvisi-work">5. Avvisi</a>
+  <a href="#collegamento-exchange">6. Collegamento exchange</a>
+  <a href="#aiuto">7. Aiuto</a>
+</nav>
+
 </header>
 <main>
-  <section>
-    <h2>Stato</h2>
+<section id="stato-adesso">
+    <h2>Stato adesso</h2>
+    <p class=\"lead\">Qui vedi subito se il sistema &egrave; in simulazione (paper) o con soldi veri (live), quanto vale il patrimonio e quanto hai perso oggi. I numeri grandi sono quelli che contano.</p>
+    <div id="stato-cards" class="cards"></div>
     <div id="stato">...</div>
     <div style="margin-top:10px">
       <button onclick="act('start')">Avvia</button>
@@ -1287,111 +1331,60 @@ PAGE = """<!doctype html>
     </div>
     <div id="protection-switches" class="muted"></div>
   </section>
-  <section>
+<section>
     <h2>Curva del patrimonio e del prezzo in tempo reale</h2>
     <canvas id="stato-chart" width="640" height="180"></canvas>
     <div id="stato-chart-meta" class="muted"></div>
   </section>
-  <section>
+<section>
     <h2>Registro attività (ultime 50)</h2>
     <div id="activity">...</div>
   </section>
-  <section>
-    <h2>Avvisi</h2>
-    <div id="avvisi">...</div>
-  </section>
-  <section>
-    <h2>Registro forward</h2>
-    <div id="forward-status">...</div>
-  </section>
-  <section>
-    <h2>Come funziona</h2>
-    <div id="come-funziona">
-      <p><strong> Cosa fa l'agente.</strong> Ogni ciclo legge prezzi e contesto, propone al massimo un'operazione paper (apri, chiudi, riduci o niente) e la proposta passa tre filtri: limiti di rischio, strategia attiva, consenso dei segnali. Nessuna proposta si esegue da sola: serve l'approvazione di una persona.</p>
-      <p><strong>Da dove prende i dati.</strong> Candele pubbliche Coinbase (senza chiave), contesto pubblico (Fear &amp; Greed, funding), RSS CoinDesk/Cointelegraph, e i file locali del paper. Il prezzo in tempo reale arriva dal websocket pubblico Coinbase; se cade, la pagina passa a REST e lo scrive («dati in ritardo, fonte REST»); se manca il tick, mostra l'ora vecchia dichiarata. Mai un prezzo inventato.</p>
-      <p><strong>Ogni quanto decide.</strong> A ogni ciclo dell'agente, sulle candele chiuse: i tempi esatti sono scritti nel registro attività, con ora e motivo.</p>
-      <p><strong>Cosa NON fa.</strong> Non fa trading reale, non usa chiavi exchange, non promette rendimenti, non afferma di prevedere il futuro: reagisce ai dati e riduce il rischio. Le protezioni possono solo fermare o ridurre, mai aprire.</p>
-    </div>
-  </section>
-  <section>
-    <h2>Price</h2>
-    <div id="price" class="big">...</div>
-    <div id="price-meta" class="muted"></div>
-  </section>
-  <section>
-    <h2>Risk</h2>
-    <div id="risk">...</div>
-    <div id="risk-bars"></div>
-  </section>
-  <section>
-    <h2>Process health</h2>
-    <div id="health">...</div>
-  </section>
-  <section id="universo-esteso">
-    <h2>Universo esteso (ETF e azioni)</h2>
-    <div id="ext-universe">...</div>
-  </section>
-  <section id="apprendimento">
-    <h2>Apprendimento walk-forward (Block 19)</h2>
-    <div id="wf-register">...</div>
-  </section>
-  <section id="fonti-dati">
+<section id="fonti-dati">
     <h2>Fonti dati (Block 27)</h2>
+    <p class=\"lead\">Lo stato di ogni fonte prezzi: verde se risponde, rossa se &egrave; gi&ugrave; o manca la chiave. La riga dice anche quale fonte &egrave; in uso adesso.</p>
     <div class="muted">Ordine: Twelve Data (se c'&egrave; la chiave), Finnhub (se c'&egrave; la chiave), Yahoo (sempre), CoinGecko per le crypto. Chiavi solo in <code>configs/data_keys.local.json</code> (mai nel repo). Se una fonte cade, il sistema passa alla successiva e scrive quale ha risposto.</div>
     <div id="data-sources">...</div>
   </section>
-  <section id="laboratorio">
-    <h2>Laboratorio strategie (Block 26)</h2>
-    <div class="muted">Catalogo provato con un solo motore (costi 0,15%/lato, ribilancio mensile). Fuori campione: 2023-05-07 \u2192 2026-12-12. Prova precedente: 2019-01-01 \u2192 2023-05-06. Cancello scritto prima dei risultati in <code>reports/block26-gate.md</code>: batte la risk parity attuale, resta positiva a costi 0,30%/lato, non crolla nella prova. Rigenera con <code>nottra-quant lab</code>. Paper trading: nessun rendimento &egrave; promesso.</div>
-    <div id="lab26">...</div>
-  </section>
-  <section id="guardiani">
-    <h2>Guardiani (Block 20-21, launcher Block 25)</h2>
-    <div class="muted">Tre task pianificati: <code>NottraQuant-ForwardDaily</code> (ogni giorno 08:05 locali, scrive il punto forward), <code>NottraQuant-WeeklySunday</code> (domenica 20:00 locali, report settimanale), <code>NottraQuant-GuardiansDaily</code> (ogni giorno 08:10 e 20:10 locali, esegue i sette controlli e manda l'avviso se trova un guasto). Controllo: <code>Get-ScheduledTaskInfo -TaskName &lt;nome&gt;</code> in PowerShell. Ogni task passa da <code>scripts/run_task.ps1</code>: log in <code>logs/tasks/forward.log</code>, <code>guardians.log</code>, <code>weekly.log</code> (inizio, fine, esito, ultime righe), timeout di 10 minuti con riga <code>TIMEOUT</code> e un nuovo tentativo. Blocco: ultima riga <code>START</code> senza <code>END</code> = in corso o fermato; <code>TIMEOUT</code> due volte = il comando si blocca; <code>FAIL ... exit=N</code> = errore del comando, righe <code>OUT</code> sopra.</div>
-    <div id="guardians">...</div>
-  </section>
-  <section id="salute">
-    <h2>Salute sistema</h2>
-    <div id="sys-health">...</div>
-  </section>
-  <section>
-    <h2>Live feed (websocket)</h2>
-    <div id="live-feed">...</div>
-  </section>
-  <section>
+  <section id="decisioni-evidenza">
+    <h2>Decisioni e posizioni</h2>
+    <p class="lead">Qui vedi cosa il sistema ha deciso, cosa ha proposto e le operazioni aperte. Ogni decisione &egrave; scritta con il motivo.</p>
+
+<section class="grp-decisioni">
     <h2>Open positions</h2>
+    <p class=\"lead\">Le operazioni aperte adesso, con entrata, prezzo ora e distanza da stop e obiettivo.</p>
     <div id="positions">...</div>
   </section>
-  <section>
+<section class="grp-decisioni">
     <h2>Agent proposals</h2>
+    <p class=\"lead\">Le proposte dell'agente: nessuna si esegue da sola, serve la tua approvazione.</p>
     <div id="agent">...</div>
   </section>
-  <section>
-    <h2>Risk limits (token + confirmation)</h2>
-    <div id="limits-note" class="muted"></div>
-    <label>daily loss % <input type="number" id="limit-daily" step="0.1" min="0.1" max="99.9"></label><br>
-    <label>drawdown % <input type="number" id="limit-drawdown" step="0.1" min="0.1" max="99.9"></label><br>
-    <label>stake % <input type="number" id="limit-stake" step="1" min="1" max="100"></label><br>
-    <button onclick="saveLimits()">Save limits</button>
-    <div id="limits-out" class="muted"></div>
-  </section>
-  <section>
+<section class="grp-decisioni">
     <h2>Decision register</h2>
+    <p class=\"lead\">Il registro di ogni decisione passata: strategia, esito e motivo.</p>
     <label>strategy <select id="decision-strategy"><option value="">all</option></select></label>
     <label>outcome <select id="decision-outcome"><option value="">all</option><option value="win">win</option><option value="loss">loss</option><option value="blocked">blocked by risk</option></select></label>
     <button onclick="loadDecisionLog()">Filter</button>
     <div id="decision-log">...</div>
     <div><a href="/api/export/decisions.csv">Download decisions CSV</a> - <a href="/api/export/equity.csv">Download equity CSV</a></div>
   </section>
-  <section>
+<section class="grp-decisioni">
+    <h2>Last decisions</h2>
+    <p class=\"lead\">Le ultime decisioni del sistema, in ordine di tempo.</p>
+    <div id="decisions" class="muted">...</div>
+  </section>
+<section class="grp-decisioni">
     <h2>Charts: exposure and trade results</h2>
+    <p class=\"lead\">Grafici di esposizione e risultati delle operazioni chiuse.</p>
     <canvas id="exposure-chart" width="640" height="180"></canvas>
     <div id="exposure-meta" class="muted"></div>
     <canvas id="results-chart" width="640" height="180"></canvas>
     <div id="results-meta" class="muted"></div>
   </section>
-  <section>
+<section class="grp-decisioni">
     <h2>Equity history</h2>
+    <p class=\"lead\">L'andamento del patrimonio nel tempo, con il massimo calo (drawdown).</p>
     <div>
       <button onclick="setWindow('24h')">24 ore</button>
       <button onclick="setWindow('7d')">7 giorni</button>
@@ -1400,31 +1393,147 @@ PAGE = """<!doctype html>
     <canvas id="chart" width="640" height="180"></canvas>
     <div id="history-meta" class="muted"></div>
   </section>
-  <section>
+<section class="grp-decisioni">
     <h2>Market regime</h2>
+    <p class=\"lead\">Il regime di mercato letto dai dati: tendenza o laterale.</p>
     <div id="regime">...</div>
   </section>
-  <section>
+<section class="grp-decisioni">
     <h2>Trends (from the downloaded candles)</h2>
+    <p class=\"lead\">Le tendenze ricavate dalle candele scaricate.</p>
     <div id="trends">...</div>
   </section>
-  <section>
+<section class="grp-decisioni">
     <h2>Context around the market</h2>
+    <p class=\"lead\">Il contesto intorno al mercato: notizie e indicatori pubblici.</p>
     <div id="context">...</div>
     <div id="context-note" class="muted"></div>
   </section>
-  <section>
+<section class="grp-decisioni">
     <h2>Strategies (strategy lab)</h2>
+    <p class=\"lead\">Le strategie del laboratorio con i loro numeri misurati.</p>
     <div id="strategies">...</div>
     <canvas id="lab-chart" width="640" height="180"></canvas>
     <div id="lab-meta" class="muted"></div>
   </section>
-  <section>
+<section class="grp-decisioni">
+    <h2>Live feed (websocket)</h2>
+    <p class=\"lead\">Il prezzo in tempo reale dal feed pubblico, con l'ora dell'ultimo tick.</p>
+    <div id="live-feed">...</div>
+  </section>
+<section class="grp-decisioni">
+    <h2>Price</h2>
+    <p class=\"lead\">Il prezzo corrente letto dalle fonti pubbliche.</p>
+    <div id="price" class="big">...</div>
+    <div id="price-meta" class="muted"></div>
+  </section>
+<section class="grp-decisioni">
+    <h2>Risk</h2>
+    <p class=\"lead\">Rischio attuale: perdita giornaliera e calo massimo rispetto ai limiti.</p>
+    <div id="risk">...</div>
+    <div id="risk-bars"></div>
+  </section>
+<section class="grp-decisioni">
     <h2>Supervisor</h2>
+    <p class=\"lead\">Lo stato del supervisore che tiene in vita i processi locali.</p>
     <div id="supervisor">...</div>
   </section>
-  <section>
+  </section>
+
+<section id="laboratorio">
+    <h2>Laboratorio strategie (Block 26)</h2>
+    <p class=\"lead\">Le strategie provate con lo stesso motore e gli stessi costi. La tabella &egrave; ordinata per Sharpe (qualit&agrave; del rendimento rispetto al rischio). Nessun rendimento &egrave; promesso.</p>
+    <div class="muted">Catalogo provato con un solo motore (costi 0,15%/lato, ribilancio mensile). Fuori campione: 2023-05-07 \u2192 2026-12-12. Prova precedente: 2019-01-01 \u2192 2023-05-06. Cancello scritto prima dei risultati in <code>reports/block26-gate.md</code>: batte la risk parity attuale, resta positiva a costi 0,30%/lato, non crolla nella prova. Rigenera con <code>nottra-quant lab</code>. Paper trading: nessun rendimento &egrave; promesso.</div>
+    <div id="lab26">...</div>
+  </section>
+<section id="avvisi-work">
+    <h2>Avvisi</h2>
+    <p class=\"lead\">Gli avvisi recenti del sistema: guasti, protezioni scattate, dati non disponibili. Se qualcosa &egrave; rosso, leggi qui cosa &egrave; successo.</p>
+    <div id="avvisi">...</div>
+  </section>
+<section>
+    <h2>Registro forward</h2>
+    <p class=\"lead\">La prova in avanti (forward): i punti scritti giorno per giorno senza guardare il futuro.</p>
+    <div id="forward-status">...</div>
+  </section>
+<section>
+    <h2>Protection refusals</h2>
+    <p class=\"lead\">Le operazioni fermate dalle protezioni, con il motivo.</p>
+    <div id="events" class="muted">...</div>
+  </section>
+<section id="guardiani">
+    <h2>Guardiani (Block 20-21, launcher Block 25)</h2>
+    <p class=\"lead\">I controlli automatici giornalieri e settimanali: se trovano un guasto, mandano un avviso.</p>
+    <div class="muted">Tre task pianificati: <code>NottraQuant-ForwardDaily</code> (ogni giorno 08:05 locali, scrive il punto forward), <code>NottraQuant-WeeklySunday</code> (domenica 20:00 locali, report settimanale), <code>NottraQuant-GuardiansDaily</code> (ogni giorno 08:10 e 20:10 locali, esegue i sette controlli e manda l'avviso se trova un guasto). Controllo: <code>Get-ScheduledTaskInfo -TaskName &lt;nome&gt;</code> in PowerShell. Ogni task passa da <code>scripts/run_task.ps1</code>: log in <code>logs/tasks/forward.log</code>, <code>guardians.log</code>, <code>weekly.log</code> (inizio, fine, esito, ultime righe), timeout di 10 minuti con riga <code>TIMEOUT</code> e un nuovo tentativo. Blocco: ultima riga <code>START</code> senza <code>END</code> = in corso o fermato; <code>TIMEOUT</code> due volte = il comando si blocca; <code>FAIL ... exit=N</code> = errore del comando, righe <code>OUT</code> sopra.</div>
+    <div id="guardians">...</div>
+  </section>
+<section id="salute">
+    <h2>Salute sistema</h2>
+    <p class=\"lead\">Lo stato dei processi e degli strumenti di controllo di questo PC.</p>
+    <div id="sys-health">...</div>
+  </section>
+<section>
+    <h2>Process health</h2>
+    <p class=\"lead\">Lo stato dei processi locali del sistema.</p>
+    <div id="health">...</div>
+  </section>
+  <section id="collegamento-exchange">
+    <h2>Collegamento exchange</h2>
+    <p class="lead">In 3 passi colleghi il tuo exchange per leggere il saldo. Il sistema non invia mai ordini da questa pagina. Paper resta la modalit&agrave; di partenza.</p>
+    <ol>
+      <li>Passo 1 — scegli l'exchange dall'elenco.</li>
+      <li>Passo 2 — incolla chiave e segreto (consigliati permessi di sola lettura, senza prelievo e senza trading).</li>
+      <li>Passo 3 — premi &laquo;Prova collegamento&raquo;: leggiamo solo il saldo.</li>
+    </ol>
+    <form id="exchange-form" onsubmit="probeExchange(event)" autocomplete="off">
+      <label class="field">1. Exchange
+        <select id="exch-select"></select>
+      </label>
+      <label class="field">2a. Chiave API
+        <input type="password" id="exch-key" placeholder="incolla qui la chiave" autocomplete="off">
+      </label>
+      <label class="field">2b. Segreto API
+        <input type="password" id="exch-secret" placeholder="incolla qui il segreto" autocomplete="off">
+      </label>
+      <button type="submit" id="exch-probe">3. Prova collegamento</button>
+      <div id="exch-out" class="muted" role="status" aria-live="polite"></div>
+    </form>
+    <div class="warnbox"><strong>Attenzione — soldi veri.</strong> Passare a live usa denaro reale e pu&ograve; perdere tutto. Paper resta il default: per passare a live servono la frase di conferma scritta a mano, le chiavi solo in <code>configs/live.local.json</code> e una sessione paper completata. Nessun guadagno &egrave; promesso.
+      <div style="margin-top:8px">
+        <label class="field">Frase di conferma (per live)
+          <input type="text" id="mode-confirm" placeholder="scrivi la frase esatta" autocomplete="off">
+        </label>
+        <button type="button" id="mode-live-btn" class="danger" onclick="setMode('live')">Passa a live</button>
+        <button type="button" id="mode-paper-btn" onclick="setMode('paper')">Torna a paper</button>
+        <div id="mode-out" class="muted" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="muted">Le chiavi vanno solo in <code>configs/live.local.json</code> (in .gitignore, mai nel repo). Non compaiono mai nei log, nei messaggi di errore o in questa pagina. Il campo si svuota dopo l'invio.</p>
+  </section>
+
+<section id="universo-esteso">
+    <h2>Universo esteso (ETF e azioni)</h2>
+    <p class=\"lead\">ETF e azioni seguiti come contesto: servono per confrontare, non per promettere.</p>
+    <div id="ext-universe">...</div>
+  </section>
+<section id="apprendimento">
+    <h2>Apprendimento walk-forward (Block 19)</h2>
+    <p class=\"lead\">Cosa ha imparato il sistema dal passato, senza guardare il futuro.</p>
+    <div id="wf-register">...</div>
+  </section>
+<section>
+    <h2>Risk limits (token + confirmation)</h2>
+    <p class=\"lead\">I limiti di protezione: perdita giornaliera, calo massimo e quota massima per operazione. Cambiarli richiede token e conferma.</p>
+    <div id="limits-note" class="muted"></div>
+    <label>daily loss % <input type="number" id="limit-daily" step="0.1" min="0.1" max="99.9"></label><br>
+    <label>drawdown % <input type="number" id="limit-drawdown" step="0.1" min="0.1" max="99.9"></label><br>
+    <label>stake % <input type="number" id="limit-stake" step="1" min="1" max="100"></label><br>
+    <button onclick="saveLimits()">Save limits</button>
+    <div id="limits-out" class="muted"></div>
+  </section>
+<section>
     <h2>Session</h2>
+    <p class=\"lead\">Token locale e comandi di sessione: avvia, pausa, stop. Sul PC locale e solo da questo browser.</p>
     <div id="session">...</div>
     <div style="margin-top:10px">
       <input type="password" id="token" placeholder="local token" autocomplete="off">
@@ -1436,25 +1545,50 @@ PAGE = """<!doctype html>
     </div>
     <pre id="out">no command run yet</pre>
   </section>
-  <section>
-    <h2>Protection refusals</h2>
-    <div id="events" class="muted">...</div>
+<section>
+    <h2>Come funziona</h2>
+    <p class=\"lead\">Cosa fa il sistema, in parole semplici.</p>
+    <div id="come-funziona">
+      <p><strong> Cosa fa l'agente.</strong> Ogni ciclo legge prezzi e contesto, propone al massimo un'operazione paper (apri, chiudi, riduci o niente) e la proposta passa tre filtri: limiti di rischio, strategia attiva, consenso dei segnali. Nessuna proposta si esegue da sola: serve l'approvazione di una persona.</p>
+      <p><strong>Da dove prende i dati.</strong> Candele pubbliche Coinbase (senza chiave), contesto pubblico (Fear &amp; Greed, funding), RSS CoinDesk/Cointelegraph, e i file locali del paper. Il prezzo in tempo reale arriva dal websocket pubblico Coinbase; se cade, la pagina passa a REST e lo scrive («dati in ritardo, fonte REST»); se manca il tick, mostra l'ora vecchia dichiarata. Mai un prezzo inventato.</p>
+      <p><strong>Ogni quanto decide.</strong> A ogni ciclo dell'agente, sulle candele chiuse: i tempi esatti sono scritti nel registro attività, con ora e motivo.</p>
+      <p><strong>Cosa NON fa.</strong> Non fa trading reale, non usa chiavi exchange, non promette rendimenti, non afferma di prevedere il futuro: reagisce ai dati e riduce il rischio. Le protezioni possono solo fermare o ridurre, mai aprire.</p>
+    </div>
   </section>
-  <section>
-    <h2>Last decisions</h2>
-    <div id="decisions" class="muted">...</div>
+  <section id="aiuto">
+    <h2>Aiuto</h2>
+    <p class="lead">Cosa fa il sistema in parole semplici, e come risolvere gli errori pi&ugrave; comuni.</p>
+    <p><strong>Cosa fa.</strong> Legge i prezzi dalle fonti pubbliche, propone al massimo un'operazione di simulazione per ciclo e la sottopone a tre filtri (limiti di rischio, strategia attiva, consenso dei segnali). Nessuna proposta si esegue da sola: serve l'approvazione di una persona. Le protezioni possono solo fermare o ridurre, mai aprire.</p>
+    <p><strong>Cosa NON fa.</strong> Non fa trading reale di partenza (paper &egrave; il default), non promette rendimenti, non afferma di prevedere il futuro: reagisce ai dati e riduce il rischio. Se tutte le fonti dati sono gi&ugrave;, dichiara &laquo;dati non disponibili&raquo; e non inventa prezzi.</p>
+    <h2 style="font-size:15px;margin-top:14px">Errori comuni e come risolverli</h2>
+    <table>
+      <thead><tr><th>errore</th><th>cosa significa</th><th>cosa fare</th></tr></thead>
+      <tbody>
+        <tr><td>dati non disponibili</td><td>tutte le fonti prezzi sono gi&ugrave; o in ritardo</td><td>controlla la connessione; riprova tra qualche minuto; non inventare prezzi</td></tr>
+        <tr><td>chiave sbagliata</td><td>chiave o segreto non riconosciuti dall'exchange</td><td>ricopia chiave e segreto; controlla che non ci siano spazi</td></tr>
+        <tr><td>permessi insufficienti</td><td>la chiave non pu&ograve; leggere il saldo</td><td>nell'exchange abilita la sola lettura del saldo (niente prelievo, niente trading)</td></tr>
+        <tr><td>exchange non raggiungibile</td><td>rete o exchange gi&ugrave;</td><td>controlla internet e riprova; se persiste, l'exchange &egrave; fermo</td></tr>
+        <tr><td>limite di richieste</td><td>hai superato le richieste consentite (HTTP 429)</td><td>aspetta qualche minuto e riprova; il sistema passa da solo alla fonte successiva</td></tr>
+        <tr><td>token mancante (401)</td><td>i comandi richiedono il token locale</td><td>inserisci il token in «Session» e premi «Salva token»</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Guida passo-passo completa: <code>docs/guida-dashboard.md</code>. Stato delle misure non ancora fatte: <code>docs/not-measured.md</code>.</p>
   </section>
-  <section>
+
+<section>
     <h2>Headlines (context only)</h2>
+    <p class=\"lead\">Titoli recenti: solo contesto, non sono un segnale di acquisto o vendita.</p>
     <div id="news" class="muted">...</div>
     <div id="news-meta" class="muted"></div>
   </section>
-  <section>
+<section>
     <h2>Sentiment (news + Fear &amp; Greed)</h2>
+    <p class=\"lead\">L'umore delle notizie e l'indice Fear &amp; Greed: solo contesto.</p>
     <div id="sentiment">...</div>
   </section>
-  <section>
+<section>
     <h2>Historical market events (measured)</h2>
+    <p class=\"lead\">Eventi storici di mercato misurati sui dati, per confronto.</p>
     <div id="market-events">...</div>
   </section>
 </main>
@@ -1907,7 +2041,7 @@ async function loadStrategies2() {
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function refresh() {
-  loadStrategies2(); loadLab26(); loadDataSources(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
+  loadStrategies2(); loadLab26(); loadDataSources(); loadExchanges(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -2107,6 +2241,52 @@ async function act(name) {
   refresh();
 }
 document.getElementById("token").value = localStorage.getItem("nottra-token") || "";
+
+async function loadExchanges() {
+  const sel = document.getElementById("exch-select"); if (!sel) return;
+  try {
+    const body = (await getJson("/api/exchanges")).body;
+    sel.innerHTML = (body.exchanges || []).map(function (n) {
+      return "<option value='" + esc(n) + "'>" + esc(n) + "</option>";
+    }).join("");
+  } catch (err) { sel.innerHTML = "<option value=''>non disponibile</option>"; }
+}
+async function probeExchange(ev) {
+  if (ev) ev.preventDefault();
+  const out = document.getElementById("exch-out");
+  const keyEl = document.getElementById("exch-key");
+  const secretEl = document.getElementById("exch-secret");
+  const body = {
+    exchange: document.getElementById("exch-select").value,
+    key: keyEl.value.trim(), secret: secretEl.value.trim()
+  };
+  keyEl.value = ""; secretEl.value = "";
+  if (out) out.textContent = "provo il collegamento (solo lettura saldo, nessun ordine)...";
+  try {
+    const data = await postJson("/api/exchange-probe", body);
+    if (out) out.innerHTML = (data.ok ? "<span class='okmsg'>" : "<span class='errmsg'>") + esc(data.message || "") + "</span>" +
+      (data.balance ? " saldo: " + esc(JSON.stringify(data.balance)) : "");
+  } catch (err) {
+    if (out) out.innerHTML = "<span class='errmsg'>" + esc(err.message || String(err)) + "</span>";
+  }
+}
+async function setMode(mode) {
+  const out = document.getElementById("mode-out");
+  const confirmEl = document.getElementById("mode-confirm");
+  const body = {mode: mode, confirm_text: confirmEl ? confirmEl.value : ""};
+  if (mode === "live" && !confirm(body.confirm_text)) {
+    if (out) out.textContent = "live non attivato: conferma annullata";
+    return;
+  }
+  try {
+    const data = await postJson("/api/mode-switch", body);
+    if (out) out.textContent = "modo: " + esc(data.mode || mode) + " — " + esc(data.reason || "");
+    confirmEl.value = "";
+    loadMode();
+  } catch (err) {
+    if (out) out.textContent = "non cambiato: " + esc(err.message || String(err));
+  }
+}
 async function loadMode() {
   const host = document.getElementById("mode-banner"); if (!host) return;
   try {
@@ -2117,6 +2297,31 @@ async function loadMode() {
       ? "LIVE — soldi veri. Blocchi: " + ((m.blockers || []).join("; ") || "nessuno")
       : "PAPER — simulazione, nessun ordine reale";
   } catch (err) { host.textContent = "modalita: non leggibile — " + err; }
+}
+
+function statoCards(s, risk) {
+  const host = document.getElementById("stato-cards"); if (!host) return;
+  const live = s.mode === "live";
+  const eq = s.equity == null ? "non misurato" : num(s.equity, 2);
+  const dl = risk && risk.daily_loss_pct != null ? pct(risk.daily_loss_pct) : "non misurato";
+  const lim = risk && risk.daily_limit_pct != null ? pct(risk.daily_limit_pct) : "non disponibile";
+  const prot = risk && risk.halted ? "STOP attivo: " + esc(risk.halt_reason || "") : "attive";
+  const card = function (label, value, sub, cls) {
+    return "<div class='card'><div class='label'>" + esc(label) + "</div><div class='value " + (cls || "") + "'>" + value + "</div><div class='sub'>" + esc(sub || "") + "</div></div>";
+  };
+  host.innerHTML =
+    card(live ? "Modalita" : "Modalita", live ? "LIVE — soldi veri" : "PAPER — simulazione", live ? "nessun ordine reale senza i blocchi superati" : "nessun ordine reale", live ? "bad" : "ok") +
+    card("Patrimonio", esc(eq), "letto alle " + esc(s.equity_read_at || s.read_at || NA)) +
+    card("Perdita di oggi", esc(dl), "limite " + esc(lim)) +
+    card("Protezioni", prot, "possono solo fermare o ridurre, mai aprire");
+}
+async function loadStatoCards() {
+  try {
+    const s = (await getJson("/api/status-page")).body;
+    let risk = null;
+    try { risk = (await getJson("/api/risk")).body; } catch (e) { risk = null; }
+    statoCards(s, risk);
+  } catch (err) { const h = document.getElementById("stato-cards"); if (h) h.textContent = NA + ": " + err; }
 }
 async function loadStato() {
   const host = document.getElementById("stato"); if (!host) return;
@@ -2226,8 +2431,8 @@ async function loadStatoChart() {
       (live.stale_note ? " - " + live.stale_note : "") + (live.price && live.price.source ? " - fonte prezzo: " + live.price.source : "");
   } catch (err) { /* chart stays empty rather than inventing a curve */ }
 }
-refresh(); loadMode(); loadStato(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAvvisi(); loadForward();
-setInterval(function () { refresh(); loadMode(); loadStato(); loadActivity(); loadStatoChart(); loadAvvisi(); loadForward(); }, 5000);
+refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAvvisi(); loadForward();
+setInterval(function () { refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadAvvisi(); loadForward(); }, 5000);
 </script>
 </body>
 </html>
@@ -2300,6 +2505,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             elif path == "/api/block19":
                 from .block19_measure import load_register as _wf_reg
                 self._json(200, _wf_reg())
+            elif path == "/api/exchanges":
+                from .exchange_link import list_exchanges as _ex_list
+                self._json(200, {"exchanges": _ex_list(), "read_at": now_iso()})
             elif path == "/api/data-sources":
                 from .data_sources import sources_status as _ds_status
                 self._json(200, _ds_status())
@@ -2416,6 +2624,19 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._json(401, {"error": "unauthorized: local token required for commands"})
             return
         tokenstore.audit("action_allowed", f"route={path} from {self.client_address[0]}")
+        if path == "/api/exchange-probe":
+            from .exchange_link import probe_exchange as _probe_ex
+            result = _probe_ex(
+                str(payload.get("exchange", "")),
+                str(payload.get("key", "")),
+                str(payload.get("secret", "")),
+            )
+            tokenstore.audit(
+                "exchange_probe",
+                f"exchange={result.get('exchange')} ok={result.get('ok')}",
+            )
+            self._json(200 if result.get("ok") else 400, result)
+            return
         if path == "/api/mode-switch":
             result = mode_mod.switch_mode(str(payload.get("mode", "")), str(payload.get("confirm_text", "")))
             self._json(200 if result.get("ok") else 400, result)

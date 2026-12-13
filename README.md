@@ -212,6 +212,22 @@ limit (HTTP 429) the next source answers and the log says which one;
 if every source is down the system declares "dati non disponibili"
 and invents no price.
 
+Block 28 dashboard: the page is now 7 sections in order — Stato adesso,
+Fonti dati, Decisioni e posizioni, Laboratorio strategie, Avvisi,
+Collegamento exchange, Aiuto — each with a short lead sentence, big
+numbers for the key values, tables for detail, and a layout that works
+at 320 px, 768 px, desktop and 200% zoom. The exchange wizard (step 1
+choose from Binance, Coinbase, Kraken, Bybit, OKX, KuCoin, Bitstamp,
+Gate.io, Bitget, MEXC; step 2 paste keys; step 3 "Prova collegamento")
+reads only the balance and explains failure in Italian; no order is
+ever sent from it. Keys go only to configs/live.local.json
+(git-ignored, never in repo, logs or page) and the fields clear after
+submit. Paper stays the default; live needs the written confirmation
+sentence and shows a clear risk warning. Step-by-step guide with real
+screenshots: docs/guida-dashboard.md. No real exchange connection was
+made in this block — the probe was tested with declared fake clients
+only. No return is promised.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |
