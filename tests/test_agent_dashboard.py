@@ -604,6 +604,6 @@ def test_agent_decide_post_approves_and_rejects(server2, tmp_path):
 def test_page_mentions_new_controls(server2):
     with urllib.request.urlopen(_base2(server2) + "/", timeout=10) as response:
         body = response.read().decode("utf-8")
-    for needle in ("Open positions", "Agent proposals", "Risk limits", "Decision register",
+    for needle in ("Open positions", "Agente — proposte con spiegazione (Block 32)", "Risk limits", "Decision register",
                    "Download decisions CSV", "last updated", "Process health"):
         assert needle in body, needle

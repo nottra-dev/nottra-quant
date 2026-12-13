@@ -708,6 +708,60 @@ def mode_cmd(args: argparse.Namespace) -> None:
     print(data.get("note", ""))
 
 
+def _agent_action(args: argparse.Namespace) -> None:
+    """Block 32: agent propose/list/approve/reject/log subcommands."""
+    import json as _json
+
+    from . import agent as agent_mod
+
+    action = getattr(args, "agent_action", None)
+    if action == "propose" or (action is None and getattr(args, "top", 0)):
+        top = int(getattr(args, "top", 3) or 3)
+        try:
+            created = agent_mod.propose_from_scanner(top=top)
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from exc
+        if getattr(args, "json", False):
+            print(_json.dumps([c.as_dict() for c in created], indent=2, default=str))
+            return
+        for proposal in created:
+            expl = (proposal.decision_score or {}).get("explanation") or {}
+            print(f"proposta #{proposal.id}: {proposal.action.upper()} {proposal.pair} [{proposal.status}]")
+            print(f"  motivo: {proposal.reason}")
+            for line in expl.get("scanner") or []:
+                print(f"  scanner: {line}")
+            for line in expl.get("news") or []:
+                print(f"  notizie: {line}")
+            if expl.get("proposal"):
+                print(f"  proposta agente: {expl['proposal']}")
+        print("Nessun ordine eseguito. Serve approvazione: agent approve <id> oppure pulsante in dashboard.")
+        return
+    if action == "list":
+        data = agent_mod.log_export(limit=int(getattr(args, "limit", 20) or 20))
+        if getattr(args, "json", False):
+            print(_json.dumps(data, indent=2, default=str))
+            return
+        for row in (data.get("proposals") or [])[: int(getattr(args, "limit", 20) or 20)]:
+            print(
+                f"#{row.get('id')} {str(row.get('ts'))[:19]} {row.get('action')} "
+                f"{row.get('pair')} [{row.get('status')}] {row.get('reason', '')[:110]}"
+            )
+        if not data.get("proposals"):
+            print("nessuna proposta nel registro")
+        return
+    if action == "approve":
+        agent_approve_cmd(args)  # type: ignore[arg-type]
+        return
+    if action == "reject":
+        agent_reject_cmd(args)  # type: ignore[arg-type]
+        return
+    if action == "log":
+        data = agent_mod.log_export(limit=int(getattr(args, "limit", 500) or 500))
+        print(_json.dumps(data, indent=2, default=str))
+        return
+    agent_cmd(args)
+
+
 def agent_report_cmd(args: argparse.Namespace) -> None:
     from . import agent as agent_mod
 
@@ -1078,9 +1132,32 @@ def main(argv: list[str] | None = None) -> None:
     paper.add_argument("--last", type=int, default=2000)
     paper.add_argument("--show", type=int, default=10)
 
-    agent_cmd_parser = sub.add_parser("agent", help="one agent cycle: write one proposal, never trade alone")
+    agent_cmd_parser = sub.add_parser(
+        "agent", help="Block 32: agent propose/list/approve/reject/log, or one BTC cycle"
+    )
     agent_cmd_parser.add_argument("--min-consensus", type=int, default=2)
     agent_cmd_parser.add_argument("--size-pct", type=float, default=0.20)
+    agent_cmd_parser.add_argument("--top", type=int, default=0, help="Block 32: propose from scanner top N")
+    agent_cmd_parser.add_argument("--json", action="store_true", help="print the proposal as JSON")
+    agent_subs = agent_cmd_parser.add_subparsers(
+        dest="agent_action", metavar="{propose,list,approve,reject,log}"
+    )
+    _ap = agent_subs.add_parser(
+        "propose", help="Block 32: propose for the top N scanner assets (news included)"
+    )
+    _ap.add_argument("--top", type=int, default=3)
+    _ap.add_argument("--json", action="store_true")
+    _al = agent_subs.add_parser("list", help="Block 32: list proposals")
+    _al.add_argument("--limit", type=int, default=20)
+    _al.add_argument("--json", action="store_true")
+    _aa = agent_subs.add_parser("approve", help="Block 32: approve one proposal (paper)")
+    _aa.add_argument("id", type=int)
+    _ar = agent_subs.add_parser("reject", help="Block 32: reject one proposal")
+    _ar.add_argument("id", type=int)
+    _ar.add_argument("--reason", default="rifiutata alla riga di comando")
+    _ag = agent_subs.add_parser("log", help="Block 32: export the decision log as JSON")
+    _ag.add_argument("--json", action="store_true", help="print JSON (default too)")
+    _ag.add_argument("--limit", type=int, default=500)
 
     agent_report = sub.add_parser("agent-report", help="write reports/agent.md from the proposal log")
     agent_report.add_argument("--out", default=str(REPORTS / "agent.md"))
@@ -1190,7 +1267,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "paper-trades":
         paper_trades(args.db)
     elif args.command == "agent":
-        agent_cmd(args)
+        _agent_action(args)
     elif args.command == "agent-report":
         agent_report_cmd(args)
     elif args.command == "agent-approve":

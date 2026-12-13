@@ -275,6 +275,22 @@ touches the network: network refresh 60.1s vs cache compute 0.04s.
 Dashboard "Scanner" measured at 320px and 200% zoom: zero horizontal
 overflow, 10 rows, 9 columns. Reports: reports/block31.md/.json.
 
+Block 32 honest agent: `agent propose --top 3` reads the scanner top,
+collects recent headlines from free RSS (MarketWatch, CNBC,
+Cointelegraph; no key, no card), and writes paper proposals with a
+three-part Italian explanation (scanner numbers, news with source and
+date, proposed action and why). No news means "nessuna notizia
+recente" - never invented. Limits are enforced and logged: 3
+proposals/day, none on stale data, none on assets removed by the
+volume filter, 24h expiry. `agent approve <id>` / `agent reject <id>`
+/ `agent list` / `agent log --json` control them; the dashboard
+"Agente" section shows numbers and buttons. Real 2026-12-13 run:
+proposals #10 AAPL pending, #11 TLT executed in paper after a real
+dashboard approval click, #12 EFA rejected after a real dashboard
+reject click; the top-3 assets had 0 matching headlines in the free
+feeds that day (70 headlines checked). See docs/agent.md and
+reports/block32.md.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |

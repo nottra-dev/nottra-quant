@@ -71,7 +71,7 @@ CREATE TABLE IF NOT EXISTS proposals (
     memory_used TEXT NOT NULL DEFAULT '[]',
     decision_score TEXT NOT NULL DEFAULT '{}',
     status TEXT NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending','approved','rejected','blocked_risk','blocked_off','below_consensus','executed','failed')),
+        CHECK (status IN ('pending','approved','rejected','blocked_risk','blocked_off','below_consensus','executed','failed','blocked_stale','blocked_volume','blocked_limit','expired')),
     reject_reason TEXT NOT NULL DEFAULT '',
     executed_ts TEXT,
     result_pct REAL,
@@ -142,6 +142,19 @@ class ProposalLog:
                 "ALTER TABLE proposals ADD COLUMN decision_score TEXT NOT NULL DEFAULT '{}'"
             )
         self.connection.commit()
+        # Block 32: old databases carry a CHECK without the new statuses.
+        row = self.connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='proposals'"
+        ).fetchone()
+        if row and "expired" not in (row[0] or ""):
+            self.connection.execute("ALTER TABLE proposals RENAME TO proposals_old32")
+            self.connection.executescript(SCHEMA)
+            cols_old = [r[1] for r in self.connection.execute("PRAGMA table_info(proposals_old32)")]
+            common = [c[1] for c in self.connection.execute("PRAGMA table_info(proposals)") if c[1] in cols_old]
+            collist = ", ".join(common)
+            self.connection.execute(f"INSERT OR IGNORE INTO proposals ({collist}) SELECT {collist} FROM proposals_old32")
+            self.connection.execute("DROP TABLE proposals_old32")
+            self.connection.commit()
 
     def close(self) -> None:
         self.connection.close()
@@ -1278,3 +1291,251 @@ def regime_summary(dataframe: Any) -> dict[str, Any]:
         "adx": round(float(row["adx"]), 2),
         "label": "instabile" if blocked else "calmo",
     }
+
+
+# ---------------------------------------------------------------------------
+# Block 32: scanner-driven agent. Reads the scanner ranking, reads free
+# RSS news, writes ONE paper proposal with a three-part explanation, and
+# stops at declared limits. It never trades by itself: approval is human.
+# ---------------------------------------------------------------------------
+
+AGENT32_STRATEGY = "scanner-agent"
+AGENT32_MAX_PER_DAY = 3
+AGENT32_EXPIRE_HOURS = 24.0
+
+PAIR_BY_ASSET: dict[str, str] = {
+    "BTC": "BTC/USDT",
+    "ETH": "ETH/USDT",
+    "SOL": "SOL/USDT",
+    "BNB": "BNB/USDT",
+    "XRP": "XRP/USDT",
+}
+
+
+def _fmt_pct_it(value: float | None) -> str:
+    if value is None:
+        return "non disponibile"
+    sign = "+" if value > 0 else ""
+    return f"{sign}{value:,.1f}%".replace(".", ",")
+
+
+def _fmt_num_it(value: float | None, digits: int = 2) -> str:
+    if value is None:
+        return "non disponibile"
+    return f"{value:,.{digits}f}".replace(".", ",")
+
+
+def build_explanation(
+    row: dict[str, Any],
+    news_items: list[dict[str, Any]],
+    proposal_text: str,
+) -> dict[str, Any]:
+    """Three-part explanation. Every claim points to a number or a source."""
+    asset = str(row.get("asset") or "?")
+    above = bool(row.get("above_ma200"))
+    trend = "sopra la media 200" if above else "sotto la media 200"
+    days = row.get("days_above_ma200") if above else row.get("days_below_ma200")
+    days_text = f" da {int(days)} giorni" if isinstance(days, (int, float)) and days else ""
+    vol_band = "non dichiarata"
+    vol_value = row.get("volatility_20d_pct")
+    if isinstance(vol_value, (int, float)):
+        vol_band = "bassa" if vol_value < 15 else "normale" if vol_value <= 40 else "alta"
+    scanner_lines = [
+        f"punteggio { _fmt_num_it(float(row['score']), 4) if row.get('score') is not None else 'non disponibile' } (posizione nella lista scanner)",
+        f"trend: {trend}{days_text}; prezzo {_fmt_num_it(row.get('price'))} contro media 200 {_fmt_num_it(row.get('ma200'))}",
+        f"forza 1 mese {_fmt_pct_it(row.get('mom1_pct'))}, 3 mesi {_fmt_pct_it(row.get('mom3_pct'))}, 12 mesi {_fmt_pct_it(row.get('mom12_pct'))}",
+        f"volatilità 20 giorni {_fmt_pct_it(vol_value)} ({vol_band}); volume relativo {_fmt_num_it(row.get('relative_volume'), 3)}; distanza dal massimo 52 settimane {_fmt_pct_it(row.get('dist_52w_high_pct'))}; forza contro S&P 500 a 3 mesi {_fmt_pct_it(row.get('rs_vs_sp500_3m_pct'))}",
+        f"ultima seduta in cache: {row.get('data_at') or 'non disponibile'}",
+    ]
+    if row.get("volume_measured") is False:
+        scanner_lines.append("volume non misurato per questo asset: il filtro volume non lo ha penalizzato")
+    from .agent_news import summarise_news
+
+    news_lines = summarise_news(news_items, asset)
+    news_sources = [
+        {"source": str(item.get("source") or ""), "title": str(item.get("title") or ""),
+         "link": str(item.get("link") or ""), "date": str(item.get("date") or "")}
+        for item in news_items
+    ]
+    return {
+        "scanner": scanner_lines,
+        "news": news_lines,
+        "proposal": proposal_text,
+        "news_sources": news_sources,
+        "news_count": len(news_sources),
+    }
+
+
+def proposal_sentence(row: dict[str, Any], action_words: str) -> str:
+    asset = str(row.get("asset") or "?")
+    score = row.get("score")
+    score_text = _fmt_num_it(float(score), 4) if score is not None else "non disponibile"
+    return (
+        f"Propongo di {action_words} {asset} perché è in cima allo scanner "
+        f"(punteggio {score_text}) e il motivo calcolato dice: {row.get('reason_text') or 'motivo non disponibile'}. "
+        "Servono il volume e la volatilità dichiarati qui sopra; se approvi, l'ordine paper parte solo dopo la tua approvazione."
+    )
+
+
+def count_today(log: ProposalLog, day: str) -> int:
+    """Proposals recorded on one UTC day (YYYY-MM-DD), any status."""
+    rows = log.rows(limit=500)
+    return sum(1 for row in rows if str(row.ts)[:10] == day)
+
+
+def expire_pending(log: ProposalLog, *, now: datetime) -> int:
+    """Mark pending proposals older than AGENT32_EXPIRE_HOURS as expired."""
+    changed = 0
+    for row in log.pending(limit=200):
+        try:
+            stamp = datetime.fromisoformat(str(row.ts).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=UTC)
+        if (now - stamp).total_seconds() > AGENT32_EXPIRE_HOURS * 3600.0:
+            log.connection.execute(
+                "UPDATE proposals SET status = 'expired', reject_reason = ? WHERE id = ?",
+                ("scaduta: oltre 24 ore senza decisione", row.id),
+            )
+            changed += 1
+    if changed:
+        log.connection.commit()
+    return changed
+
+
+def make_blocked_proposal(
+    row: dict[str, Any] | None,
+    *,
+    reason: str,
+    status: str,
+    explanation: dict[str, Any] | None = None,
+    stamp: str | None = None,
+) -> Proposal:
+    asset = str((row or {}).get("asset") or "?")
+    pair = PAIR_BY_ASSET.get(asset, asset)
+    return Proposal(
+        ts=stamp or now_iso(),
+        action="none",
+        pair=pair,
+        strategy=AGENT32_STRATEGY,
+        size_pct=None,
+        price=float(row["price"]) if row and row.get("price") is not None else None,
+        reason=f"nessuna proposta per {asset}: {reason}",
+        consensus=0,
+        consensus_needed=0,
+        signals={"asset": asset, "explanation": explanation or {}, "blocked": reason},
+        filters=[{"name": "block32_limits", "ok": False, "reason": reason}],
+        memory_used=[],
+        decision_score={"explanation": explanation or {}, "status": status},
+        status=status,
+    )
+
+
+def propose_from_scanner(
+    top: int = 3,
+    *,
+    proposals_path: Path | str = PROPOSALS_DB,
+    scan: dict[str, Any] | None = None,
+    news_payload: dict[str, Any] | None = None,
+    now: datetime | None = None,
+    max_per_day: int = AGENT32_MAX_PER_DAY,
+) -> list[Proposal]:
+    """Write proposals for the top scanner assets. Limits stop the rest.
+
+    Rules: stale data blocks the asset; assets removed by the volume
+    filter are never proposed; the daily cap stops new proposals once
+    reached. Blocked attempts are recorded with their reason.
+    """
+    from .agent_news import fetch_all, news_for_asset
+    from .scanner import load_scan
+
+    stamp = now or datetime.now(UTC)
+    day = stamp.date().isoformat()
+    payload = scan if scan is not None else load_scan()
+    if not payload.get("available"):
+        raise ValueError(f"scanner non disponibile: {payload.get('reason')}")
+    kept = list(payload.get("kept") or [])
+    stale_assets = {str(row.get("asset")) for row in (payload.get("stale") or [])}
+    filters = payload.get("filters") or {}
+    removed_volume = {str(a) for a in (filters.get("removed_low_volume_assets") or [])}
+    news = news_payload if news_payload is not None else fetch_all()
+    log = ProposalLog(proposals_path)
+    try:
+        expire_pending(log, now=stamp)
+        created: list[Proposal] = []
+        for row in kept[: max(0, int(top))]:
+            asset = str(row.get("asset") or "")
+            already = count_today(log, day)
+            pair = PAIR_BY_ASSET.get(asset, asset)
+            if str(row.get("stale")) == "True" or asset in stale_assets:
+                proposal = make_blocked_proposal(
+                    row, reason="dato vecchio: ultima seduta oltre 3 sedute indietro (regola scanner)",
+                    status="blocked_stale", stamp=stamp.isoformat(),
+                )
+            elif asset in removed_volume:
+                proposal = make_blocked_proposal(
+                    row,
+                    reason="tolto dal filtro volume dello scanner: nessuna proposta",
+                    status="blocked_volume",
+                    stamp=stamp.isoformat(),
+                )
+            elif already >= max_per_day:
+                proposal = make_blocked_proposal(
+                    row,
+                    reason=f"tetto giornaliero raggiunto ({already}/{max_per_day}): nessuna nuova proposta oggi",
+                    status="blocked_limit",
+                    stamp=stamp.isoformat(),
+                )
+            else:
+                items = news_for_asset(asset, news)
+                text_action = proposal_sentence(row, "comprare in paper")
+                explanation = build_explanation(row, items, text_action)
+                score = row.get("score")
+                score_text = _fmt_num_it(float(score), 4) if score is not None else "n/d"
+                proposal = Proposal(
+                    ts=stamp.isoformat(),
+                    action="open",
+                    pair=pair,
+                    strategy=AGENT32_STRATEGY,
+                    size_pct=0.20,
+                    price=float(row["price"]) if row.get("price") is not None else None,
+                    reason=f"{asset} in cima allo scanner (punteggio {score_text}): {row.get('reason_text') or ''}",
+                    consensus=1,
+                    consensus_needed=1,
+                    signals={
+                        "asset": asset,
+                        "score": row.get("score"),
+                        "reason_text": row.get("reason_text"),
+                        "price": row.get("price"),
+                        "data_at": row.get("data_at"),
+                        "market": row.get("market"),
+                        "news_count": len(items),
+                        "explanation": explanation,
+                    },
+                    filters=[
+                        {
+                            "name": "block32_limits",
+                            "ok": True,
+                            "reason": "dati freschi, filtro volume superato, sotto il tetto giornaliero",
+                        }
+                    ],
+                    memory_used=[],
+                    decision_score={"explanation": explanation},
+                    status="pending",
+                )
+            log.record(proposal)
+            created.append(proposal)
+        return created
+    finally:
+        log.close()
+
+
+def log_export(path: Path | str = PROPOSALS_DB, limit: int = 500) -> dict[str, Any]:
+    """Full decision log as JSON-ready data (Block 32, requirement 4)."""
+    log = ProposalLog(path)
+    try:
+        rows = [row.as_dict() for row in log.rows(limit=limit)]
+        return {"available": True, "count": len(rows), "proposals": rows, "summary": log.summary()}
+    finally:
+        log.close()

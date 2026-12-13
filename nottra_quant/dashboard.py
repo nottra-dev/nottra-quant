@@ -1303,6 +1303,13 @@ PAGE = """<!doctype html>
   table.scan tbody tr[data-scan-asset]:hover { background: #21262d; }
   .scan-detail td { background: #0b0f14; border-bottom: 2px solid #30363d; }
   .scan-reason { color: #e6edf3; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .agent-wrap { overflow-x: auto; max-width: 100%; }
+  .agent-detail { color: #e6edf3; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; max-width: 100%; }
+  .agent-detail h3 { margin: 10px 0 4px; font-size: 14px; }
+  .agent-detail ul { margin: 4px 0; padding-left: 18px; }
+  .agent-detail li { overflow-wrap: anywhere; }
+  .agent-actions button { margin: 2px 4px 2px 0; }
+
   .banner, .mode-paper, .mode-live { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; } { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -1362,10 +1369,11 @@ PAGE = """<!doctype html>
     <p class=\"lead\">Le operazioni aperte adesso, con entrata, prezzo ora e distanza da stop e obiettivo.</p>
     <div id="positions">...</div>
   </section>
-<section class="grp-decisioni">
-    <h2>Agent proposals</h2>
-    <p class=\"lead\">Le proposte dell'agente: nessuna si esegue da sola, serve la tua approvazione.</p>
-    <div id="agent">...</div>
+<section class="grp-decisioni" id="agente-sec">
+    <h2>Agente — proposte con spiegazione (Block 32)</h2>
+    <p class=\"lead\">L'agente legge lo scanner e le notizie gratuite, poi propone. Nessuna proposta si esegue da sola: serve il tuo clic su Approva. Tocca una riga per il dettaglio con numeri e fonti.</p>
+    <div class="agent-wrap"><div id="agent">...</div></div>
+    <div id="agent-detail"></div>
   </section>
 <section class="grp-decisioni">
     <h2>Decision register</h2>
@@ -1972,25 +1980,52 @@ async function loadAgent() {
   try {
     const a = (await getJson("/api/agent")).body;
     if (!a.available) { host.textContent = esc(a.reason || NA); return; }
-    const rows = (a.proposals || []).slice(0, 10).map(function (x) {
+    const rows = (a.proposals || []).slice(0, 12).map(function (x) {
       const pending = x.status === "pending";
-      return "<tr><td>" + esc(String(x.ts).slice(0, 19)) + "</td><td>" + esc(x.action) + " " + esc(x.pair) +
-        "</td><td>" + esc(x.strategy) + "</td><td>" + esc(x.status) + "</td><td>" + esc(x.consensus) + "/" + esc(x.consensus_needed) +
-        "</td><td>" + esc(x.reason) + (x.reject_reason ? "<div class='warn'>" + esc(x.reject_reason) + "</div>" : "") +
-        (pending ? "<div><button onclick='decideAgent(" + x.id + ", true)'>Approve</button>" +
-          "<button onclick='decideAgent(" + x.id + ", false)'>Reject</button></div>" : "") + "</td></tr>";
+      const expl = (x.decision_score && x.decision_score.explanation) || (x.signals && x.signals.explanation) || null;
+      const newsCount = expl ? (expl.news_count || 0) : 0;
+      const newsLine = expl ? (expl.news && expl.news[0] ? esc(expl.news[0]) : "") : "";
+      return "<tr data-agent-id='" + esc(String(x.id)) + "' style='cursor:pointer'><td>" + esc(String(x.ts).slice(0, 19)) + "</td><td>" + esc(x.action) + " " + esc(x.pair) +
+        "</td><td>" + esc(x.status) + "</td><td>" + esc(x.reason || "") + "</td><td>" + newsCount + (newsLine ? "<div class='muted'>" + newsLine + "</div>" : "") +
+        (pending ? "<div class='agent-actions'><button onclick='event.stopPropagation();decideAgent(" + x.id + ", true)'>Approva</button>" +
+          "<button onclick='event.stopPropagation();decideAgent(" + x.id + ", false)'>Rifiuta</button></div>" : "") + "</td></tr>";
     }).join("");
-    host.innerHTML = (a.pending && a.pending.length ? "<div class='warn'>" + a.pending.length + " pending proposal(s): approve or reject above</div>" : "") +
-      (rows ? "<table><thead><tr><th>time</th><th>action</th><th>strategy</th><th>status</th><th>consensus</th><th>reason</th></tr></thead><tbody>" + rows + "</tbody></table>"
-        : "no proposal yet. Run nottra-quant agent.");
+    host.innerHTML = rows ? "<table class='scan'><thead><tr><th>ora</th><th>azione</th><th>stato</th><th>motivo scanner</th><th>notizie e decisione</th></tr></thead><tbody>" + rows + "</tbody></table>" : "nessuna proposta. Esegui: nottra-quant agent propose --top 3";
+    host.querySelectorAll("tr[data-agent-id]").forEach(function (tr) {
+      tr.addEventListener("click", function () { showAgentDetail(tr.getAttribute("data-agent-id")); });
+    });
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
+async function showAgentDetail(id) {
+  const host = document.getElementById("agent-detail"); if (!host) return;
+  try {
+    const a = (await getJson("/api/agent")).body;
+    const x = (a.proposals || []).find(function (r) { return String(r.id) === String(id); });
+    if (!x) { host.textContent = "proposta non trovata"; return; }
+    const expl = (x.decision_score && x.decision_score.explanation) || (x.signals && x.signals.explanation) || null;
+    let html = "<h3>Dettaglio proposta #" + esc(String(x.id)) + " — " + esc(x.action) + " " + esc(x.pair) + " [" + esc(x.status) + "]</h3>";
+    html += "<p>Ora: " + esc(String(x.ts).slice(0, 19)) + " · Strategia: " + esc(x.strategy || "") + " · Prezzo usato: " + esc(x.price == null ? "non disponibile" : String(x.price)) + "</p>";
+    if (expl) {
+      html += "<h3>Cosa dice lo scanner (numeri)</h3><ul>" + (expl.scanner || []).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul>";
+      html += "<h3>Cosa dicono le notizie (con fonte)</h3><ul>" + (expl.news || []).map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul>";
+      html += "<h3>Cosa farebbe l'agente e perché</h3><p>" + esc(expl.proposal || "") + "</p>";
+    } else {
+      html += "<p>Spiegazione a tre parti non disponibile per questa proposta. Motivo registrato: " + esc(x.reason || "") + "</p>";
+    }
+    if (x.reject_reason) html += "<p class='warn'>" + esc(x.reject_reason) + "</p>";
+    if (x.status === "pending") {
+      html += "<div class='agent-actions'><button onclick='decideAgent(" + x.id + ", true)'>Approva</button><button onclick='decideAgent(" + x.id + ", false)'>Rifiuta</button></div>";
+    }
+    host.innerHTML = "<div class='agent-detail'>" + html + "</div>";
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function decideAgent(id, approved) {
   const out = document.getElementById("out");
   try {
-    const data = await postJson("/api/agent-decide", {id: id, approved: approved, reason: approved ? "" : "rejected on the dashboard"});
-    if (out) out.textContent = "proposal " + id + ": " + (data.ok ? "done" : "not executed") + " - " + (data.reason || "");
-  } catch (err) { if (out) out.textContent = "proposal " + id + " failed: " + err.message; }
+    const data = await postJson("/api/agent-decide", {id: id, approved: approved, reason: approved ? "" : "rifiutata in dashboard (Block 32)"});
+    const prop = data.proposal || {};
+    if (out) out.textContent = "proposta " + id + ": " + esc(prop.status || "?") + " - " + esc(data.reason || "");
+  } catch (err) { if (out) out.textContent = "proposta " + id + " non eseguita: " + err.message; }
   loadAgent(); loadPositions();
 }
 async function loadDecisionLog() {
