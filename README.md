@@ -199,6 +199,19 @@ a gate written before the run (`reports/block26-gate.md`): beat the
 frozen risk parity, stay positive at 0.30%/side, do not collapse in
 the 2019-2023 prior window. Paper trading only; no return is promised.
 
+Block 27 data sources: `nottra-quant data-sources` probes every source
+with a real request. Preference order: Twelve Data (if a key is set),
+Finnhub (if a key is set), Yahoo (no key), CoinGecko for crypto
+(no key). Keys live only in `configs/data_keys.local.json`
+(git-ignored; never commit it, never paste a key in chat, logs or
+screenshots). Free keys, no credit card: Twelve Data Basic free tier
+(8 requests/minute, 800/day) at twelvedata.com and Finnhub free tier
+(60 calls/minute) at finnhub.io. On free plans the data are for
+personal use only. If a source errors, times out or hits its rate
+limit (HTTP 429) the next source answers and the log says which one;
+if every source is down the system declares "dati non disponibili"
+and invents no price.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |

@@ -466,6 +466,18 @@ def lab26_cmd(args: argparse.Namespace) -> None:
     print(f"report: {LAB26_MD}")
 
 
+def data_sources_cmd(args: argparse.Namespace) -> None:
+    """Block 27: probe every data source with a real request."""
+    from .data_sources import probe_sources
+
+    rows = probe_sources()
+    for r in rows:
+        ms = f"{r['ms']} ms" if r["ms"] is not None else "-"
+        extra = f" rows={r['rows']}" if r.get("rows") else ""
+        err = f" error={r['error']}" if r.get("error") else ""
+        print(f"{r['source']}: {r['status']} ({ms}) asset={r['asset']}{extra}{err}")
+
+
 def session_pause(args: argparse.Namespace) -> None:
     from .session import set_paused
 
@@ -974,6 +986,7 @@ def main(argv: list[str] | None = None) -> None:
     lab.add_argument("--test-days", type=int, default=180)
     lab.add_argument("--folds", type=int, default=4)
     sub.add_parser("lab", help="Block 26: strategy lab (writes reports/block26-lab.md)")
+    sub.add_parser("data-sources", help="Block 27: probe data sources (Twelve Data, Finnhub, Yahoo, CoinGecko, Coinbase)")
     eh.add_argument("--window", default="all", choices=("24h", "7d", "all"))
     eh.add_argument("--json", action="store_true")
 
@@ -1066,6 +1079,8 @@ def main(argv: list[str] | None = None) -> None:
         strategies_cmd(args)
     elif args.command == "lab":
         lab26_cmd(args)
+    elif args.command == "data-sources":
+        data_sources_cmd(args)
     elif args.command == "pause":
         session_pause(args)
     elif args.command == "start":

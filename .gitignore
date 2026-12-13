@@ -46,3 +46,6 @@ paper/dryrun_done.json
 
 # Task launcher logs (Block 25)
 logs/tasks/
+
+# Block 27: local API keys, never commit
+configs/data_keys.local.json

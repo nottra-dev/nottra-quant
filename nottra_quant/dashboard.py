@@ -1335,6 +1335,11 @@ PAGE = """<!doctype html>
     <h2>Apprendimento walk-forward (Block 19)</h2>
     <div id="wf-register">...</div>
   </section>
+  <section id="fonti-dati">
+    <h2>Fonti dati (Block 27)</h2>
+    <div class="muted">Ordine: Twelve Data (se c'&egrave; la chiave), Finnhub (se c'&egrave; la chiave), Yahoo (sempre), CoinGecko per le crypto. Chiavi solo in <code>configs/data_keys.local.json</code> (mai nel repo). Se una fonte cade, il sistema passa alla successiva e scrive quale ha risposto.</div>
+    <div id="data-sources">...</div>
+  </section>
   <section id="laboratorio">
     <h2>Laboratorio strategie (Block 26)</h2>
     <div class="muted">Catalogo provato con un solo motore (costi 0,15%/lato, ribilancio mensile). Fuori campione: 2023-05-07 \u2192 2026-12-12. Prova precedente: 2019-01-01 \u2192 2023-05-06. Cancello scritto prima dei risultati in <code>reports/block26-gate.md</code>: batte la risk parity attuale, resta positiva a costi 0,30%/lato, non crolla nella prova. Rigenera con <code>nottra-quant lab</code>. Paper trading: nessun rendimento &egrave; promesso.</div>
@@ -1676,6 +1681,18 @@ async function loadWfRegister() {
     host.innerHTML = lines.join("");
   } catch (e) { host.textContent = "Registro walk-forward non disponibile: " + e.message; }
 }
+async function loadDataSources() {
+  const host = document.getElementById("data-sources"); if (!host) return;
+  try {
+    const rep = (await getJson("/api/data-sources")).body;
+    const dot = {"in uso": "🟢", "chiave assente": "🔴", "non raggiungibile": "🔴", "limite superato": "🔴"};
+    const rows = (rep.sources || []).map(function (s) {
+      return "<tr><td>" + (dot[s.status] || "⚪") + " " + esc(s.status) + "</td><td>" + esc(s.source) + "</td><td>" + esc(s.asset || "") + "</td><td>" + (s.ms == null ? "-" : esc(s.ms) + " ms") + "</td><td>" + esc(s.error || "") + "</td></tr>";
+    }).join("");
+    host.innerHTML = "<div class='muted'>fonte usata adesso: <b>" + esc(rep.used_now || "nessuna (dati non disponibili)") + "</b> \u2014 controllo: " + esc(rep.checked_at || "") + "</div>" +
+      "<table><thead><tr><th>stato</th><th>fonte</th><th>prova su</th><th>tempo</th><th>errore</th></tr></thead><tbody>" + rows + "</tbody></table>";
+  } catch (err) { host.textContent = "Fonti dati non disponibili: " + err; }
+}
 async function loadLab26() {
   const host = document.getElementById("lab26"); if (!host) return;
   try {
@@ -1890,7 +1907,7 @@ async function loadStrategies2() {
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function refresh() {
-  loadStrategies2(); loadLab26(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
+  loadStrategies2(); loadLab26(); loadDataSources(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -2283,6 +2300,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             elif path == "/api/block19":
                 from .block19_measure import load_register as _wf_reg
                 self._json(200, _wf_reg())
+            elif path == "/api/data-sources":
+                from .data_sources import sources_status as _ds_status
+                self._json(200, _ds_status())
             elif path == "/api/lab":
                 from .strategy_lab import load_lab as _load_lab
                 self._json(200, _load_lab())
