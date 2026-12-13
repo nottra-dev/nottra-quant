@@ -447,6 +447,25 @@ def strategies_cmd(args: argparse.Namespace) -> None:
     print(f"report: {LAB_MD}")
 
 
+def lab26_cmd(args: argparse.Namespace) -> None:
+    """Block 26: run the strategy lab (catalog, gate), write the table."""
+    from .strategy_lab import LAB_JSON as LAB26_JSON
+    from .strategy_lab import LAB_MD as LAB26_MD
+    from .strategy_lab import run_lab as run_lab26
+
+    payload = run_lab26()
+    rows = payload["strategies"]
+    admitted = [r for r in rows if r["admitted"]]
+    print(f"Block 26 strategy lab: {len(rows)} tried, {len(admitted)} admitted, "
+          f"{len(rows) - len(admitted)} discarded")
+    print(f"reference Sharpe (out-of-sample): {payload['reference_sharpe']}")
+    for r in rows:
+        print(f"  {r['name']}: {r['verdict']} sharpe={r['oos']['sharpe']} "
+              f"return={r['oos']['total_return_pct']}% dd={r['oos']['max_drawdown_pct']}%")
+    print(f"json: {LAB26_JSON}")
+    print(f"report: {LAB26_MD}")
+
+
 def session_pause(args: argparse.Namespace) -> None:
     from .session import set_paused
 
@@ -954,6 +973,7 @@ def main(argv: list[str] | None = None) -> None:
     lab.add_argument("--train-days", type=int, default=270)
     lab.add_argument("--test-days", type=int, default=180)
     lab.add_argument("--folds", type=int, default=4)
+    sub.add_parser("lab", help="Block 26: strategy lab (writes reports/block26-lab.md)")
     eh.add_argument("--window", default="all", choices=("24h", "7d", "all"))
     eh.add_argument("--json", action="store_true")
 
@@ -1044,6 +1064,8 @@ def main(argv: list[str] | None = None) -> None:
         equity_history_cmd(args)
     elif args.command == "strategies":
         strategies_cmd(args)
+    elif args.command == "lab":
+        lab26_cmd(args)
     elif args.command == "pause":
         session_pause(args)
     elif args.command == "start":

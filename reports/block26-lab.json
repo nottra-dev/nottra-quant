@@ -1,0 +1,811 @@
+{
+  "generated_at": "2026-12-13T09:13:41Z",
+  "oos": {
+    "start": "2023-05-07",
+    "end": "2026-12-12",
+    "cost_per_side": 0.0015
+  },
+  "prior": {
+    "start": "2019-01-01",
+    "end": "2023-05-06",
+    "cost_per_side": 0.0015
+  },
+  "stress_cost_per_side": 0.003,
+  "reference_sharpe": 0.8915,
+  "strategies": [
+    {
+      "id": "sp500_buy_hold",
+      "name": "SP500 compra e tieni",
+      "description": "100% SP500 always. The slow reference.",
+      "params": {},
+      "oos": {
+        "total_return_pct": 69.054,
+        "sharpe": 1.2066,
+        "max_drawdown_pct": -8.6111,
+        "volatility_pct": 12.8785,
+        "points": 43
+      },
+      "oos_turnover": 1.0,
+      "stress_total_return_pct": 69.054,
+      "prior": {
+        "total_return_pct": 54.191,
+        "sharpe": 0.6361,
+        "max_drawdown_pct": -24.7695,
+        "volatility_pct": 18.8405,
+        "points": 51
+      },
+      "admitted": true,
+      "verdict": "ammessa",
+      "reasons": []
+    },
+    {
+      "id": "min_variance",
+      "name": "Minima varianza (met\u00e0 pi\u00f9 calma)",
+      "description": "Hold the calmer half of the universe, inverse-volatility weights.",
+      "params": {},
+      "oos": {
+        "total_return_pct": 82.1409,
+        "sharpe": 1.1869,
+        "max_drawdown_pct": -21.4022,
+        "volatility_pct": 15.1492,
+        "points": 43
+      },
+      "oos_turnover": 6.6625,
+      "stress_total_return_pct": 80.5994,
+      "prior": {
+        "total_return_pct": 105.0786,
+        "sharpe": 1.1329,
+        "max_drawdown_pct": -18.5712,
+        "volatility_pct": 16.1273,
+        "points": 51
+      },
+      "admitted": true,
+      "verdict": "ammessa",
+      "reasons": []
+    },
+    {
+      "id": "trend_ma50_eq",
+      "name": "Trend MA50, peso uguale",
+      "description": "Same trend rule with a fast 50-day average.",
+      "params": {
+        "ma_days": 50
+      },
+      "oos": {
+        "total_return_pct": 194.8951,
+        "sharpe": 1.0633,
+        "max_drawdown_pct": -29.9421,
+        "volatility_pct": 33.9286,
+        "points": 43
+      },
+      "oos_turnover": 43.198,
+      "stress_total_return_pct": 176.7589,
+      "prior": {
+        "total_return_pct": 244.0668,
+        "sharpe": 0.8895,
+        "max_drawdown_pct": -38.5491,
+        "volatility_pct": 41.7066,
+        "points": 51
+      },
+      "admitted": true,
+      "verdict": "ammessa",
+      "reasons": []
+    },
+    {
+      "id": "breakout_55d",
+      "name": "Breakout 55 giorni",
+      "description": "Hold only assets at a new 55-day high, equal weight.",
+      "params": {
+        "days": 55
+      },
+      "oos": {
+        "total_return_pct": 203.6949,
+        "sharpe": 1.0166,
+        "max_drawdown_pct": -16.7327,
+        "volatility_pct": 35.9949,
+        "points": 43
+      },
+      "oos_turnover": 48.6884,
+      "stress_total_return_pct": 182.2154,
+      "prior": {
+        "total_return_pct": 51.4834,
+        "sharpe": 0.4497,
+        "max_drawdown_pct": -42.8375,
+        "volatility_pct": 32.9287,
+        "points": 51
+      },
+      "admitted": true,
+      "verdict": "ammessa",
+      "reasons": []
+    },
+    {
+      "id": "vol_target_15",
+      "name": "Volatilit\u00e0 target 15%",
+      "description": "Risk parity MA200 scaled down toward 15% annual volatility (never leveraged).",
+      "params": {
+        "vol_target": 0.15
+      },
+      "oos": {
+        "total_return_pct": 43.9532,
+        "sharpe": 1.0008,
+        "max_drawdown_pct": -11.2765,
+        "volatility_pct": 10.767,
+        "points": 43
+      },
+      "oos_turnover": 17.7033,
+      "stress_total_return_pct": 40.293,
+      "prior": {
+        "total_return_pct": 61.0695,
+        "sharpe": 1.0133,
+        "max_drawdown_pct": -13.9214,
+        "volatility_pct": 11.7664,
+        "points": 51
+      },
+      "admitted": true,
+      "verdict": "ammessa",
+      "reasons": []
+    },
+    {
+      "id": "vol_target_25",
+      "name": "Volatilit\u00e0 target 25%",
+      "description": "Risk parity MA200 scaled down toward 25% annual volatility (never leveraged).",
+      "params": {
+        "vol_target": 0.25
+      },
+      "oos": {
+        "total_return_pct": 68.2639,
+        "sharpe": 0.9396,
+        "max_drawdown_pct": -18.2878,
+        "volatility_pct": 17.073,
+        "points": 43
+      },
+      "oos_turnover": 22.3053,
+      "stress_total_return_pct": 62.9448,
+      "prior": {
+        "total_return_pct": 108.5259,
+        "sharpe": 1.0294,
+        "max_drawdown_pct": -21.5136,
+        "volatility_pct": 18.4412,
+        "points": 51
+      },
+      "admitted": true,
+      "verdict": "ammessa",
+      "reasons": []
+    },
+    {
+      "id": "inv_vol",
+      "name": "Volatilit\u00e0 inversa",
+      "description": "No trend filter: weight inverse to recent volatility on all assets.",
+      "params": {},
+      "oos": {
+        "total_return_pct": 106.8297,
+        "sharpe": 0.9268,
+        "max_drawdown_pct": -27.7632,
+        "volatility_pct": 25.33,
+        "points": 43
+      },
+      "oos_turnover": 5.7515,
+      "stress_total_return_pct": 105.3603,
+      "prior": {
+        "total_return_pct": 169.9591,
+        "sharpe": 0.9821,
+        "max_drawdown_pct": -28.5445,
+        "volatility_pct": 27.6729,
+        "points": 51
+      },
+      "admitted": true,
+      "verdict": "ammessa",
+      "reasons": []
+    },
+    {
+      "id": "risk_parity_cap40",
+      "name": "Risk parity MA200, cap 40%",
+      "description": "Risk parity MA200 with each asset capped at 40% of the portfolio.",
+      "params": {
+        "cap": 0.4
+      },
+      "oos": {
+        "total_return_pct": 78.7042,
+        "sharpe": 0.9176,
+        "max_drawdown_pct": -24.0721,
+        "volatility_pct": 19.9102,
+        "points": 43
+      },
+      "oos_turnover": 20.8511,
+      "stress_total_return_pct": 73.4516,
+      "prior": {
+        "total_return_pct": 136.0397,
+        "sharpe": 0.8675,
+        "max_drawdown_pct": -32.6044,
+        "volatility_pct": 27.6244,
+        "points": 51
+      },
+      "admitted": true,
+      "verdict": "ammessa",
+      "reasons": []
+    },
+    {
+      "id": "breakout_20d",
+      "name": "Breakout 20 giorni",
+      "description": "Hold only assets at a new 20-day high, equal weight.",
+      "params": {
+        "days": 20
+      },
+      "oos": {
+        "total_return_pct": 190.0939,
+        "sharpe": 0.8917,
+        "max_drawdown_pct": -22.4057,
+        "volatility_pct": 41.7969,
+        "points": 43
+      },
+      "oos_turnover": 56.165,
+      "stress_total_return_pct": 166.5573,
+      "prior": {
+        "total_return_pct": 123.6397,
+        "sharpe": 0.5269,
+        "max_drawdown_pct": -64.0172,
+        "volatility_pct": 68.0538,
+        "points": 51
+      },
+      "admitted": true,
+      "verdict": "ammessa",
+      "reasons": []
+    },
+    {
+      "id": "risk_parity_ma200",
+      "name": "Risk parity MA200 (current)",
+      "description": "Trend MA200 filter, weight inverse to each asset volatility. The live reference the gate uses.",
+      "params": {
+        "ma_days": 200
+      },
+      "oos": {
+        "total_return_pct": 69.9059,
+        "sharpe": 0.8915,
+        "max_drawdown_pct": -20.9117,
+        "volatility_pct": 18.6223,
+        "points": 43
+      },
+      "oos_turnover": 20.2481,
+      "stress_total_return_pct": 65.0614,
+      "prior": {
+        "total_return_pct": 153.1052,
+        "sharpe": 1.0278,
+        "max_drawdown_pct": -28.5917,
+        "volatility_pct": 24.0027,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "reference itself: it is the live baseline, not a candidate"
+      ]
+    },
+    {
+      "id": "momentum_3m_top3",
+      "name": "Momentum 3 mesi, top 3",
+      "description": "Top 3 assets by 3-month return, equal weight.",
+      "params": {
+        "months": 3,
+        "topn": 3
+      },
+      "oos": {
+        "total_return_pct": 183.1615,
+        "sharpe": 0.8618,
+        "max_drawdown_pct": -38.311,
+        "volatility_pct": 45.6435,
+        "points": 43
+      },
+      "oos_turnover": 38.6552,
+      "stress_total_return_pct": 167.5703,
+      "prior": {
+        "total_return_pct": 139.6174,
+        "sharpe": 0.643,
+        "max_drawdown_pct": -60.7762,
+        "volatility_pct": 52.257,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.8618 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "equal_weight",
+      "name": "Peso uguale (buy & hold)",
+      "description": "Equal weight on every asset with at least a year of history, no filter.",
+      "params": {},
+      "oos": {
+        "total_return_pct": 159.3859,
+        "sharpe": 0.8204,
+        "max_drawdown_pct": -36.9277,
+        "volatility_pct": 42.5423,
+        "points": 43
+      },
+      "oos_turnover": 5.3509,
+      "stress_total_return_pct": 157.6981,
+      "prior": {
+        "total_return_pct": 324.7817,
+        "sharpe": 1.0328,
+        "max_drawdown_pct": -40.37,
+        "volatility_pct": 40.8063,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.8204 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "regime_sp500",
+      "name": "Filtro regime SP500",
+      "description": "Risk parity capped only while SP500 is above its 200-day average, else cash.",
+      "params": {
+        "ma_days": 200
+      },
+      "oos": {
+        "total_return_pct": 57.1279,
+        "sharpe": 0.7421,
+        "max_drawdown_pct": -24.2999,
+        "volatility_pct": 19.6533,
+        "points": 43
+      },
+      "oos_turnover": 27.0645,
+      "stress_total_return_pct": 51.0851,
+      "prior": {
+        "total_return_pct": 154.379,
+        "sharpe": 1.0448,
+        "max_drawdown_pct": -23.3126,
+        "volatility_pct": 23.6326,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.7421 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "trend_ma200_eq",
+      "name": "Trend MA200, peso uguale",
+      "description": "Hold only assets above their 200-day average, equal weight, else cash.",
+      "params": {
+        "ma_days": 200
+      },
+      "oos": {
+        "total_return_pct": 84.79,
+        "sharpe": 0.6842,
+        "max_drawdown_pct": -32.1594,
+        "volatility_pct": 32.8267,
+        "points": 43
+      },
+      "oos_turnover": 22.9378,
+      "stress_total_return_pct": 78.7968,
+      "prior": {
+        "total_return_pct": 230.9743,
+        "sharpe": 0.9316,
+        "max_drawdown_pct": -32.9064,
+        "volatility_pct": 37.1047,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.6842 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "trend_ma100_eq",
+      "name": "Trend MA100, peso uguale",
+      "description": "Same trend rule with a faster 100-day average.",
+      "params": {
+        "ma_days": 100
+      },
+      "oos": {
+        "total_return_pct": 95.249,
+        "sharpe": 0.6798,
+        "max_drawdown_pct": -39.1865,
+        "volatility_pct": 37.3683,
+        "points": 43
+      },
+      "oos_turnover": 32.0888,
+      "stress_total_return_pct": 86.3316,
+      "prior": {
+        "total_return_pct": 196.7994,
+        "sharpe": 0.8947,
+        "max_drawdown_pct": -32.066,
+        "volatility_pct": 35.303,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.6798 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "fast_slow_50_200",
+      "name": "MA50 sopra MA200",
+      "description": "Hold only when the 50-day average is above the 200-day average, equal weight.",
+      "params": {
+        "fast": 50,
+        "slow": 200
+      },
+      "oos": {
+        "total_return_pct": 104.1655,
+        "sharpe": 0.6311,
+        "max_drawdown_pct": -46.0161,
+        "volatility_pct": 46.5634,
+        "points": 43
+      },
+      "oos_turnover": 19.3128,
+      "stress_total_return_pct": 98.6252,
+      "prior": {
+        "total_return_pct": 258.8473,
+        "sharpe": 0.9577,
+        "max_drawdown_pct": -30.5555,
+        "volatility_pct": 38.546,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.6311 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "momentum_12m_top3",
+      "name": "Momentum 12 mesi, top 3",
+      "description": "Top 3 assets by 12-month return, equal weight.",
+      "params": {
+        "months": 12,
+        "topn": 3
+      },
+      "oos": {
+        "total_return_pct": 94.7246,
+        "sharpe": 0.6293,
+        "max_drawdown_pct": -47.5447,
+        "volatility_pct": 46.0206,
+        "points": 43
+      },
+      "oos_turnover": 19.8804,
+      "stress_total_return_pct": 89.2772,
+      "prior": {
+        "total_return_pct": 231.7727,
+        "sharpe": 0.873,
+        "max_drawdown_pct": -38.9139,
+        "volatility_pct": 41.6662,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.6293 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "dual_momentum",
+      "name": "Dual momentum 12 mesi",
+      "description": "Top 3 by 12-month relative momentum, kept only if that return is positive.",
+      "params": {
+        "months": 12,
+        "topn": 3
+      },
+      "oos": {
+        "total_return_pct": 89.9508,
+        "sharpe": 0.6136,
+        "max_drawdown_pct": -48.8307,
+        "volatility_pct": 46.1127,
+        "points": 43
+      },
+      "oos_turnover": 19.8391,
+      "stress_total_return_pct": 84.6485,
+      "prior": {
+        "total_return_pct": 183.7706,
+        "sharpe": 0.7679,
+        "max_drawdown_pct": -51.3896,
+        "volatility_pct": 43.3973,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.6136 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "portfolio_stop",
+      "name": "Stop di portafoglio",
+      "description": "Trend MA200 equal weight, halved when BTC is over 20% below its 60-day high.",
+      "params": {
+        "stop_dd": -0.2
+      },
+      "oos": {
+        "total_return_pct": 65.7488,
+        "sharpe": 0.593,
+        "max_drawdown_pct": -32.1158,
+        "volatility_pct": 32.5108,
+        "points": 43
+      },
+      "oos_turnover": 26.3343,
+      "stress_total_return_pct": 59.5553,
+      "prior": {
+        "total_return_pct": 238.3805,
+        "sharpe": 0.9649,
+        "max_drawdown_pct": -29.5701,
+        "volatility_pct": 35.9374,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.593 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "momentum_12m_positive",
+      "name": "Momentum 12 mesi, solo positivi",
+      "description": "All assets with positive 12-month return, equal weight, else cash.",
+      "params": {
+        "months": 12
+      },
+      "oos": {
+        "total_return_pct": 56.3971,
+        "sharpe": 0.556,
+        "max_drawdown_pct": -37.6314,
+        "volatility_pct": 30.9132,
+        "points": 43
+      },
+      "oos_turnover": 14.3026,
+      "stress_total_return_pct": 53.3036,
+      "prior": {
+        "total_return_pct": 91.4,
+        "sharpe": 0.6199,
+        "max_drawdown_pct": -50.4937,
+        "volatility_pct": 32.9982,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.556 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "btc_buy_hold",
+      "name": "BTC compra e tieni",
+      "description": "100% BTC always. The concentrated reference.",
+      "params": {},
+      "oos": {
+        "total_return_pct": 74.9977,
+        "sharpe": 0.5439,
+        "max_drawdown_pct": -58.8465,
+        "volatility_pct": 51.2288,
+        "points": 43
+      },
+      "oos_turnover": 1.0,
+      "stress_total_return_pct": 74.9977,
+      "prior": {
+        "total_return_pct": 757.3103,
+        "sharpe": 1.0283,
+        "max_drawdown_pct": -73.0529,
+        "volatility_pct": 75.9686,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.5439 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "trend_slope",
+      "name": "Trend MA200 + pendenza",
+      "description": "Hold only above MA200 AND the average is rising vs 21 days ago.",
+      "params": {
+        "ma_days": 200
+      },
+      "oos": {
+        "total_return_pct": 38.2685,
+        "sharpe": 0.4427,
+        "max_drawdown_pct": -35.4342,
+        "volatility_pct": 31.1288,
+        "points": 43
+      },
+      "oos_turnover": 23.5198,
+      "stress_total_return_pct": 33.6666,
+      "prior": {
+        "total_return_pct": 199.2031,
+        "sharpe": 0.8693,
+        "max_drawdown_pct": -33.6254,
+        "volatility_pct": 36.8835,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.4427 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "momentum_6m_top3",
+      "name": "Momentum 6 mesi, top 3",
+      "description": "Top 3 assets by 6-month return, equal weight.",
+      "params": {
+        "months": 6,
+        "topn": 3
+      },
+      "oos": {
+        "total_return_pct": 16.02,
+        "sharpe": 0.3162,
+        "max_drawdown_pct": -51.8736,
+        "volatility_pct": 47.7829,
+        "points": 43
+      },
+      "oos_turnover": 30.6169,
+      "stress_total_return_pct": 10.9677,
+      "prior": {
+        "total_return_pct": 233.2365,
+        "sharpe": 0.8179,
+        "max_drawdown_pct": -52.0363,
+        "volatility_pct": 47.7008,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.3162 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "crypto_vs_equity",
+      "name": "Crypto contro azioni (6 mesi)",
+      "description": "Whole sleeve (crypto or equities) with the stronger 6-month momentum, trend-filtered.",
+      "params": {
+        "months": 6
+      },
+      "oos": {
+        "total_return_pct": 10.4975,
+        "sharpe": 0.2919,
+        "max_drawdown_pct": -64.1192,
+        "volatility_pct": 51.245,
+        "points": 43
+      },
+      "oos_turnover": 37.1051,
+      "stress_total_return_pct": 4.6493,
+      "prior": {
+        "total_return_pct": 368.1853,
+        "sharpe": 0.7896,
+        "max_drawdown_pct": -53.624,
+        "volatility_pct": 71.8649,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione 0.2919 non batte il riferimento 0.8915"
+      ]
+    },
+    {
+      "id": "rsi_oversold",
+      "name": "Ritorno alla media RSI",
+      "description": "Hold only oversold assets (RSI14 below 35): buy the dip.",
+      "params": {
+        "period": 14,
+        "threshold": 35
+      },
+      "oos": {
+        "total_return_pct": -24.1646,
+        "sharpe": -0.1247,
+        "max_drawdown_pct": -52.1695,
+        "volatility_pct": 29.0648,
+        "points": 43
+      },
+      "oos_turnover": 52.4817,
+      "stress_total_return_pct": -29.8233,
+      "prior": {
+        "total_return_pct": 604.3493,
+        "sharpe": 0.8136,
+        "max_drawdown_pct": -51.8812,
+        "volatility_pct": 87.0743,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione -0.1247 non batte il riferimento 0.8915",
+        "a costi 0,30%/lato rende -29.8233% (serve > 0)"
+      ]
+    },
+    {
+      "id": "band_meanrev",
+      "name": "Ritorno alla media (bande)",
+      "description": "Hold only assets more than 2 standard deviations below their 20-day mean.",
+      "params": {
+        "window": 20,
+        "sd": 2.0
+      },
+      "oos": {
+        "total_return_pct": -35.0754,
+        "sharpe": -0.5713,
+        "max_drawdown_pct": -49.0387,
+        "volatility_pct": 18.0205,
+        "points": 43
+      },
+      "oos_turnover": 35.5,
+      "stress_total_return_pct": -38.4568,
+      "prior": {
+        "total_return_pct": -3.6122,
+        "sharpe": 0.0854,
+        "max_drawdown_pct": -31.5036,
+        "volatility_pct": 23.1708,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione -0.5713 non batte il riferimento 0.8915",
+        "a costi 0,30%/lato rende -38.4568% (serve > 0)"
+      ]
+    },
+    {
+      "id": "sector_rotation",
+      "name": "Rotazione ETF (6 mesi)",
+      "description": "Top 2 of QQQ/SPY/IWM/GLD/TLT/EFA by 6-month return, positive only.",
+      "params": {
+        "months": 6,
+        "topn": 2
+      },
+      "oos": {
+        "total_return_pct": -3.3943,
+        "sharpe": -2.9386,
+        "max_drawdown_pct": -3.2492,
+        "volatility_pct": 0.3276,
+        "points": 43
+      },
+      "oos_turnover": 24.0,
+      "stress_total_return_pct": -6.6795,
+      "prior": {
+        "total_return_pct": -4.8347,
+        "sharpe": -3.0144,
+        "max_drawdown_pct": -4.6918,
+        "volatility_pct": 0.3864,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione -2.9386 non batte il riferimento 0.8915",
+        "a costi 0,30%/lato rende -6.6795% (serve > 0)"
+      ]
+    },
+    {
+      "id": "cash",
+      "name": "Solo cassa",
+      "description": "100% cash, zero posizioni. The do-nothing reference: return 0, drawdown 0.",
+      "params": {},
+      "oos": {
+        "total_return_pct": 0.0,
+        "sharpe": null,
+        "max_drawdown_pct": 0.0,
+        "volatility_pct": null,
+        "points": 43
+      },
+      "oos_turnover": 0.0,
+      "stress_total_return_pct": 0.0,
+      "prior": {
+        "total_return_pct": 0.0,
+        "sharpe": null,
+        "max_drawdown_pct": 0.0,
+        "volatility_pct": null,
+        "points": 51
+      },
+      "admitted": false,
+      "verdict": "scartata",
+      "reasons": [
+        "Sharpe fuori campione None non batte il riferimento 0.8915",
+        "a costi 0,30%/lato rende 0.0% (serve > 0)"
+      ]
+    }
+  ]
+}

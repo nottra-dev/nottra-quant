@@ -192,6 +192,13 @@ the task log. Read a hang: open the task's `.log`, last block wins —
 twice = the command itself hangs; `FAIL ... exit=N` = the command
 errored N, see the `OUT` lines above it.
 
+Block 26 strategy lab: `nottra-quant lab` runs a declared catalog of 28
+simple strategies through one engine (0.15%/side, monthly), writes
+`reports/block26-lab.md` sorted by out-of-sample Sharpe, and applies
+a gate written before the run (`reports/block26-gate.md`): beat the
+frozen risk parity, stay positive at 0.30%/side, do not collapse in
+the 2019-2023 prior window. Paper trading only; no return is promised.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |

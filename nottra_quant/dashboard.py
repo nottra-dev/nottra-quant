@@ -1335,6 +1335,11 @@ PAGE = """<!doctype html>
     <h2>Apprendimento walk-forward (Block 19)</h2>
     <div id="wf-register">...</div>
   </section>
+  <section id="laboratorio">
+    <h2>Laboratorio strategie (Block 26)</h2>
+    <div class="muted">Catalogo provato con un solo motore (costi 0,15%/lato, ribilancio mensile). Fuori campione: 2023-05-07 \u2192 2026-12-12. Prova precedente: 2019-01-01 \u2192 2023-05-06. Cancello scritto prima dei risultati in <code>reports/block26-gate.md</code>: batte la risk parity attuale, resta positiva a costi 0,30%/lato, non crolla nella prova. Rigenera con <code>nottra-quant lab</code>. Paper trading: nessun rendimento &egrave; promesso.</div>
+    <div id="lab26">...</div>
+  </section>
   <section id="guardiani">
     <h2>Guardiani (Block 20-21, launcher Block 25)</h2>
     <div class="muted">Tre task pianificati: <code>NottraQuant-ForwardDaily</code> (ogni giorno 08:05 locali, scrive il punto forward), <code>NottraQuant-WeeklySunday</code> (domenica 20:00 locali, report settimanale), <code>NottraQuant-GuardiansDaily</code> (ogni giorno 08:10 e 20:10 locali, esegue i sette controlli e manda l'avviso se trova un guasto). Controllo: <code>Get-ScheduledTaskInfo -TaskName &lt;nome&gt;</code> in PowerShell. Ogni task passa da <code>scripts/run_task.ps1</code>: log in <code>logs/tasks/forward.log</code>, <code>guardians.log</code>, <code>weekly.log</code> (inizio, fine, esito, ultime righe), timeout di 10 minuti con riga <code>TIMEOUT</code> e un nuovo tentativo. Blocco: ultima riga <code>START</code> senza <code>END</code> = in corso o fermato; <code>TIMEOUT</code> due volte = il comando si blocca; <code>FAIL ... exit=N</code> = errore del comando, righe <code>OUT</code> sopra.</div>
@@ -1671,6 +1676,21 @@ async function loadWfRegister() {
     host.innerHTML = lines.join("");
   } catch (e) { host.textContent = "Registro walk-forward non disponibile: " + e.message; }
 }
+async function loadLab26() {
+  const host = document.getElementById("lab26"); if (!host) return;
+  try {
+    const rep = (await getJson("/api/lab")).body;
+    if (!rep.available) { host.textContent = rep.reason || "..."; return; }
+    const rows = (rep.strategies || []).map(function (s, i) {
+      const o = s.oos || {};
+      const p = s.prior || {};
+      const adm = s.admitted ? "<span class='ok'>ammessa</span>" : "<span class='warn'>scartata</span>";
+      return "<tr><td>" + (i + 1) + "</td><td>" + esc(s.name) + "<div class='muted'>" + esc(s.description || "") + "</div></td><td>" + adm + "</td><td>" + num(o.sharpe) + "</td><td>" + pct(o.total_return_pct) + "</td><td>" + pct(o.max_drawdown_pct) + "</td><td>" + num(s.oos_turnover) + "</td><td>" + pct(s.stress_total_return_pct) + "</td><td>" + pct(p.total_return_pct) + "</td></tr>";
+    }).join("");
+    host.innerHTML = "<div class='muted'>generato: " + esc(rep.generated_at || "") + " \u2014 Sharpe riferimento: " + num(rep.reference_sharpe) + "</div>" +
+      "<table><thead><tr><th>#</th><th>strategia</th><th>esito</th><th>Sharpe</th><th>rendimento</th><th>max drawdown</th><th>turnover</th><th>a 0,30%/lato</th><th>prova prima</th></tr></thead><tbody>" + rows + "</tbody></table>";
+  } catch (err) { host.textContent = "Laboratorio non disponibile: " + err; }
+}
 async function loadGuardians() {
   const host = document.getElementById("guardians"); if (!host) return;
   try {
@@ -1870,7 +1890,7 @@ async function loadStrategies2() {
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function refresh() {
-  loadStrategies2(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
+  loadStrategies2(); loadLab26(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -2263,6 +2283,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             elif path == "/api/block19":
                 from .block19_measure import load_register as _wf_reg
                 self._json(200, _wf_reg())
+            elif path == "/api/lab":
+                from .strategy_lab import load_lab as _load_lab
+                self._json(200, _load_lab())
             elif path == "/api/guardians":
                 from .guardians import run_guardians as _run_g
                 self._json(200, _run_g())
