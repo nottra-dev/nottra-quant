@@ -291,6 +291,21 @@ reject click; the top-3 assets had 0 matching headlines in the free
 feeds that day (70 headlines checked). See docs/agent.md and
 reports/block32.md.
 
+Block 33 public static page: `nottra-quant site-build` generates
+`site/` from a real scan (`reports/block31.json`): the 17 markets
+with score, trend, 1/3/12-month strength, volatility, relative
+volume and data date/time, clickable Italian reasons, plain
+JavaScript search/sort, no framework, no external CDN, no cookies,
+no analytics, no e-mail form. If the scan is missing or older than
+4 days the page shows "DATO NON AGGIORNATO" with no numbers.
+`scripts/rebuild_site.ps1` runs a real scan then rebuilds;
+`scripts/register_site_task.ps1` registers the daily task
+`NottraQuant-SiteDaily` (19:00, local rebuild only, manual deploy).
+Published 2026-12-13 as separate Vercel project `site`
+(https://site-jade-eight-50.vercel.app/, 200); `nottra.is-a.dev`
+untouched. Page weight 14,051 bytes. See docs/site.md and
+reports/block33.md.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |

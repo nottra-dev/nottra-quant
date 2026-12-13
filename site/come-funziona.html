@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Come funziona — nottra-quant</title>
+<style>
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#0f141c;color:#e6edf3;line-height:1.5}
+main{max-width:1000px;margin:0 auto;padding:16px}
+a{color:#58a6ff}
+header nav{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+h1{font-size:26px;margin:8px 0 4px}
+.lead{color:#9fb0c3;margin:4px 0 12px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 6px;border-bottom:1px solid #263242;text-align:left;vertical-align:top}
+th button{background:none;border:0;color:#58a6ff;font:inherit;font-weight:700;cursor:pointer;padding:0}
+tbody tr[data-asset]{cursor:pointer}
+tbody tr[data-asset]:hover{background:#17202d}
+.reason{display:none;background:#17202d}
+.reason.open{display:table-row}
+.reason td{color:#e6edf3}
+.muted{color:#9fb0c3;font-size:13px}
+.legal{margin-top:24px;padding:12px;border:1px solid #263242;border-radius:8px;background:#121a26;font-size:14px}
+.state{padding:16px;border:1px solid #8a6d1f;background:#2a2110;border-radius:8px}
+.controls{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
+input[type=search]{max-width:280px;width:100%}
+@media(max-width:640px){table{font-size:12px}h1{font-size:21px}}
+</style>
+</head>
+<body>
+<main>
+<header><nav><a href="index.html">Scanner</a><a href="come-funziona.html">Come funziona</a><a href="limiti.html">Limiti</a></nav></header>
+
+<h1>Come funziona</h1>
+<p class="lead">Ogni colonna in parole semplici: cosa è, come si calcola, quando sbaglia.</p>
+
+<h2>Mercato</h2>
+<p><strong>Cosa è:</strong> il nome del mercato guardato, per esempio Apple o Bitcoin.</p>
+<p><strong>Come si calcola:</strong> è il simbolo usato nei dati storici.</p>
+<p><strong>Quando sbaglia:</strong> il simbolo non dice tutto. Due mercati con lo stesso nome corto possono essere diversi.</p>
+
+<h2>Punteggio</h2>
+<p><strong>Cosa è:</strong> un numero che ordina i mercati da sembrare più forti a più deboli, solo sui fatti passati.</p>
+<p><strong>Come si calcola:</strong> somma pesata di trend, forza a 3 mesi, forza a 12 mesi, forza contro S&amp;P 500 e vicinanza al massimo a 52 settimane. I pesi sono dichiarati nel file di configurazione.</p>
+<p><strong>Quando sbaglia:</strong> sempre può sbagliare. Ordina il passato. Non prevede il futuro.</p>
+
+<h2>Trend</h2>
+<p><strong>Cosa è:</strong> se il prezzo è sopra o sotto la media degli ultimi 200 giorni.</p>
+<p><strong>Come si calcola:</strong> si sommano le chiusure degli ultimi 200 giorni e si divide per 200. Poi si confronta l'ultimo prezzo con questa media.</p>
+<p><strong>Quando sbaglia:</strong> la media è lenta. Un prezzo può salire oggi e restare sotto la media per settimane.</p>
+
+<h2>Forza a 1, 3, 12 mesi</h2>
+<p><strong>Cosa è:</strong> quanto il prezzo è salito o sceso in quel periodo.</p>
+<p><strong>Come si calcola:</strong> ultimo prezzo meno prezzo di 21, 63 o 252 sedute fa, diviso il prezzo vecchio.</p>
+<p><strong>Quando sbaglia:</strong> un mese buono non garantisce il mese dopo. I mercati cambiano idea in fretta.</p>
+
+<h2>Volatilità 20 giorni</h2>
+<p><strong>Cosa è:</strong> quanto il prezzo si è mosso in modo irregolare negli ultimi 20 giorni.</p>
+<p><strong>Come si calcola:</strong> si misurano i movimenti giornalieri, poi si calcola quanto sono lontani dalla loro media. Il risultato è reso annuo.</p>
+<p><strong>Quando sbaglia:</strong> bassa volatilità non vuol dire sicuro. Vuol dire solo che in passato si è mosso poco.</p>
+
+<h2>Volume relativo</h2>
+<p><strong>Cosa è:</strong> se oggi si è scambiato tanto o poco rispetto al solito.</p>
+<p><strong>Come si calcola:</strong> volume dell'ultima seduta diviso la media delle ultime 20 sedute. 1,0 vuol dire normale.</p>
+<p><strong>Quando sbaglia:</strong> ogni fonte conta il volume a modo suo. Il confronto ha senso dentro la stessa fonte.</p>
+
+<h2>Data e ora del dato</h2>
+<p><strong>Cosa è:</strong> l'ultima seduta presente nei dati storici usati.</p>
+<p><strong>Come si calcola:</strong> è la data dell'ultima riga disponibile per quel mercato.</p>
+<p><strong>Quando sbaglia:</strong> i dati sono giornalieri. Non sono prezzi in tempo reale.</p>
+
+<h2>Motivo cliccando una riga</h2>
+<p><strong>Cosa è:</strong> tre righe costruite dai numeri della tabella.</p>
+<p><strong>Come si calcola:</strong> trend e giorni, forza a 3 mesi, volatilità con banda bassa, normale o alta.</p>
+<p><strong>Quando sbaglia:</strong> il motivo descrive il passato. Non è una promessa.</p>
+
+<aside class="legal"><p>nottra-quant è un software di analisi e di simulazione. Non fornisce consulenza finanziaria e non esegue ordini. Tutti i risultati sono calcolati su dati storici in paper trading. I rendimenti passati non dicono nulla sul futuro. L'uso è a proprio rischio.</p></aside>
+</main>
+</body>
+</html>

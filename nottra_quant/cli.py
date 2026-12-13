@@ -858,6 +858,23 @@ def scan_cmd(args: argparse.Namespace) -> None:
     print(f"report: {REPORT_MD}")
 
 
+
+def site_build_cmd(args) -> None:
+    """Block 33: regenerate site/ from the real scanner report."""
+    import json as _json
+
+    from .site_generator import build_site
+
+    result = build_site(
+        scan_path=Path(args.scan) if getattr(args, "scan", None) else None,
+        out_dir=Path(args.out) if getattr(args, "out", None) else None,
+    )
+    if getattr(args, "json", False):
+        print(_json.dumps(result, ensure_ascii=False, indent=1, default=str))
+    else:
+        status = "dato non aggiornato" if result["stale"] else "ok"
+        print(f"site-build: {status} files={len(result['files'])} total_bytes={result['total_bytes']} out={result['out_dir']}")
+
 def doctor_cmd(args: argparse.Namespace) -> None:
     from .doctor import doctor
 
@@ -1097,6 +1114,10 @@ def main(argv: list[str] | None = None) -> None:
     scan_p.add_argument("--cached", action="store_true", help="solo cache locale, niente rete (Block 31)")
     scan_p.add_argument("--no-refresh", action="store_true", help="usa solo la cache locale (alias di --cached)")
     scan_p.add_argument("--json", action="store_true")
+    site_p = sub.add_parser("site-build", help="Block 33: build the public static site from the real scanner report")
+    site_p.add_argument("--scan", default=None, help="path to the scanner JSON (default reports/block31.json)")
+    site_p.add_argument("--out", default=None, help="output directory (default site/)")
+    site_p.add_argument("--json", action="store_true")
     eh.add_argument("--window", default="all", choices=("24h", "7d", "all"))
     eh.add_argument("--json", action="store_true")
 
@@ -1216,6 +1237,8 @@ def main(argv: list[str] | None = None) -> None:
         data_sources_cmd(args)
     elif args.command == "scan":
         scan_cmd(args)
+    elif args.command == "site-build":
+        site_build_cmd(args)
     elif args.command == "pause":
         session_pause(args)
     elif args.command == "start":

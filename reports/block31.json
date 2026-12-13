@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-13T11:46:30.026714+00:00",
+  "generated_at": "2026-12-13T12:25:07.455472+00:00",
   "config": {
     "ma_days": 200,
     "weights": {
@@ -22,7 +22,7 @@
       "market": "azioni",
       "price": 338.6499938964844,
       "data_at": "2026-12-11 00:00:00+00:00",
-      "age_minutes": 3586.5,
+      "age_minutes": 3625.1,
       "stale": false,
       "above_ma200": true,
       "ma200": 308.9589498901367,
@@ -45,14 +45,14 @@
         "volatilit\u00e0 20 giorni 19,3% (normale)"
       ],
       "reason_text": "sopra la media 200 da 178 giorni \u00b7 forza 3 mesi +1,7% \u00b7 volatilit\u00e0 20 giorni 19,3% (normale)",
-      "score": 4.84
+      "score": 4.8346
     },
     {
       "asset": "TLT",
       "market": "azioni",
       "price": 81.77999877929688,
       "data_at": "2026-12-11 00:00:00+00:00",
-      "age_minutes": 3586.5,
+      "age_minutes": 3625.1,
       "stale": false,
       "above_ma200": false,
       "ma200": 83.54924987792968,
@@ -75,14 +75,14 @@
         "volatilit\u00e0 20 giorni 12,0% (bassa)"
       ],
       "reason_text": "sotto la media 200 da 192 giorni \u00b7 forza 3 mesi +1,1% \u00b7 volatilit\u00e0 20 giorni 12,0% (bassa)",
-      "score": 2.0181
+      "score": 2.0153
     },
     {
       "asset": "EFA",
       "market": "azioni",
       "price": 98.44000244140625,
       "data_at": "2026-12-11 00:00:00+00:00",
-      "age_minutes": 3586.5,
+      "age_minutes": 3625.1,
       "stale": false,
       "above_ma200": false,
       "ma200": 103.12164985656739,
@@ -105,14 +105,14 @@
         "volatilit\u00e0 20 giorni 21,2% (normale)"
       ],
       "reason_text": "sotto la media 200 da 19 giorni \u00b7 forza 3 mesi -7,0% \u00b7 volatilit\u00e0 20 giorni 21,2% (normale)",
-      "score": 1.3216
+      "score": 1.3215
     },
     {
       "asset": "SP500",
       "market": "azioni",
       "price": 7066.169921875,
       "data_at": "2026-12-11 00:00:00+00:00",
-      "age_minutes": 3586.5,
+      "age_minutes": 3625.1,
       "stale": false,
       "above_ma200": false,
       "ma200": 7374.050961914062,
@@ -142,7 +142,7 @@
       "market": "azioni",
       "price": 705.2899780273438,
       "data_at": "2026-12-11 00:00:00+00:00",
-      "age_minutes": 3586.5,
+      "age_minutes": 3625.1,
       "stale": false,
       "above_ma200": false,
       "ma200": 735.3368493652343,
@@ -172,7 +172,7 @@
       "market": "azioni",
       "price": 263.25,
       "data_at": "2026-12-11 00:00:00+00:00",
-      "age_minutes": 3586.5,
+      "age_minutes": 3625.1,
       "stale": false,
       "above_ma200": false,
       "ma200": 280.0697011566162,
@@ -195,14 +195,14 @@
         "volatilit\u00e0 20 giorni 24,9% (normale)"
       ],
       "reason_text": "sotto la media 200 da 21 giorni \u00b7 forza 3 mesi -8,6% \u00b7 volatilit\u00e0 20 giorni 24,9% (normale)",
-      "score": 1.1492
+      "score": 1.1497
     },
     {
       "asset": "QQQ",
       "market": "azioni",
       "price": 640.5700073242188,
       "data_at": "2026-12-11 00:00:00+00:00",
-      "age_minutes": 3586.5,
+      "age_minutes": 3625.1,
       "stale": false,
       "above_ma200": false,
       "ma200": 686.1114001464844,
@@ -225,14 +225,14 @@
         "volatilit\u00e0 20 giorni 42,0% (alta)"
       ],
       "reason_text": "sotto la media 200 da 20 giorni \u00b7 forza 3 mesi -9,7% \u00b7 volatilit\u00e0 20 giorni 42,0% (alta)",
-      "score": 0.9792
+      "score": 0.9803
     },
     {
       "asset": "MSFT",
       "market": "azioni",
       "price": 439.9100036621094,
       "data_at": "2026-12-11 00:00:00+00:00",
-      "age_minutes": 3586.5,
+      "age_minutes": 3625.1,
       "stale": false,
       "above_ma200": false,
       "ma200": 448.62789901733396,
@@ -255,14 +255,14 @@
         "volatilit\u00e0 20 giorni 33,0% (normale)"
       ],
       "reason_text": "sotto la media 200 da 2 giorni \u00b7 forza 3 mesi -13,0% \u00b7 volatilit\u00e0 20 giorni 33,0% (normale)",
-      "score": 0.3153
+      "score": 0.3187
     },
     {
       "asset": "GLD",
       "market": "azioni",
       "price": 340.7900085449219,
       "data_at": "2026-12-11 00:00:00+00:00",
-      "age_minutes": 3586.5,
+      "age_minutes": 3625.1,
       "stale": false,
       "above_ma200": false,
       "ma200": 396.94324981689454,
@@ -285,14 +285,14 @@
         "volatilit\u00e0 20 giorni 32,4% (normale)"
       ],
       "reason_text": "sotto la media 200 da 74 giorni \u00b7 forza 3 mesi -13,2% \u00b7 volatilit\u00e0 20 giorni 32,4% (normale)",
-      "score": 0.1205
+      "score": 0.1244
     },
     {
       "asset": "GOLD",
       "market": "azioni",
       "price": 3743.699951171875,
       "data_at": "2026-12-11 00:00:00+00:00",
-      "age_minutes": 3586.5,
+      "age_minutes": 3625.1,
       "stale": false,
       "above_ma200": false,
       "ma200": 4348.628997802734,
@@ -315,7 +315,7 @@
         "volatilit\u00e0 20 giorni 31,8% (normale)"
       ],
       "reason_text": "sotto la media 200 da 69 giorni \u00b7 forza 3 mesi -14,0% \u00b7 volatilit\u00e0 20 giorni 31,8% (normale)",
-      "score": 0.0694
+      "score": 0.0734
     }
   ],
   "stale": [],
@@ -356,11 +356,115 @@
     "removed_high_volatility": 0
   },
   "timing": {
-    "mode": "cached_only",
-    "refresh_s": 0.0,
-    "compute_s": 0.04,
+    "mode": "network",
+    "refresh_s": 98.97,
+    "compute_s": 0.09,
     "cache_max_age_s": 3600.0,
-    "cache_stamp": "2026-12-13T11:46:25.327057+00:00"
+    "cache_stamp": "2026-12-13T12:26:46.531918+00:00"
   },
-  "elapsed_s": 0.08
+  "refresh": {
+    "AAPL": {
+      "source": "yahoo",
+      "rows": 2752,
+      "ok": true,
+      "volume_measured": true
+    },
+    "BNB": {
+      "source": "coinbase",
+      "rows": 418,
+      "ok": true,
+      "volume_measured": true
+    },
+    "BTC": {
+      "source": "coinbase",
+      "rows": 3650,
+      "ok": true,
+      "volume_measured": true
+    },
+    "EFA": {
+      "source": "yahoo",
+      "rows": 2752,
+      "ok": true,
+      "volume_measured": true
+    },
+    "ETH": {
+      "source": "coinbase",
+      "rows": 3650,
+      "ok": true,
+      "volume_measured": true
+    },
+    "GLD": {
+      "source": "yahoo",
+      "rows": 2752,
+      "ok": true,
+      "volume_measured": true
+    },
+    "GOLD": {
+      "source": "yahoo",
+      "rows": 2752,
+      "ok": true,
+      "volume_measured": true
+    },
+    "IWM": {
+      "source": "yahoo",
+      "rows": 2752,
+      "ok": true,
+      "volume_measured": true
+    },
+    "MSFT": {
+      "source": "yahoo",
+      "rows": 2752,
+      "ok": true,
+      "volume_measured": true
+    },
+    "OIL": {
+      "source": "yahoo",
+      "rows": 2752,
+      "ok": true,
+      "volume_measured": true
+    },
+    "QQQ": {
+      "source": "yahoo",
+      "rows": 2752,
+      "ok": true,
+      "volume_measured": true
+    },
+    "SILVER": {
+      "source": "yahoo",
+      "rows": 2751,
+      "ok": true,
+      "volume_measured": true
+    },
+    "SOL": {
+      "source": "coinbase",
+      "rows": 2006,
+      "ok": true,
+      "volume_measured": true
+    },
+    "SP500": {
+      "source": "yahoo",
+      "rows": 2752,
+      "ok": true,
+      "volume_measured": true
+    },
+    "SPY": {
+      "source": "yahoo",
+      "rows": 2752,
+      "ok": true,
+      "volume_measured": true
+    },
+    "TLT": {
+      "source": "yahoo",
+      "rows": 2752,
+      "ok": true,
+      "volume_measured": true
+    },
+    "XRP": {
+      "source": "coinbase",
+      "rows": 2848,
+      "ok": true,
+      "volume_measured": true
+    }
+  },
+  "elapsed_s": 99.26
 }
