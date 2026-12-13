@@ -755,6 +755,48 @@ def agent_reject_cmd(args: argparse.Namespace) -> None:
 
 
 
+def scan_cmd(args: argparse.Namespace) -> None:
+    """Block 30: run the scanner (facts only), write reports/block30."""
+    import time as _time
+
+    from .scanner import REPORT_JSON, REPORT_MD, run_scan
+
+    started = _time.monotonic()
+    rep = run_scan(market=args.market, min_volume=args.min_volume,
+                   top=args.top, refresh=not args.no_refresh)
+    elapsed = _time.monotonic() - started
+    from .files import atomic_write_json, atomic_write_text
+    from .scanner import render_markdown
+
+    rep = {**rep, "elapsed_s": round(elapsed, 2)}
+    atomic_write_text(REPORT_MD, render_markdown(rep, elapsed))
+    atomic_write_json(REPORT_JSON, rep)
+    if args.json:
+        print(json.dumps(rep, indent=2, default=str))
+        return
+    f = rep["filters"]
+    print(
+        f"scanner: {rep['assets_seen']} asset guardati, {len(rep['kept'])} nel punteggio, "
+        f"{len(rep['stale'])} dato non aggiornato, {len(rep['missing'])} mancanti "
+        f"({elapsed:.1f}s)"
+    )
+    print(
+        f"filtri: tolti volume basso {f['removed_low_volume']}, "
+        f"volume non misurato tenuti {f['volume_not_measured_kept']}, "
+        f"tolti volatilità alta {f['removed_high_volatility']}"
+    )
+    for i, r in enumerate(rep["kept"][: args.top or 10], 1):
+        print(
+            f"{i}. {r['asset']} score={r.get('score')} mom3={r['mom3_pct']}% "
+            f"ma200={'sopra' if r['above_ma200'] else 'sotto'} vol={r['volatility_20d_pct']}% "
+            f"data={r['data_at']}"
+        )
+    if rep["stale"]:
+        print("dato non aggiornato: " + ", ".join(r["asset"] for r in rep["stale"]))
+    print(f"json: {REPORT_JSON}")
+    print(f"report: {REPORT_MD}")
+
+
 def doctor_cmd(args: argparse.Namespace) -> None:
     from .doctor import doctor
 
@@ -987,6 +1029,12 @@ def main(argv: list[str] | None = None) -> None:
     lab.add_argument("--folds", type=int, default=4)
     sub.add_parser("lab", help="Block 26: strategy lab (writes reports/block26-lab.md)")
     sub.add_parser("data-sources", help="Block 27: probe data sources (Twelve Data, Finnhub, Yahoo, CoinGecko, Coinbase)")
+    scan_p = sub.add_parser("scan", help="Block 30: scanner fatti (trend, forza, volatilità) su tutti i mercati")
+    scan_p.add_argument("--top", type=int, default=10)
+    scan_p.add_argument("--market", default="tutti", choices=("crypto", "azioni", "tutti"))
+    scan_p.add_argument("--min-volume", type=float, default=None)
+    scan_p.add_argument("--no-refresh", action="store_true", help="usa solo la cache locale")
+    scan_p.add_argument("--json", action="store_true")
     eh.add_argument("--window", default="all", choices=("24h", "7d", "all"))
     eh.add_argument("--json", action="store_true")
 
@@ -1081,6 +1129,8 @@ def main(argv: list[str] | None = None) -> None:
         lab26_cmd(args)
     elif args.command == "data-sources":
         data_sources_cmd(args)
+    elif args.command == "scan":
+        scan_cmd(args)
     elif args.command == "pause":
         session_pause(args)
     elif args.command == "start":

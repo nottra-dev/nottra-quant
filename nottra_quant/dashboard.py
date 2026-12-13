@@ -1451,6 +1451,15 @@ PAGE = """<!doctype html>
     <p class="lead">Il nuovo portafoglio delle 9 strategie ammesse contro la risk parity attuale e contro lo S&amp;P 500 compra e tieni. Stesso motore, stessi costi, fuori campione. Se non batte la migliore, non si usa: il report lo dice.</p>
     <div id="engine29">...</div>
   </section>
+<section id="scanner">
+    <h2>Scanner — fatti, non previsioni (Block 30)</h2>
+    <p class="lead">Per ogni mercato guardato trovi solo fatti passati: trend vs media 200 giorni, forza a 1/3/12 mesi, volatilità, distanza dai massimi a 52 settimane e forza contro lo S&amp;P 500. Il punteggio ordina i fatti, non prevede il futuro. Tocca una riga per vedere il motivo.</p>
+    <div class="field">Cerca <input type="search" id="scan-q" placeholder="simbolo, es. BTC"></div>
+    <div class="field">Mercato
+      <select id="scan-market"><option value="tutti">tutti</option><option value="crypto">crypto</option><option value="azioni">azioni</option></select>
+    </div>
+    <div id="scanner-host">...</div>
+  </section>
 <section id="avvisi-work">
     <h2>Avvisi</h2>
     <p class=\"lead\">Gli avvisi recenti del sistema: guasti, protezioni scattate, dati non disponibili. Se qualcosa &egrave; rosso, leggi qui cosa &egrave; successo.</p>
@@ -1868,6 +1877,39 @@ async function loadEngine29() {
     host.innerHTML = html;
   } catch (err) { host.textContent = "Confronto motori non disponibile: " + err; }
 }
+async function loadScanner() {
+  const host = document.getElementById("scanner-host"); if (!host) return;
+  try {
+    const rep = (await getJson("/api/scanner")).body;
+    if (!rep.available) { host.textContent = rep.reason || "..."; return; }
+    const q = (document.getElementById("scan-q").value || "").toUpperCase();
+    const mk = document.getElementById("scan-market").value;
+    let kept = (rep.kept || []).filter(function (r) {
+      return (!q || r.asset.indexOf(q) >= 0) && (mk === "tutti" || r.market === mk);
+    });
+    const sortKey = host.dataset.sort || "score";
+    kept.sort(function (a, b) { return (b[sortKey] == null ? -1e18 : b[sortKey]) - (a[sortKey] == null ? -1e18 : a[sortKey]); });
+    const th = function (label, key) { return "<th><button type='button' data-scan-sort='" + key + "'>" + label + "</button></th>"; };
+    let html = "<div class='muted'>scansione: " + esc(rep.generated_at || "") + " — guardati " + esc(rep.assets_seen) + ", nel punteggio " + kept.length + ", dato non aggiornato " + ((rep.stale || []).length) + "</div>";
+    html += "<table><thead><tr>" + th("asset", "asset") + th("score", "score") + th("prezzo", "price") + th("MA200", "above_ma200") + th("mom1%", "mom1_pct") + th("mom3%", "mom3_pct") + th("mom12%", "mom12_pct") + th("vol20%", "volatility_20d_pct") + th("vs max 52s%", "dist_52w_high_pct") + th("vs SP500 3m%", "rs_vs_sp500_3m_pct") + th("data", "data_at") + "</tr></thead><tbody>";
+    html += kept.map(function (r) {
+      const why = (r.reason || []).join("; ");
+      return "<tr data-scan-why='" + esc(why) + "'><td>" + esc(r.asset) + "</td><td>" + num(r.score) + "</td><td>" + num(r.price) + "</td><td>" + (r.above_ma200 ? "sopra" : "sotto") + "</td><td>" + num(r.mom1_pct) + "</td><td>" + num(r.mom3_pct) + "</td><td>" + num(r.mom12_pct) + "</td><td>" + num(r.volatility_20d_pct) + "</td><td>" + num(r.dist_52w_high_pct) + "</td><td>" + num(r.rs_vs_sp500_3m_pct) + "</td><td>" + esc(r.data_at || "") + "</td></tr>" +
+        "<tr class='scan-detail' hidden><td colspan='11'><div class='muted'>" + esc(why) + "</div></td></tr>";
+    }).join("");
+    html += "</tbody></table>";
+    host.innerHTML = html;
+  } catch (err) { host.textContent = "Scanner non disponibile: " + err; }
+}
+document.addEventListener("click", function (event) {
+  const row = event.target && event.target.closest ? event.target.closest("[data-scan-why]") : null;
+  if (row) { const d = row.nextElementSibling; if (d) d.hidden = !d.hidden; }
+  const s = event.target && event.target.closest ? event.target.closest("[data-scan-sort]") : null;
+  if (s) { const h = document.getElementById("scanner-host"); h.dataset.sort = s.getAttribute("data-scan-sort"); loadScanner(); }
+});
+["scan-q", "scan-market"].forEach(function (id) {
+  document.addEventListener("input", function (event) { if (event.target && event.target.id === id) loadScanner(); });
+});
 async function loadGuardians() {
   const host = document.getElementById("guardians"); if (!host) return;
   try {
@@ -2067,7 +2109,7 @@ async function loadStrategies2() {
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function refresh() {
-  loadStrategies2(); loadLab26(); loadEngine29(); loadDataSources(); loadExchanges(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
+  loadStrategies2(); loadLab26(); loadEngine29(); loadScanner(); loadDataSources(); loadExchanges(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -2543,6 +2585,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             elif path == "/api/block29":
                 from .portfolio_engine import load_portfolio as _load_b29
                 self._json(200, _load_b29())
+            elif path == "/api/scanner":
+                from .scanner import load_scan as _load_scan
+                self._json(200, _load_scan())
             elif path == "/api/guardians":
                 from .guardians import run_guardians as _run_g
                 self._json(200, _run_g())

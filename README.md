@@ -243,6 +243,25 @@ tested (daily loss 2%, total drawdown kill switch 15%, per-asset cap
 40%, stale-data block 90 minutes, exposure/leverage cap). Paper
 trading only; no return is promised.
 
+Block 30 scanner: `nottra-quant scan` (options `--top N`,
+`--market crypto|azioni|tutti`, `--min-volume`, `--json`,
+`--no-refresh`) looks at the 17 markets in the local cache and prints
+only backward-looking facts per asset: trend vs the 200-day average,
+strength at 1/3/12 months, 20-day realized volatility, relative
+volume, distance from the 52-week high/low, and relative strength vs
+the S&P 500. The strength score is a declared weighted sum
+(`configs/scanner.json`, formula in `docs/scanner.md`) — it orders
+facts, it predicts nothing. Assets whose last session is more than
+3 sessions behind the newest date are declared "dato non aggiornato"
+and excluded from the score. Dashboard section "Scanner" shows the
+sortable table with search, market filter and the Italian reason on
+row click. First real scan (2026-12-13, 17 assets, 57.1s with cache
+refresh, 0.1s from cache): top AAPL score 4.8453, then TLT 2.021,
+EFA 1.3219, SP500 1.3035, SPY 1.2989 — all with data at 2026-12-11;
+crypto rows carry 2026-12-13. Volume is not measured in the cached
+daily closes, so the volume filter declares it instead of applying
+it. Paper trading only; no return is promised.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |
