@@ -178,6 +178,20 @@ Afterwards `nottra-quant guardians` printed six ok lines, overall ok,
 exit 0. Dashboard: "Guardiani" section lists the three tasks; API
 `/api/guardians` includes `scheduled_tasks`.
 
+Block 25: all three tasks now run through `scripts/run_task.ps1`, never a
+bare command. The launcher writes `logs/tasks/forward.log`,
+`logs/tasks/guardians.log` and `logs/tasks/weekly.log` (start time, end
+time, exit code, last output lines), kills the child tree after a
+10-minute timeout (logged as `TIMEOUT`), and retries once on failure.
+No silent hang is possible: a stuck task leaves `START` with no `END`,
+then `TIMEOUT` and a second attempt. The Windows Task Scheduler
+Operational event log is disabled on this PC
+(`Get-WinEvent -ListLog` shows `IsEnabled=False`), so these files are
+the task log. Read a hang: open the task's `.log`, last block wins —
+`START` without `END`/`TIMEOUT` = still running or killed; `TIMEOUT`
+twice = the command itself hangs; `FAIL ... exit=N` = the command
+errored N, see the `OUT` lines above it.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |

@@ -43,3 +43,6 @@ reports/notifications.jsonl
 configs/live.local.json
 paper/LIVE_CONFIRMATION.txt
 paper/dryrun_done.json
+
+# Task launcher logs (Block 25)
+logs/tasks/

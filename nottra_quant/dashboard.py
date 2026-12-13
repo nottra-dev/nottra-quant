@@ -1336,8 +1336,8 @@ PAGE = """<!doctype html>
     <div id="wf-register">...</div>
   </section>
   <section id="guardiani">
-    <h2>Guardiani (Block 20-21)</h2>
-    <div class="muted">Tre task pianificati: <code>NottraQuant-ForwardDaily</code> (ogni giorno 08:05 locali, scrive il punto forward), <code>NottraQuant-WeeklySunday</code> (domenica 20:00 locali, report settimanale), <code>NottraQuant-GuardiansDaily</code> (ogni giorno 08:10 e 20:10 locali, esegue i sei controlli e manda l'avviso se trova un guasto). Controllo: <code>Get-ScheduledTaskInfo -TaskName &lt;nome&gt;</code> in PowerShell.</div>
+    <h2>Guardiani (Block 20-21, launcher Block 25)</h2>
+    <div class="muted">Tre task pianificati: <code>NottraQuant-ForwardDaily</code> (ogni giorno 08:05 locali, scrive il punto forward), <code>NottraQuant-WeeklySunday</code> (domenica 20:00 locali, report settimanale), <code>NottraQuant-GuardiansDaily</code> (ogni giorno 08:10 e 20:10 locali, esegue i sette controlli e manda l'avviso se trova un guasto). Controllo: <code>Get-ScheduledTaskInfo -TaskName &lt;nome&gt;</code> in PowerShell. Ogni task passa da <code>scripts/run_task.ps1</code>: log in <code>logs/tasks/forward.log</code>, <code>guardians.log</code>, <code>weekly.log</code> (inizio, fine, esito, ultime righe), timeout di 10 minuti con riga <code>TIMEOUT</code> e un nuovo tentativo. Blocco: ultima riga <code>START</code> senza <code>END</code> = in corso o fermato; <code>TIMEOUT</code> due volte = il comando si blocca; <code>FAIL ... exit=N</code> = errore del comando, righe <code>OUT</code> sopra.</div>
     <div id="guardians">...</div>
   </section>
   <section id="salute">
