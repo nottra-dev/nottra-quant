@@ -1336,7 +1336,8 @@ PAGE = """<!doctype html>
     <div id="wf-register">...</div>
   </section>
   <section id="guardiani">
-    <h2>Guardiani (Block 20)</h2>
+    <h2>Guardiani (Block 20-21)</h2>
+    <div class="muted">Tre task pianificati: <code>NottraQuant-ForwardDaily</code> (ogni giorno 08:05 locali, scrive il punto forward), <code>NottraQuant-WeeklySunday</code> (domenica 20:00 locali, report settimanale), <code>NottraQuant-GuardiansDaily</code> (ogni giorno 08:10 e 20:10 locali, esegue i sei controlli e manda l'avviso se trova un guasto). Controllo: <code>Get-ScheduledTaskInfo -TaskName &lt;nome&gt;</code> in PowerShell.</div>
     <div id="guardians">...</div>
   </section>
   <section id="salute">

@@ -89,7 +89,7 @@ declared tie-breaking and stability rule are part of the method, not a
 proof of optimality. Not measured: whether recalibration with live paper
 decisions (rather than this offline replay) would behave the same.
 
-## Guardians (Block 20)
+## Guardians (Blocks 20-21)
 
 Block 20 (2026-12-12) added `nottra-quant guardians`: six checks (two
 Windows tasks, forward register, live price, daily cached data, disk)
@@ -99,6 +99,17 @@ declared, one alert sent and deduped the same day; the other five checks
 were ok. Not measured: phone arrival without the ntfy app installed
 (POST result is in `reports/notifications.jsonl`), a real task failure
 injected on this machine (fault paths are simulated in
-`tests/test_block20.py`), and automatic execution: the guardians only
-run when someone or the dashboard calls them; no new Windows task runs
-`guardians` by itself.
+`tests/test_block20.py`).
+
+Block 21 (2026-12-12, this PC, real runs): `NottraQuant-ForwardDaily`
+launched by hand, result 0, real last-run time; the first attempt wrote
+no new point (cause: the point date came from the last cached close —
+fixed in `forward.py`, points are now dated by run day with declared
+`signal_date`/`price_as_of`). The new task `NottraQuant-GuardiansDaily`
+(08:10 and 20:10 local) was created, launched by hand once (Ready,
+result 0), and a rerun of the guardians printed six ok lines.
+Trigger timezone read from the system: no one-hour error (08:05 local =
+07:05 UTC in winter). Still not measured: the natural firing of the
+three tasks at their scheduled times on later days, phone arrival
+without the ntfy app, and a guardian task fault injected for real
+(the fault paths stay simulated in `tests/test_block20.py`).

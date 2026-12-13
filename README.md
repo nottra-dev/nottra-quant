@@ -147,6 +147,37 @@ one phone alert sent; the other five checks were ok. Verified by
 `tests/test_block20.py` (expired task, missing forward point, disk under
 1 GB, stale data, errored source, alert dedupe). No promise of return.
 
+## Block 21: two guardian faults closed on this PC
+
+The manual run of `NottraQuant-ForwardDaily` (2026-12-12 20:59:47 local,
+21:01:32 local after the fix) ended with result 0. The first run wrote no
+new point: the cause was in `forward.py` — the point took its date from
+the last cached close, so a run on a later day was rejected as a
+duplicate. Fixed: the point date is the run day (UTC), the signal date
+and `price_as_of` per asset are declared, equity carries forward with
+the previous weights (turnover cost 0.15%/side on a change), never a
+silent reset to 10000 (`tests/test_block21.py`). Today's point: date
+2026-12-12, signal 2026-12-12, equity 10000.0, weights {} (cash 1.0)
+— all 9 frozen assets are below MA200, so cash is the honest position.
+Timezone check: the trigger StartBoundary is `2026-12-12T08:05:00+01:00`
+(W. Europe, UTC+1 in winter); NextRunTime 2026-12-13 08:05 local =
+07:05 UTC. No one-hour error, no change needed.
+
+Three scheduled tasks now run on this PC (check with
+`Get-ScheduledTaskInfo -TaskName <name>` in PowerShell):
+
+| Task | When (local) | What it does | Create it with |
+| --- | --- | --- | --- |
+| `NottraQuant-ForwardDaily` | every day 08:05 | `forward-paper`: one point per day in `reports/block11_forward.jsonl` | `scripts/register_forward_task.ps1` |
+| `NottraQuant-WeeklySunday` | Sunday 20:00 | `weekly --auto`: `reports/weekly-*.md` | `scripts/register_weekly_task.ps1` |
+| `NottraQuant-GuardiansDaily` | every day 08:10 and 20:10 | `guardians`: the six checks; one phone alert per fault per day | `scripts/register_guardians_task.ps1` |
+
+First manual run of `NottraQuant-GuardiansDaily` (2026-12-12 21:01:57
+local): state Ready, LastTaskResult 0, next run 2026-12-13 08:10 local.
+Afterwards `nottra-quant guardians` printed six ok lines, overall ok,
+exit 0. Dashboard: "Guardiani" section lists the three tasks; API
+`/api/guardians` includes `scheduled_tasks`.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |
@@ -189,7 +220,7 @@ entries allowed
 Latest daily forward register line (`reports/block11_forward.jsonl`):
 
 ```json
-{"date": "2026-12-12", "recorded_at": "2026-12-12T12:47:31.761098+00:00", "weights": {}, "portfolio_value": 10000.0, "equity": 10000.0, "cash_weight": 1.0, "rebalance": true, "config": {"ma_days": 200, "mode": "risk_parity", "cost_per_side": 0.0015}}
+{"date": "2026-12-12", "recorded_at": "2026-12-12T12:47:31.761098+00:00", "weights": {}, "portfolio_value": 10000.0, "equity": 10000.0, "cash_weight": 1.0, "rebalance": true, "config": {"ma_days": 200, "mode": "risk_parity", "cost_per_side": 0.0015}, "signal_date": "2026-12-12", "asset_prices": {"AAPL": 338.6499939, "BNB": 449.66, "BTC": 47639.77, "EFA": 98.44000244, "ETH": 1463.66, "GLD": 340.79000854, "GOLD": 3743.69995117, "IWM": 263.25, "MSFT": 439.91000366, "OIL": 77.19999695, "QQQ": 640.57000732, "SILVER": 43.29199982, "SOL": 57.93, "SP500": 7066.16992188, "SPY": 705.28997803, "TLT": 81.77999878, "XRP": 0.7825}, "price_as_of": {"AAPL": "2026-12-11", "BNB": "2026-12-12", "BTC": "2026-12-12", "EFA": "2026-12-11", "ETH": "2026-12-12", "GLD": "2026-12-11", "GOLD": "2026-12-11", "IWM": "2026-12-11", "MSFT": "2026-12-11", "OIL": "2026-12-11", "QQQ": "2026-12-11", "SILVER": "2026-12-11", "SOL": "2026-12-12", "SP500": "2026-12-11", "SPY": "2026-12-11", "TLT": "2026-12-11", "XRP": "2026-12-12"}}
 ```
 
 ## What it does / does not do

@@ -111,3 +111,25 @@ sends one ntfy phone alert per fault per day (register:
 `docs/dashboard-guardiani.png`). First real run on this PC declared the
 daily task never-run fault and sent one alert; the other five checks
 were ok. No promise of return.
+
+## Block 21: both guardian faults closed on this PC
+
+Manual run of `NottraQuant-ForwardDaily` on this PC: result 0, real last
+run time (2026-12-12 21:01:32 local). The first attempt wrote no new
+point — cause in `forward.py`: the point date came from the last cached
+close, so later-day runs were rejected as duplicates. Fixed: point date
+= run day (UTC), `signal_date` and per-asset `price_as_of` declared,
+equity carries forward with the previous weights (0.15%/side turnover
+cost), never a silent reset to 10000. Today's point: 2026-12-12, equity
+10000.0, weights {} (cash 1.0 — all 9 frozen assets below MA200).
+Trigger check: StartBoundary `08:05+01:00` (W. Europe); next run
+2026-12-13 08:05 local = 07:05 UTC. No one-hour error.
+
+Three Windows tasks on this PC (check with `Get-ScheduledTaskInfo`):
+`NottraQuant-ForwardDaily` (daily 08:05, forward point),
+`NottraQuant-WeeklySunday` (Sunday 20:00, weekly report),
+`NottraQuant-GuardiansDaily` (daily 08:10 and 20:10, the six checks +
+phone alert on fault; `scripts/register_guardians_task.ps1`). First
+manual guardians-task run: Ready, result 0, next 2026-12-13 08:10 local.
+Afterwards: six ok lines, overall ok, exit 0. Dashboard "Guardiani"
+lists the three tasks; `/api/guardians` includes `scheduled_tasks`.

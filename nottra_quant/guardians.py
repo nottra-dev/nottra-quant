@@ -1,5 +1,9 @@
 """Block 20: guardians — no silent failure.
 
+Three scheduled tasks (see ``SCHEDULED_TASKS``): the daily forward task,
+the weekly Sunday task, and (Block 21) the guardians task itself,
+twice a day at 08:10 and 20:10 local.
+
 Six checks, one line each (``ok`` / ``attenzione`` / ``guasto``):
 
 1. Windows task ``NottraQuant-ForwardDaily``: last run result and age
@@ -16,7 +20,12 @@ Six checks, one line each (``ok`` / ``attenzione`` / ``guasto``):
 ``nottra-quant guardians`` prints the lines and, when a fault is found,
 sends one ntfy alert per fault per day (dedupe register in
 ``reports/guardian_alerts.json``). The dashboard reads with
-``alert=False``: looking at the page never sends an alert.
+``alert=False``: looking at the page never sends an alert. Block 21 adds
+the Windows task ``NottraQuant-GuardiansDaily`` (08:10 and 20:10 local,
+``scripts/register_guardians_task.ps1``), so the guardians also run by
+themselves; its own health is checked by hand with
+``Get-ScheduledTaskInfo -TaskName NottraQuant-GuardiansDaily`` (the
+first five checks above stay the six dashboard lines).
 """
 
 from __future__ import annotations
@@ -40,6 +49,7 @@ ALERT_REGISTRY = REPORTS / "guardian_alerts.json"
 
 DAILY_TASK = "NottraQuant-ForwardDaily"
 WEEKLY_TASK = "NottraQuant-WeeklySunday"
+GUARDIANS_TASK = "NottraQuant-GuardiansDaily"
 DAILY_LIMIT = timedelta(hours=26)
 WEEKLY_LIMIT = timedelta(days=8)
 GB = 1024**3
@@ -47,6 +57,14 @@ DISK_GUASTO_BYTES = 1 * GB
 DISK_ATTENZIONE_BYTES = 2 * GB
 DATA_STALE_DAYS = 7
 NEVER_RUN_RESULTS = (267009, 267011)  # 0x41301 / 0x41303: task not yet run
+
+SCHEDULED_TASKS = (
+    (DAILY_TASK, "ogni giorno alle 08:05 locali: "
+     "scrive il punto giornaliero nel registro forward"),
+    (WEEKLY_TASK, "domenica alle 20:00 locali: scrive il report settimanale"),
+    (GUARDIANS_TASK, "ogni giorno alle 08:10 e 20:10 locali: "
+     "esegue i sei controlli e manda l'avviso se trova un guasto"),
+)
 
 
 def _row(cid: str, name: str, status: str, proof: str, code: str = "",
@@ -484,7 +502,10 @@ def run_guardians(*, now: datetime | None = None, alert: bool = False,
         alerts = notify_faults(rows, now=stamp, registry_path=Path(alert_registry),
                                sender=sender, log_path=notifications_log)
     return {"checked_at": stamp.isoformat(), "overall": overall,
-            "counts": counts, "checks": rows, "alerts": alerts}
+            "counts": counts, "checks": rows, "alerts": alerts,
+            "scheduled_tasks": [
+                {"name": name, "schedule": label}
+                for name, label in SCHEDULED_TASKS]}
 
 
 _LABEL = {"ok": "OK", "attenzione": "ATTENZIONE", "guasto": "GUASTO"}

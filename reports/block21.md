@@ -1,0 +1,1 @@
+Block 21 (2026-12-13): forward point date fixed (run day, not last cached close); daily task run by hand result 0; timezone correct (08:05 local = 07:05 UTC, no change); new GuardiansDaily task 08:10/20:10 created and run by hand result 0; guardians 6 ok exit 0; local ci 369 passed, 2 skipped, coverage 81%, ruff ok.

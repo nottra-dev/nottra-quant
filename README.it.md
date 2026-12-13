@@ -151,6 +151,39 @@ controlli erano a posto. Verificato da `tests/test_block20.py` (task
 scaduto, punto forward mancante, disco sotto 1 GB, dato vecchio, fonte in
 errore, avviso non ripetuto lo stesso giorno).
 
+## Block 21: i due guasti dei guardiani chiusi su questo PC
+
+Il lancio a mano di `NottraQuant-ForwardDaily` (2026-12-12 20:59:47 locali,
+21:01:32 locali dopo la correzione) è finito con esito 0. Il primo lancio
+non ha scritto un punto nuovo: la causa era in `forward.py` — la data del
+punto veniva dall'ultima chiusura in cache, quindi un lancio in un giorno
+successivo veniva scartato come duplicato. Corretto: la data del punto è
+il giorno del lancio (UTC), la data del segnale e `price_as_of` per asset
+sono dichiarate, il patrimonio prosegue con i pesi precedenti (costo
+0,15%/lato sul cambio), mai un reset silenzioso a 10000
+(`tests/test_block21.py`). Punto di oggi: data 2026-12-12, segnale
+2026-12-12, patrimonio 10000.0, pesi {} (cassa 1.0) — tutti e 9 gli asset
+del segnale congelato sono sotto la media a 200 giorni, quindi la cassa
+è la posizione onesta.
+Controllo fuso: il trigger dichiara `2026-12-12T08:05:00+01:00` (Europa
+dell'ovest, UTC+1 in inverno); prossima esecuzione 2026-12-13 08:05 locali
+= 07:05 UTC. Nessuno scarto di un'ora, nessuna modifica necessaria.
+
+Tre task pianificati ora girano su questo PC (controllo con
+`Get-ScheduledTaskInfo -TaskName <nome>` in PowerShell):
+
+| Task | Quando (ora locale) | Cosa fa | Crearlo con |
+| --- | --- | --- | --- |
+| `NottraQuant-ForwardDaily` | ogni giorno 08:05 | `forward-paper`: un punto al giorno in `reports/block11_forward.jsonl` | `scripts/register_forward_task.ps1` |
+| `NottraQuant-WeeklySunday` | domenica 20:00 | `weekly --auto`: `reports/weekly-*.md` | `scripts/register_weekly_task.ps1` |
+| `NottraQuant-GuardiansDaily` | ogni giorno 08:10 e 20:10 | `guardians`: i sei controlli; un avviso sul telefono per guasto al giorno | `scripts/register_guardians_task.ps1` |
+
+Primo lancio a mano di `NottraQuant-GuardiansDaily` (2026-12-12 21:01:57
+locali): stato Ready, esito 0, prossima esecuzione 2026-12-13 08:10 locali.
+Dopo, `nottra-quant guardians` ha stampato sei righe ok, esito finale ok,
+codice di uscita 0. Dashboard: la sezione «Guardiani» elenca i tre task;
+l API `/api/guardians` include `scheduled_tasks`.
+
 ## Numeri veri misurati (2026-12-12, costi inclusi)
 
 | Studio | Risultato |
@@ -208,7 +241,7 @@ Ultimo punto del registro forward giornaliero
 (`reports/block11_forward.jsonl`):
 
 ```json
-{"date": "2026-12-12", "recorded_at": "2026-12-12T12:47:31.761098+00:00", "weights": {}, "portfolio_value": 10000.0, "equity": 10000.0, "cash_weight": 1.0, "rebalance": true, "config": {"ma_days": 200, "mode": "risk_parity", "cost_per_side": 0.0015}}
+{"date": "2026-12-12", "recorded_at": "2026-12-12T12:47:31.761098+00:00", "weights": {}, "portfolio_value": 10000.0, "equity": 10000.0, "cash_weight": 1.0, "rebalance": true, "config": {"ma_days": 200, "mode": "risk_parity", "cost_per_side": 0.0015}, "signal_date": "2026-12-12", "asset_prices": {"AAPL": 338.6499939, "BNB": 449.66, "BTC": 47639.77, "EFA": 98.44000244, "ETH": 1463.66, "GLD": 340.79000854, "GOLD": 3743.69995117, "IWM": 263.25, "MSFT": 439.91000366, "OIL": 77.19999695, "QQQ": 640.57000732, "SILVER": 43.29199982, "SOL": 57.93, "SP500": 7066.16992188, "SPY": 705.28997803, "TLT": 81.77999878, "XRP": 0.7825}, "price_as_of": {"AAPL": "2026-12-11", "BNB": "2026-12-12", "BTC": "2026-12-12", "EFA": "2026-12-11", "ETH": "2026-12-12", "GLD": "2026-12-11", "GOLD": "2026-12-11", "IWM": "2026-12-11", "MSFT": "2026-12-11", "OIL": "2026-12-11", "QQQ": "2026-12-11", "SILVER": "2026-12-11", "SOL": "2026-12-12", "SP500": "2026-12-11", "SPY": "2026-12-11", "TLT": "2026-12-11", "XRP": "2026-12-12"}}
 ```
 
 ## Documentazione
