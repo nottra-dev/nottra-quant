@@ -8,10 +8,11 @@ crypto), the engine computes only backward-looking facts:
 - trend vs the 200-day moving average, and days above it;
 - strength at 1, 3 and 12 months (price change over the period);
 - realized volatility over 20 trading days (annualized);
-- relative volume: mean volume of the last session vs the last 20
-  sessions (1.0 = normal). Volume is measured, not declared: cached
-  rows without volume give ``None`` -> the volume filter then declares
-  "volume not measured" instead of silently passing the asset in;
+- relative volume: last session volume / mean volume of the last
+  20 sessions (1.0 = normal). The cache stores a `volume` column per
+  bar (Block 31). When no source gives volume for one asset, that
+  asset alone declares `volume_note = "volume non disponibile"`;
+  other assets keep their measured volume;
 - distance from the 52-week high and low;
 - relative strength vs the S&P 500 over 3 months.
 
@@ -46,8 +47,10 @@ from .files import atomic_write_json, atomic_write_text
 from .universe_data import UNIVERSE_DIR, load_universe
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORT_MD = ROOT / "reports" / "block30.md"
-REPORT_JSON = ROOT / "reports" / "block30.json"
+REPORT_MD = ROOT / "reports" / "block31.md"
+REPORT_JSON = ROOT / "reports" / "block31.json"
+REPORT30_MD = ROOT / "reports" / "block30.md"
+REPORT30_JSON = ROOT / "reports" / "block30.json"
 CONFIG_PATH = ROOT / "configs" / "scanner.json"
 STALE_MINUTES = 90
 MIN_REQUEST_GAP_S = 0.35
@@ -59,6 +62,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "min_relative_volume": 0.5,
     "max_volatility_20d": 0.80,
     "stale_minutes": STALE_MINUTES,
+    "cache_max_age_s": 3600,
     "min_request_gap_s": MIN_REQUEST_GAP_S,
 }
 
@@ -121,11 +125,10 @@ def asset_facts(asset: str, closes: pd.Series, volumes: pd.Series | None,
     ma200 = float(s.iloc[-ma_days:].mean()) if len(s) >= ma_days else None
     price = float(s.iloc[-1]) if len(s) else None
     days_above = 0
+    days_below = 0
     if ma200 is not None and len(s) >= ma_days:
-        tail = s.iloc[-ma_days:]
-        roll = tail.rolling(ma_days).mean()
-        above = (tail > roll).fillna(False)
-        # consecutive days above its own rolling MA200 ending at the last row
+        roll = s.rolling(ma_days).mean()
+        above = (s > roll).fillna(False)
         run = 0
         for flag in reversed(above.tolist()):
             if flag:
@@ -133,6 +136,14 @@ def asset_facts(asset: str, closes: pd.Series, volumes: pd.Series | None,
             else:
                 break
         days_above = run
+        if run == 0:
+            run_below = 0
+            for flag in reversed(above.tolist()):
+                if not flag:
+                    run_below += 1
+                else:
+                    break
+            days_below = run_below
     mom1 = _ret(s, 21)
     mom3 = _ret(s, 63)
     mom12 = _ret(s, 252)
@@ -142,7 +153,8 @@ def asset_facts(asset: str, closes: pd.Series, volumes: pd.Series | None,
         if len(rets) >= 10:
             vol20 = float(rets.std(ddof=1) * math.sqrt(252))
     rel_vol = None
-    vol_note = "volume non misurato"
+    vol_note = "volume non disponibile"
+    vol_rows = 0
     if volumes is not None:
         v = volumes.dropna().sort_index()
         if len(v) >= 21:
@@ -151,6 +163,7 @@ def asset_facts(asset: str, closes: pd.Series, volumes: pd.Series | None,
             if mean20 > 0:
                 rel_vol = last_v / mean20
                 vol_note = "misurato"
+                vol_rows = int(v.count())
     high52 = float(s.tail(252).max()) if len(s) else None
     low52 = float(s.tail(252).min()) if len(s) else None
     dist_high = (price / high52 - 1.0) if (price and high52) else None
@@ -170,51 +183,77 @@ def asset_facts(asset: str, closes: pd.Series, volumes: pd.Series | None,
         "above_ma200": bool(ma200 is not None and price is not None and price > ma200),
         "ma200": ma200,
         "days_above_ma200": days_above,
+        "days_below_ma200": days_below,
         "mom1_pct": None if mom1 is None else round(mom1 * 100, 2),
         "mom3_pct": None if mom3 is None else round(mom3 * 100, 2),
         "mom12_pct": None if mom12 is None else round(mom12 * 100, 2),
         "volatility_20d_pct": None if vol20 is None else round(vol20 * 100, 2),
         "relative_volume": None if rel_vol is None else round(rel_vol, 3),
         "volume_note": vol_note,
+        "volume_measured": bool(rel_vol is not None),
+        "volume_rows": vol_rows,
         "dist_52w_high_pct": None if dist_high is None else round(dist_high * 100, 2),
         "dist_52w_low_pct": None if dist_low is None else round(dist_low * 100, 2),
         "rs_vs_sp500_3m_pct": None if rs3 is None else round(rs3 * 100, 2),
     }
 
 
-def _pct(v: float | None, signed: bool = True) -> str:
+def _fmt_pct(v: float | None) -> str:
+    """Italian number: sign, one decimal, comma. None stays declared."""
     if v is None:
-        return "non misurato"
-    sign = "+" if signed and v > 0 else ""
-    return f"{sign}{v:.1f}%"
+        return "valore non disponibile"
+    sign = "+" if v > 0 else ""
+    return f"{sign}{v:.1f}%".replace(".", ",")
 
 
-def _num(v: float | None, digits: int = 1) -> str:
-    return "non misurato" if v is None else f"{v:.{digits}f}"
+def _fmt_num(v: float | None, digits: int = 1) -> str:
+    if v is None:
+        return "valore non disponibile"
+    return f"{v:.{digits}f}".replace(".", ",")
+
+
+def _vol_label(vol_pct: float | None) -> str:
+    """Declared bands, not a forecast: bassa sotto 15, normale 15-40, alta sopra 40."""
+    if vol_pct is None:
+        return "valore non disponibile"
+    if vol_pct < 15:
+        return "bassa"
+    if vol_pct <= 40:
+        return "normale"
+    return "alta"
+
+
+def _below_days(f: dict[str, Any]) -> int:
+    """Days the price has been below MA200, derived from days_above_ma200:
+    above today the streak is days_above; below today the run is unknown
+    from the facts dict, so asset_facts also stores days_below_ma200."""
+    return int(f.get("days_below_ma200") or 0)
 
 
 def reason_lines(f: dict[str, Any]) -> list[str]:
-    """Three Italian lines built only from the computed facts."""
-    lines: list[str] = []
+    """Three Italian lines, each piece from a computed value (Block 31).
+
+    Line 1: trend vs MA200 and the current streak in days.
+    Line 2: strength at 3 months, signed, Italian decimals.
+    Line 3: 20-day volatility with its declared band.
+    """
     if f["above_ma200"]:
-        lines.append(f"sopra la media {200} giorni da {f['days_above_ma200']} giorni")
+        line1 = f"sopra la media 200 da {f['days_above_ma200']} giorni"
     elif f["ma200"] is not None:
-        lines.append("sotto la media 200 giorni (trend debole)")
+        line1 = f"sotto la media 200 da {_below_days(f)} giorni"
     else:
-        lines.append("media 200 giorni non calcolabile (storia corta)")
-    lines.append(
-        f"forza 1 mese {_pct(f['mom1_pct'])}, 3 mesi {_pct(f['mom3_pct'])}, "
-        f"12 mesi {_pct(f['mom12_pct'])}")
+        line1 = "media 200 non calcolabile (storia corta)"
+    line2 = f"forza 3 mesi {_fmt_pct(f['mom3_pct'])}"
     vol = f["volatility_20d_pct"]
     if vol is None:
-        lines.append("volatilità non misurata")
-    elif vol < 15:
-        lines.append(f"volatilità bassa ({_num(vol)}%)")
-    elif vol <= 40:
-        lines.append(f"volatilità nella norma ({_num(vol)}%)")
+        line3 = "volatilità 20 giorni valore non disponibile"
     else:
-        lines.append(f"volatilità alta ({_num(vol)}%)")
-    return lines
+        line3 = f"volatilità 20 giorni {_fmt_num(vol)}% ({_vol_label(vol)})"
+    return [line1, line2, line3]
+
+
+def reason_text(f: dict[str, Any]) -> str:
+    return " · ".join(reason_lines(f))
 
 
 def scan(frames: dict[str, pd.DataFrame],
@@ -222,12 +261,13 @@ def scan(frames: dict[str, pd.DataFrame],
          now: datetime | None = None,
          cfg: dict[str, Any] | None = None) -> dict[str, Any]:
     """One scan over the given frames. Pure: no network, no clock reads
-    except the injected `now`."""
+    except the injected `now`. Volume comes from the frame column
+    `volume` when present, else from the injected `volumes`."""
     cfg = cfg or load_config()
     now = now or datetime.now(UTC)
     volumes = volumes or {}
     sp500 = None
-    if "SP500" in frames:
+    if "SP500" in frames and "close" in frames["SP500"]:
         sp500 = frames["SP500"]["close"]
     rows: list[dict[str, Any]] = []
     for asset in sorted(frames):
@@ -235,14 +275,17 @@ def scan(frames: dict[str, pd.DataFrame],
         if frame is None or len(frame) == 0 or "close" not in frame:
             rows.append({"asset": asset, "market": market_of(asset),
                          "missing": True, "stale": False,
-                         "reason": ["dati mancanti: asset non presente nella cache"]})
+                         "reason": ["dati mancanti: asset non presente nella cache"],
+                         "reason_text": "dati mancanti: asset non presente nella cache"})
             continue
-        closes = frame.set_index("date")["close"] if "date" in frame else frame["close"]
+        stamped = frame.set_index("date") if "date" in frame else frame
         vol = volumes.get(asset)
-        facts = asset_facts(asset, closes, vol, sp500, now)
+        if vol is None and "volume" in stamped.columns:
+            vol = stamped["volume"]
+        facts = asset_facts(asset, stamped["close"], vol, sp500, now)
         facts["reason"] = reason_lines(facts)
+        facts["reason_text"] = reason_text(facts)
         rows.append(facts)
-    # Score only fresh rows.
     fresh = [r for r in rows if not r.get("stale") and not r.get("missing")]
     z3 = _z({r["asset"]: (r["mom3_pct"] / 100.0 if r["mom3_pct"] is not None else None) for r in fresh})
     z12 = _z({r["asset"]: (r["mom12_pct"] / 100.0 if r["mom12_pct"] is not None else None) for r in fresh})
@@ -256,15 +299,21 @@ def scan(frames: dict[str, pd.DataFrame],
             + w["mom12"] * z12[r["asset"]] + w["rs3"] * zrs[r["asset"]]
             + w["near_high"] * near_high, 4)
     fresh.sort(key=lambda r: -(r.get("score") or -1e18))
-    # Filters (counts declared).
+    # Filters (Counts declared). A measured low relative volume removes
+    # the asset. No measured volume for THIS asset removes nothing and
+    # is named in volume_unavailable_assets.
     min_rel_vol = float(cfg["min_relative_volume"])
     max_vol = float(cfg["max_volatility_20d"]) * 100.0
     kept, removed_vol, removed_vol_unknown, removed_highvol = [], 0, 0, 0
+    unavailable: list[str] = []
+    removed_names: list[str] = []
     for r in fresh:
         if r["relative_volume"] is None:
             removed_vol_unknown += 1
+            unavailable.append(r["asset"])
         elif r["relative_volume"] < min_rel_vol:
             removed_vol += 1
+            removed_names.append(r["asset"])
             continue
         if r["volatility_20d_pct"] is not None and r["volatility_20d_pct"] > max_vol:
             removed_highvol += 1
@@ -272,6 +321,8 @@ def scan(frames: dict[str, pd.DataFrame],
         kept.append(r)
     stale_rows = [r for r in rows if r.get("stale")]
     missing_rows = [r for r in rows if r.get("missing")]
+    vol_measured = [r["asset"] for r in rows
+                    if not r.get("missing") and r.get("volume_measured")]
     return {
         "generated_at": now.isoformat(),
         "config": cfg,
@@ -282,17 +333,33 @@ def scan(frames: dict[str, pd.DataFrame],
         "filters": {
             "min_relative_volume": min_rel_vol,
             "removed_low_volume": removed_vol,
+            "removed_low_volume_assets": removed_names,
             "volume_not_measured_kept": removed_vol_unknown,
+            "volume_unavailable_assets": unavailable,
+            "volume_measured_assets": vol_measured,
+            "volume_measured_count": len(vol_measured),
             "max_volatility_20d_pct": max_vol,
             "removed_high_volatility": removed_highvol,
         },
     }
 
 
+def _cache_fresh(cache_meta: Path, max_age_s: float, now: datetime) -> bool:
+    """True when the scan cache stamp exists and is younger than max_age_s."""
+    try:
+        stamp = datetime.fromisoformat(cache_meta.read_text(encoding="utf-8").strip())
+    except Exception:  # noqa: BLE001 - no stamp means not fresh
+        return False
+    age = (now - stamp).total_seconds()
+    return 0 <= age < max_age_s
+
+
 def refresh_cache(assets: list[str], gap_s: float = MIN_REQUEST_GAP_S,
                   keys: dict[str, str] | None = None) -> dict[str, Any]:
     """Refresh each asset through the Block 27 chain, with a minimum gap
-    between requests. Failures are declared per asset, never invented."""
+    between requests and volume preferred down the chain (Block 31).
+    The cache CSV now stores date, close, volume per bar. Failures are
+    declared per asset, never invented; the stamp file records when."""
     keys = load_keys() if keys is None else keys
     results: dict[str, Any] = {}
     last = 0.0
@@ -301,35 +368,68 @@ def refresh_cache(assets: list[str], gap_s: float = MIN_REQUEST_GAP_S,
         if wait > 0 and last > 0:
             time.sleep(wait)
         try:
-            res = fetch_daily_close(asset, keys=keys)
+            res = fetch_daily_close(asset, keys=keys, prefer_volume=True)
             frame = res["frame"]
             path = UNIVERSE_DIR / f"{asset}.csv"
             UNIVERSE_DIR.mkdir(parents=True, exist_ok=True)
-            out = frame[["date", "close"]].copy()
+            out = frame[["date", "close", "volume"]].copy()
             out["date"] = pd.to_datetime(out["date"], utc=True).dt.strftime("%Y-%m-%d")
             import io as _io
             buf = _io.StringIO()
             out.to_csv(buf, index=False)
-            atomic_write_text(path, buf.getvalue().replace("\r\n", "\n"))
-            results[asset] = {"source": res.get("source"), "rows": len(frame), "ok": True}
+            atomic_write_text(path, buf.getvalue().replace(chr(13) + chr(10), chr(10)))
+
+            results[asset] = {"source": res.get("source"), "rows": len(frame), "ok": True,
+                              "volume_measured": bool(res.get("volume_measured"))}
         except DataUnavailable as exc:
             results[asset] = {"source": None, "rows": 0, "ok": False,
                               "error": f"dati non disponibili: {exc}"}
         last = time.monotonic()
+    stamp = UNIVERSE_DIR / "scanner_cache_stamp.txt"
+    UNIVERSE_DIR.mkdir(parents=True, exist_ok=True)
+    atomic_write_text(stamp, datetime.now(UTC).isoformat())
     return results
 
 
 def run_scan(market: str = "tutti", min_volume: float | None = None,
-             top: int | None = None, refresh: bool = False) -> dict[str, Any]:
+             top: int | None = None, refresh: bool = False,
+             cached_only: bool = False) -> dict[str, Any]:
+    """cached_only=True never touches the network. refresh=True reloads
+    the cache first. With neither flag, a cache stamp younger than
+    cache_max_age_s is reused (no network); older means refresh."""
     cfg = load_config()
     if min_volume is not None:
         cfg["min_relative_volume"] = float(min_volume)
+    now = datetime.now(UTC)
+    stamp = UNIVERSE_DIR / "scanner_cache_stamp.txt"
+    max_age = float(cfg.get("cache_max_age_s", 3600))
+    use_network = False
+    if cached_only:
+        use_network = False
+    elif refresh or frames_exist(names=None) and not _cache_fresh(stamp, max_age, now):
+        use_network = True
+    t_refresh = 0.0
+    t_compute = 0.0
     frames = load_universe()
     names = sorted(frames)
-    if refresh:
-        refresh_cache(names, gap_s=float(cfg["min_request_gap_s"]))
+    refresh_result: dict[str, Any] = {}
+    if use_network:
+        t0 = time.monotonic()
+        refresh_result = refresh_cache(names, gap_s=float(cfg["min_request_gap_s"]))
+        t_refresh = time.monotonic() - t0
         frames = load_universe()
-    result = scan(frames, now=datetime.now(UTC), cfg=cfg)
+    t0 = time.monotonic()
+    result = scan(frames, now=now, cfg=cfg)
+    t_compute = time.monotonic() - t0
+    result["timing"] = {
+        "mode": "cached_only" if cached_only else ("network" if use_network else "cache_fresh"),
+        "refresh_s": round(t_refresh, 2),
+        "compute_s": round(t_compute, 2),
+        "cache_max_age_s": max_age,
+        "cache_stamp": stamp.read_text(encoding="utf-8").strip() if stamp.exists() else None,
+    }
+    if refresh_result:
+        result["refresh"] = refresh_result
     if market != "tutti":
         result["kept"] = [r for r in result["kept"] if r["market"] == market]
     if top:
@@ -337,19 +437,29 @@ def run_scan(market: str = "tutti", min_volume: float | None = None,
     return result
 
 
+def frames_exist(names: list[str] | None = None) -> bool:
+    return UNIVERSE_DIR.exists() and any(UNIVERSE_DIR.glob("*.csv"))
+
+
 def render_markdown(rep: dict[str, Any], elapsed_s: float) -> str:
+    f = rep["filters"]
+    timing = rep.get("timing") or {}
     lines = [
-        "# Block 30 — scanner (paper trading, no promises)",
+        "# Block 31 — scanner chiuso (paper trading, no promises)",
         "",
         f"Generated: {rep['generated_at']}. Assets looked at: {rep['assets_seen']}. "
-        f"Scan time measured: {elapsed_s:.1f}s.",
+        f"Scan time measured: {elapsed_s:.1f}s "
+        f"(network refresh {timing.get('refresh_s', 0)}s, compute {timing.get('compute_s', 0)}s, mode {timing.get('mode', 'n/d')}).",
         "Facts only: trend vs MA200, strength 1/3/12 months, 20-day volatility, "
         "relative volume, distance from 52-week high/low, relative strength vs SP500. "
         "No score predicts the future.",
         f"Weights (configs/scanner.json): {json.dumps(rep['config']['weights'])}.",
-        f"Filters: removed low volume {rep['filters']['removed_low_volume']}, "
-        f"volume not measured (kept, declared) {rep['filters']['volume_not_measured_kept']}, "
-        f"removed high volatility {rep['filters']['removed_high_volatility']}. "
+        f"Volume measured for {f['volume_measured_count']} assets: {', '.join(f['volume_measured_assets']) or 'none'}. "
+        f"Volume not available for: {', '.join(f['volume_unavailable_assets']) or 'none'}.",
+        f"Filters: removed low volume {f['removed_low_volume']} "
+        f"({', '.join(f['removed_low_volume_assets']) or 'none'}), "
+        f"removed high volatility {f['removed_high_volatility']}, "
+        f"volume not available kept {f['volume_not_measured_kept']}. "
         f"Stale (>3 sessions behind the newest date, out of score): {len(rep['stale'])}; missing: {len(rep['missing'])}.",
         "",
         "| # | asset | price | score | MA200 | days above | mom1 % | mom3 % | mom12 % | vol20 % | rel. vol | vs 52w high % | vs SP500 3m % | data at |",
@@ -357,17 +467,19 @@ def render_markdown(rep: dict[str, Any], elapsed_s: float) -> str:
     ]
     for i, r in enumerate(rep["kept"][:10], 1):
         lines.append(
-            f"| {i} | {r['asset']} | {_num(r['price'], 2)} | {_num(r.get('score'), 3)} | "
+            f"| {i} | {r['asset']} | {_fmt_num(r['price'], 2)} | {_fmt_num(r.get('score'), 3)} | "
             f"{'sopra' if r['above_ma200'] else 'sotto'} | {r['days_above_ma200']} | "
-            f"{_num(r['mom1_pct'])} | {_num(r['mom3_pct'])} | {_num(r['mom12_pct'])} | "
-            f"{_num(r['volatility_20d_pct'])} | {_num(r['relative_volume'], 2)} | "
-            f"{_num(r['dist_52w_high_pct'])} | {_num(r['rs_vs_sp500_3m_pct'])} | {r['data_at']} |")
-    lines += ["", "## Reasons (top rows)", ""]
-    for r in rep["kept"][:5]:
-        lines.append(f"- {r['asset']}: " + "; ".join(r["reason"]))
+            f"{_fmt_num(r['mom1_pct'])} | {_fmt_num(r['mom3_pct'])} | {_fmt_num(r['mom12_pct'])} | "
+            f"{_fmt_num(r['volatility_20d_pct'])} | {_fmt_num(r['relative_volume'], 2)} | "
+            f"{_fmt_num(r['dist_52w_high_pct'])} | {_fmt_num(r['rs_vs_sp500_3m_pct'])} | {r['data_at']} |")
+    lines += ["", "## Motivi (top 10)", ""]
+    for r in rep["kept"][:10]:
+        lines.append(f"- {r['asset']}: {r.get('reason_text') or ' · '.join(r.get('reason') or [])}")
     lines += ["", "Paper trading only. No return is promised. "
-              "\"volume not measured\" rows keep their score without the volume filter — declared, not hidden."]
-    return "\n".join(lines) + "\n"
+              "Assets with no measured volume keep their place and are named above."]
+    return chr(10).join(lines) + chr(10)
+
+
 
 
 def run_and_write(market: str = "tutti", min_volume: float | None = None,
@@ -381,10 +493,13 @@ def run_and_write(market: str = "tutti", min_volume: float | None = None,
 
 
 def load_scan() -> dict[str, Any]:
-    if not REPORT_JSON.exists():
-        return {"available": False, "reason": "scanner not run yet: run nottra-quant scan"}
-    try:
-        data = json.loads(REPORT_JSON.read_text(encoding="utf-8"))
-    except Exception:  # noqa: BLE001
-        return {"available": False, "reason": "scanner file unreadable"}
-    return {"available": True, **data}
+    """Dashboard payload: prefer the Block 31 file, fall back to Block 30."""
+    for path in (REPORT_JSON, REPORT30_JSON):
+        if not path.exists():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            return {"available": False, "reason": "scanner file unreadable"}
+        return {"available": True, **data}
+    return {"available": False, "reason": "scanner not run yet: run nottra-quant scan"}

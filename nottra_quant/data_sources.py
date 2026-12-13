@@ -120,7 +120,23 @@ def _get(http: Any, url: str, *, params: dict[str, Any] | None = None,
 
 
 def _empty() -> pd.DataFrame:
-    return pd.DataFrame(columns=["date", "close"])
+    return pd.DataFrame(columns=["date", "close", "volume"])
+
+
+def has_volume(frame: pd.DataFrame | None) -> bool:
+    """True when the frame carries at least 21 measured volumes."""
+    if frame is None or "volume" not in frame.columns or len(frame) < 21:
+        return False
+    vals = pd.to_numeric(frame["volume"], errors="coerce").dropna()
+    return len(vals) >= 21 and float(vals.iloc[-21:-1].mean() or 0) > 0
+
+
+def _with_volume(frame: pd.DataFrame) -> pd.DataFrame:
+    out = frame.copy().sort_values("date").reset_index(drop=True)
+    if "volume" not in out.columns:
+        out["volume"] = float("nan")
+    out["volume"] = pd.to_numeric(out["volume"], errors="coerce")
+    return out[["date", "close", "volume"]]
 
 
 # --------------------------------------------------------------- fetchers
@@ -141,10 +157,16 @@ def fetch_twelvedata(asset: str, key: str, session: Any = None,
     payload = resp.json()
     if payload.get("status") == "error" or not payload.get("values"):
         raise DataUnavailable("twelve data: no values")
-    rows = [{"date": pd.Timestamp(v["datetime"], tz="UTC"), "close": float(v["close"])}
-            for v in payload["values"]]
+    rows = []
+    for v in payload["values"]:
+        row = {"date": pd.Timestamp(v["datetime"], tz="UTC"), "close": float(v["close"])}
+        try:
+            row["volume"] = float(v["volume"]) if v.get("volume") is not None else float("nan")
+        except (TypeError, ValueError):
+            row["volume"] = float("nan")
+        rows.append(row)
     frame = pd.DataFrame(rows).sort_values("date").reset_index(drop=True)
-    return frame
+    return _with_volume(frame)
 
 
 def fetch_finnhub(asset: str, key: str, session: Any = None,
@@ -163,9 +185,11 @@ def fetch_finnhub(asset: str, key: str, session: Any = None,
     stamps = payload.get("t") or []
     if payload.get("s") != "ok" or not closes:
         raise DataUnavailable("finnhub: no candles")
-    frame = pd.DataFrame({"date": pd.to_datetime(stamps, unit="s", utc=True), "close": closes})
+    frame = pd.DataFrame({"date": pd.to_datetime(stamps, unit="s", utc=True),
+                          "close": closes, "volume": payload.get("v") or []})
     frame["close"] = pd.to_numeric(frame["close"], errors="coerce")
-    return frame.dropna(subset=["close"]).sort_values("date").reset_index(drop=True)
+    frame = frame.dropna(subset=["close"]).sort_values("date").reset_index(drop=True)
+    return _with_volume(frame)
 
 
 def fetch_yahoo(asset: str, session: Any = None,
@@ -184,10 +208,14 @@ def fetch_yahoo(asset: str, session: Any = None,
         raise DataUnavailable(f"yahoo: empty response for {asset}")
     block = result[0]
     stamps = block.get("timestamp") or []
-    closes = (((block.get("indicators") or {}).get("quote") or [{}])[0].get("close") or [])
-    frame = pd.DataFrame({"date": pd.to_datetime(stamps, unit="s", utc=True), "close": closes})
+    quote = (((block.get("indicators") or {}).get("quote") or [{}])[0])
+    closes = quote.get("close") or []
+    volumes = quote.get("volume") or []
+    frame = pd.DataFrame({"date": pd.to_datetime(stamps, unit="s", utc=True),
+                          "close": closes, "volume": volumes})
     frame["close"] = pd.to_numeric(frame["close"], errors="coerce")
-    return frame.dropna(subset=["close"]).sort_values("date").reset_index(drop=True)
+    frame = frame.dropna(subset=["close"]).sort_values("date").reset_index(drop=True)
+    return _with_volume(frame)
 
 
 def fetch_coingecko(asset: str, session: Any = None,
@@ -216,7 +244,7 @@ def fetch_coinbase_close(asset: str, session: Any = None,
     frame = normalize_candles(coinbase_ohlc(pair, "1d", start, end, session=session, pause=0.05))
     if frame.empty:
         return _empty()
-    return frame[["date", "close"]].sort_values("date").reset_index(drop=True)
+    return _with_volume(frame[["date", "close", "volume"]])
 
 
 # --------------------------------------------------------------- fall-over
@@ -238,21 +266,28 @@ def source_chain(asset: str, keys: dict[str, str]) -> list[tuple[str, Callable]]
 def fetch_daily_close(asset: str, keys: dict[str, str] | None = None,
                       session: Any = None, start: datetime | None = None,
                       end: datetime | None = None,
-                      chain: list[tuple[str, Any]] | None = None) -> dict[str, Any]:
+                      chain: list[tuple[str, Any]] | None = None,
+                      prefer_volume: bool = False) -> dict[str, Any]:
     """Try each source in order; first non-empty answer wins.
 
-    Returns {asset, source, frame, attempts:[{source, ok, error}]}.
-    Raises DataUnavailable when every source fails or answers empty:
-    the caller must declare "dati non disponibili", never invent prices.
+    Returns {asset, source, frame, attempts, volume_measured}. Raises
+    DataUnavailable when every source fails or answers empty: the caller
+    must declare "dati non disponibili", never invent prices.
+
+    With prefer_volume=True a source that gives closes but no measured
+    volume does not stop the chain: the first source with volume wins.
+    If no source gives volume, the first closes frame is returned with
+    volume_measured=False so the caller declares it for that asset only.
     """
     if keys is None:
         keys = load_keys()
     use_chain = chain if chain is not None else source_chain(asset, keys)
     attempts: list[dict[str, Any]] = []
     secrets = tuple(keys.values())
+    first_without_volume: dict[str, Any] | None = None
     for name, fn in use_chain:
         try:
-            frame = fn(asset, session, start, end)
+            raw = fn(asset, session, start, end)
         except DataUnavailable as exc:
             attempts.append({"source": name, "ok": False, "error": _scrub(str(exc), *secrets)})
             LOG.warning("data source %s down for %s: %s", name, asset, attempts[-1]["error"])
@@ -262,15 +297,25 @@ def fetch_daily_close(asset: str, keys: dict[str, str] | None = None,
                              "error": _scrub(f"{exc.__class__.__name__}: {exc}", *secrets)[:200]})
             LOG.warning("data source %s down for %s: %s", name, asset, attempts[-1]["error"])
             continue
-        if frame is None or len(frame) == 0:
+        if raw is None or len(raw) == 0:
             attempts.append({"source": name, "ok": False, "error": "empty response"})
             continue
-        attempts.append({"source": name, "ok": True, "error": None})
+        frame = _with_volume(raw)
+        measured = has_volume(frame)
+        attempts.append({"source": name, "ok": True, "error": None,
+                         "volume_measured": measured})
         LOG.info("data source %s answered for %s (%d rows)", name, asset, len(frame))
-        return {"asset": asset, "source": name, "frame": frame, "attempts": attempts}
+        result = {"asset": asset, "source": name, "frame": frame,
+                  "attempts": attempts, "volume_measured": measured}
+        if measured or not prefer_volume:
+            return result
+        if first_without_volume is None:
+            first_without_volume = result
+    if first_without_volume is not None:
+        first_without_volume["attempts"] = attempts
+        return first_without_volume
     detail = "; ".join(f"{a['source']}: {a['error']}" for a in attempts) or "no source configured"
     raise DataUnavailable(_scrub(f"dati non disponibili per {asset} ({detail})", *secrets))
-
 
 # --------------------------------------------------------------- probing
 _PROBE_ASSET = "SP500"

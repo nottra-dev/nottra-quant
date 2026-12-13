@@ -1296,6 +1296,13 @@ PAGE = """<!doctype html>
     .topnav a { max-width: 100%; overflow-wrap: anywhere; }
     .card .value { font-size: 19px; }
   }
+  .scan-wrap { overflow-x: auto; max-width: 100%; }
+  table.scan { width: 100%; }
+  table.scan th button { background: none; border: 0; color: #9ecbff; padding: 2px 0; margin: 0; font-size: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+  table.scan tbody tr[data-scan-asset] { cursor: pointer; }
+  table.scan tbody tr[data-scan-asset]:hover { background: #21262d; }
+  .scan-detail td { background: #0b0f14; border-bottom: 2px solid #30363d; }
+  .scan-reason { color: #e6edf3; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
   .banner, .mode-paper, .mode-live { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; } { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -1888,21 +1895,30 @@ async function loadScanner() {
       return (!q || r.asset.indexOf(q) >= 0) && (mk === "tutti" || r.market === mk);
     });
     const sortKey = host.dataset.sort || "score";
-    kept.sort(function (a, b) { return (b[sortKey] == null ? -1e18 : b[sortKey]) - (a[sortKey] == null ? -1e18 : a[sortKey]); });
+    kept.sort(function (a, b) {
+      const va = a[sortKey], vb = b[sortKey];
+      if (typeof va === "string" || typeof vb === "string") return String(va).localeCompare(String(vb));
+      return (vb == null ? -1e18 : vb) - (va == null ? -1e18 : va);
+    });
     const th = function (label, key) { return "<th><button type='button' data-scan-sort='" + key + "'>" + label + "</button></th>"; };
-    let html = "<div class='muted'>scansione: " + esc(rep.generated_at || "") + " — guardati " + esc(rep.assets_seen) + ", nel punteggio " + kept.length + ", dato non aggiornato " + ((rep.stale || []).length) + "</div>";
-    html += "<table><thead><tr>" + th("asset", "asset") + th("score", "score") + th("prezzo", "price") + th("MA200", "above_ma200") + th("mom1%", "mom1_pct") + th("mom3%", "mom3_pct") + th("mom12%", "mom12_pct") + th("vol20%", "volatility_20d_pct") + th("vs max 52s%", "dist_52w_high_pct") + th("vs SP500 3m%", "rs_vs_sp500_3m_pct") + th("data", "data_at") + "</tr></thead><tbody>";
+    const f = rep.filters || {};
+    let html = "<div class='muted'>scansione: " + esc(rep.generated_at || "") + " — guardati " + esc(rep.assets_seen) + ", nel punteggio " + kept.length + ", dato non aggiornato " + ((rep.stale || []).length) + "; tolti volume basso " + esc(f.removed_low_volume || 0) + ", tolti volatilità alta " + esc(f.removed_high_volatility || 0) + "; volume misurato per " + esc(f.volume_measured_count || 0) + " asset</div>";
+    html += "<div class='scan-wrap'><table class='scan'><thead><tr>" + th("asset", "asset") + th("punteggio", "score") + th("trend", "above_ma200") + th("forza 1m%", "mom1_pct") + th("forza 3m%", "mom3_pct") + th("forza 12m%", "mom12_pct") + th("volatilità 20g%", "volatility_20d_pct") + th("volume rel.", "relative_volume") + th("ora dato", "data_at") + "</tr></thead><tbody>";
     html += kept.map(function (r) {
-      const why = (r.reason || []).join("; ");
-      return "<tr data-scan-why='" + esc(why) + "'><td>" + esc(r.asset) + "</td><td>" + num(r.score) + "</td><td>" + num(r.price) + "</td><td>" + (r.above_ma200 ? "sopra" : "sotto") + "</td><td>" + num(r.mom1_pct) + "</td><td>" + num(r.mom3_pct) + "</td><td>" + num(r.mom12_pct) + "</td><td>" + num(r.volatility_20d_pct) + "</td><td>" + num(r.dist_52w_high_pct) + "</td><td>" + num(r.rs_vs_sp500_3m_pct) + "</td><td>" + esc(r.data_at || "") + "</td></tr>" +
-        "<tr class='scan-detail' hidden><td colspan='11'><div class='muted'>" + esc(why) + "</div></td></tr>";
+      const why = r.reason_text || (r.reason || []).join("; ");
+      const vol = (r.relative_volume == null) ? "n/d" : num(r.relative_volume);
+      return "<tr data-scan-asset='" + esc(r.asset) + "' tabindex='0'><td>" + esc(r.asset) + "</td><td>" + num(r.score) + "</td><td>" + (r.above_ma200 ? "sopra MA200" : "sotto MA200") + "</td><td>" + num(r.mom1_pct) + "</td><td>" + num(r.mom3_pct) + "</td><td>" + num(r.mom12_pct) + "</td><td>" + num(r.volatility_20d_pct) + "</td><td>" + esc(vol) + "</td><td>" + esc(r.data_at || "") + "</td></tr>" +
+        "<tr class='scan-detail' hidden><td colspan='9'><div class='scan-reason'><strong>" + esc(r.asset) + ": </strong>" + esc(why) + "</div></td></tr>";
     }).join("");
-    html += "</tbody></table>";
+    html += "</tbody></table></div>";
+    if ((rep.stale || []).length) {
+      html += "<div class='muted'>dato non aggiornato: " + rep.stale.map(function (r) { return esc(r.asset); }).join(", ") + "</div>";
+    }
     host.innerHTML = html;
   } catch (err) { host.textContent = "Scanner non disponibile: " + err; }
 }
 document.addEventListener("click", function (event) {
-  const row = event.target && event.target.closest ? event.target.closest("[data-scan-why]") : null;
+  const row = event.target && event.target.closest ? event.target.closest("[data-scan-asset]") : null;
   if (row) { const d = row.nextElementSibling; if (d) d.hidden = !d.hidden; }
   const s = event.target && event.target.closest ? event.target.closest("[data-scan-sort]") : null;
   if (s) { const h = document.getElementById("scanner-host"); h.dataset.sort = s.getAttribute("data-scan-sort"); loadScanner(); }

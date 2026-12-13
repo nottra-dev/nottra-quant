@@ -262,6 +262,19 @@ crypto rows carry 2026-12-13. Volume is not measured in the cached
 daily closes, so the volume filter declares it instead of applying
 it. Paper trading only; no return is promised.
 
+Block 31 closes the scanner: the cache now stores a real `volume`
+per bar (Coinbase/Yahoo, chain walks until a source with volume
+answers; an asset with no volume anywhere declares it alone). The
+volume filter really removes assets and the report names them: the
+real 2026-12-13 scan measured volume for 17/17 assets and removed 5
+crypto (BNB, ETH, BTC, XRP, SOL); volatility removed 0. Each row
+opens with a three-part Italian reason built from the computed
+numbers (e.g. "sopra la media 200 da 178 giorni · forza 3 mesi +1,7% ·
+volatilità 20 giorni 19,3% (normale)" for AAPL). `--cached` never
+touches the network: network refresh 60.1s vs cache compute 0.04s.
+Dashboard "Scanner" measured at 320px and 200% zoom: zero horizontal
+overflow, 10 rows, 9 columns. Reports: reports/block31.md/.json.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |

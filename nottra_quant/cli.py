@@ -762,8 +762,9 @@ def scan_cmd(args: argparse.Namespace) -> None:
     from .scanner import REPORT_JSON, REPORT_MD, run_scan
 
     started = _time.monotonic()
+    cached = bool(getattr(args, "cached", False) or args.no_refresh)
     rep = run_scan(market=args.market, min_volume=args.min_volume,
-                   top=args.top, refresh=not args.no_refresh)
+                   top=args.top, refresh=not cached, cached_only=cached)
     elapsed = _time.monotonic() - started
     from .files import atomic_write_json, atomic_write_text
     from .scanner import render_markdown
@@ -781,13 +782,19 @@ def scan_cmd(args: argparse.Namespace) -> None:
         f"({elapsed:.1f}s)"
     )
     print(
-        f"filtri: tolti volume basso {f['removed_low_volume']}, "
-        f"volume non misurato tenuti {f['volume_not_measured_kept']}, "
-        f"tolti volatilità alta {f['removed_high_volatility']}"
+        f"filtri: tolti volume basso {f['removed_low_volume']} "
+        f"({', '.join(f.get('removed_low_volume_assets') or []) or 'nessuno'}), "
+        f"volume non disponibile tenuti {f['volume_not_measured_kept']} "
+        f"({', '.join(f.get('volume_unavailable_assets') or []) or 'nessuno'}), "
+        f"tolti volatilità alta {f['removed_high_volatility']}; "
+        f"volume misurato per {f.get('volume_measured_count', 0)} asset"
     )
+    tm = rep.get("timing") or {}
+    if tm:
+        print(f"tempi: rete {tm.get('refresh_s', 0)}s, calcolo {tm.get('compute_s', 0)}s, modo {tm.get('mode')}")
     for i, r in enumerate(rep["kept"][: args.top or 10], 1):
         print(
-            f"{i}. {r['asset']} score={r.get('score')} mom3={r['mom3_pct']}% "
+            f"{i}. {r['asset']} score={r.get('score')} mom3={r['mom3_pct']}% volrel={r.get('relative_volume')} "
             f"ma200={'sopra' if r['above_ma200'] else 'sotto'} vol={r['volatility_20d_pct']}% "
             f"data={r['data_at']}"
         )
@@ -1033,7 +1040,8 @@ def main(argv: list[str] | None = None) -> None:
     scan_p.add_argument("--top", type=int, default=10)
     scan_p.add_argument("--market", default="tutti", choices=("crypto", "azioni", "tutti"))
     scan_p.add_argument("--min-volume", type=float, default=None)
-    scan_p.add_argument("--no-refresh", action="store_true", help="usa solo la cache locale")
+    scan_p.add_argument("--cached", action="store_true", help="solo cache locale, niente rete (Block 31)")
+    scan_p.add_argument("--no-refresh", action="store_true", help="usa solo la cache locale (alias di --cached)")
     scan_p.add_argument("--json", action="store_true")
     eh.add_argument("--window", default="all", choices=("24h", "7d", "all"))
     eh.add_argument("--json", action="store_true")

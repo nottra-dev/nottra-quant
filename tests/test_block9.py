@@ -54,7 +54,7 @@ def test_load_universe_returns_saved_assets() -> None:
     universe = load_universe()
     assert "BTC" in universe
     assert "GOLD" in universe
-    assert list(universe["BTC"].columns) == ["date", "close"]
+    assert list(universe["BTC"].columns)[:2] == ["date", "close"]
 
 
 def test_universe_saved_with_sources() -> None:
