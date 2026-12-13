@@ -228,6 +228,21 @@ screenshots: docs/guida-dashboard.md. No real exchange connection was
 made in this block — the probe was tested with declared fake clients
 only. No return is promised.
 
+Block 29 portfolio engine: `nottra-quant lab` still writes the Block 26
+lab; the new measured combination of the 9 admitted strategies
+(inverse-volatility weights, 25% per-strategy cap, monthly, 0.15%/side)
+lives in `nottra_quant/portfolio_engine.py` and `reports/block29.md`.
+Out-of-sample 2023-05-07 to 2026-12-12 the base combination reaches
+Sharpe 1.3323, +104.26%, max drawdown -16.69% — above both the current
+risk parity (Sharpe 0.8915, max DD -20.91%) and SP500 buy-and-hold
+(Sharpe 1.2066, max DD -8.61%). The regime, volatility-target and
+disagreement overlays do NOT improve it (full Sharpe 1.1275,
+max DD -14.42%), so only the base variant is adopted, per the rule
+declared before measuring. Five safety thresholds are declared and
+tested (daily loss 2%, total drawdown kill switch 15%, per-asset cap
+40%, stale-data block 90 minutes, exposure/leverage cap). Paper
+trading only; no return is promised.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |

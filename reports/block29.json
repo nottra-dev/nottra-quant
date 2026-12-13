@@ -1,0 +1,164 @@
+{
+  "generated_at": "2026-12-13T11:14:56Z",
+  "oos": {
+    "start": "2023-05-07",
+    "end": "2026-12-12",
+    "cost_per_side": 0.0015
+  },
+  "admitted_ids": [
+    "sp500_buy_hold",
+    "min_variance",
+    "trend_ma50_eq",
+    "breakout_55d",
+    "vol_target_15",
+    "vol_target_25",
+    "inv_vol",
+    "risk_parity_cap40",
+    "breakout_20d"
+  ],
+  "declared": {
+    "strategy_weight_cap": 0.25,
+    "vol_target_pct": 15.0,
+    "max_leverage": 1.0,
+    "beat_rule": "Sharpe fuori campione strettamente sopra risk parity attuale E sopra la migliore singola ammessa (SP500)",
+    "best_reference_sharpe": 1.2066,
+    "adopted": true,
+    "adopted_variant": "base",
+    "base_sharpe": 1.3323,
+    "full_sharpe": 1.1275
+  },
+  "variants": {
+    "base": {
+      "label": "base",
+      "total_return_pct": 104.2565,
+      "sharpe": 1.3323,
+      "max_drawdown_pct": -16.6923,
+      "volatility_pct": 16.0172,
+      "points": 43,
+      "turnover": 18.465
+    },
+    "with_regime": {
+      "label": "with_regime",
+      "total_return_pct": 80.4993,
+      "sharpe": 1.1977,
+      "max_drawdown_pct": -14.6019,
+      "volatility_pct": 14.7371,
+      "points": 43,
+      "turnover": 19.7453
+    },
+    "with_vol_target": {
+      "label": "with_vol_target",
+      "total_return_pct": 89.465,
+      "sharpe": 1.2659,
+      "max_drawdown_pct": -16.3304,
+      "volatility_pct": 15.0643,
+      "points": 43,
+      "turnover": 18.1389
+    },
+    "with_disagreement": {
+      "label": "with_disagreement",
+      "total_return_pct": 104.2565,
+      "sharpe": 1.3323,
+      "max_drawdown_pct": -16.6923,
+      "volatility_pct": 16.0172,
+      "points": 43,
+      "turnover": 18.465
+    },
+    "full": {
+      "label": "full",
+      "total_return_pct": 70.0872,
+      "sharpe": 1.1275,
+      "max_drawdown_pct": -14.4204,
+      "volatility_pct": 14.0858,
+      "points": 43,
+      "turnover": 19.3728
+    }
+  },
+  "references": {
+    "risk_parity_current": {
+      "label": "risk_parity_current",
+      "total_return_pct": 69.9059,
+      "sharpe": 0.8915,
+      "max_drawdown_pct": -20.9117,
+      "volatility_pct": 18.6223,
+      "points": 43,
+      "turnover": 20.2481
+    },
+    "sp500_buy_hold": {
+      "label": "sp500_buy_hold",
+      "total_return_pct": 69.054,
+      "sharpe": 1.2066,
+      "max_drawdown_pct": -8.6111,
+      "volatility_pct": 12.8785,
+      "points": 43,
+      "turnover": 1.0
+    }
+  },
+  "scenarios": {
+    "drop_pct": -20.0,
+    "variants": {
+      "base": {
+        "worst_real_month": -11.056700993569734,
+        "mean_monthly_return_pct": 1.7782401736002322,
+        "shock_minus20_month_pct": -7.6031,
+        "invested_share_at_last_rebalance": 0.3802
+      },
+      "with_regime": {
+        "worst_real_month": -11.08142185421076,
+        "mean_monthly_return_pct": 1.4708346219382047,
+        "shock_minus20_month_pct": -2.8512,
+        "invested_share_at_last_rebalance": 0.1426
+      },
+      "with_vol_target": {
+        "worst_real_month": -11.056701102500933,
+        "mean_monthly_return_pct": 1.5891210065756927,
+        "shock_minus20_month_pct": -7.6031,
+        "invested_share_at_last_rebalance": 0.3802
+      },
+      "with_disagreement": {
+        "worst_real_month": -11.056700993569734,
+        "mean_monthly_return_pct": 1.7782401736002322,
+        "shock_minus20_month_pct": -7.6031,
+        "invested_share_at_last_rebalance": 0.3802
+      },
+      "full": {
+        "worst_real_month": -11.081422167860966,
+        "mean_monthly_return_pct": 1.3234477710041157,
+        "shock_minus20_month_pct": -2.8512,
+        "invested_share_at_last_rebalance": 0.1426
+      }
+    },
+    "worst_real_month_base": {
+      "month_ending": "2026-11-30",
+      "base_return_pct": -11.0567,
+      "realized_vol_pct": 26.53
+    }
+  },
+  "safety_thresholds": [
+    {
+      "name": "perdita massima giornaliera",
+      "value_pct": 2.0,
+      "enforced_by": "ProtectionGuard.gate -> Block(daily_loss)"
+    },
+    {
+      "name": "perdita massima totale (drawdown kill switch)",
+      "value_pct": 15.0,
+      "enforced_by": "ProtectionGuard.gate -> halt(kill_switch) + breaker level 3"
+    },
+    {
+      "name": "tetto per asset",
+      "value_pct": 40.0,
+      "enforced_by": "ProtectionGuard.concentration_block -> Block(single_asset)"
+    },
+    {
+      "name": "blocco dati vecchi",
+      "value_minutes": 90,
+      "enforced_by": "data_health + ProtectionGuard.gate -> Block(data)"
+    },
+    {
+      "name": "tetto esposizione totale / leva",
+      "value_pct": 100.0,
+      "enforced_by": "ProtectionGuard.concentration_block (total_exposure, leverage)"
+    }
+  ]
+}

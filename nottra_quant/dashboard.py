@@ -1446,6 +1446,11 @@ PAGE = """<!doctype html>
     <div class="muted">Catalogo provato con un solo motore (costi 0,15%/lato, ribilancio mensile). Fuori campione: 2023-05-07 \u2192 2026-12-12. Prova precedente: 2019-01-01 \u2192 2023-05-06. Cancello scritto prima dei risultati in <code>reports/block26-gate.md</code>: batte la risk parity attuale, resta positiva a costi 0,30%/lato, non crolla nella prova. Rigenera con <code>nottra-quant lab</code>. Paper trading: nessun rendimento &egrave; promesso.</div>
     <div id="lab26">...</div>
   </section>
+<section id="confronto-motori">
+    <h2>Confronto motori (Block 29)</h2>
+    <p class="lead">Il nuovo portafoglio delle 9 strategie ammesse contro la risk parity attuale e contro lo S&amp;P 500 compra e tieni. Stesso motore, stessi costi, fuori campione. Se non batte la migliore, non si usa: il report lo dice.</p>
+    <div id="engine29">...</div>
+  </section>
 <section id="avvisi-work">
     <h2>Avvisi</h2>
     <p class=\"lead\">Gli avvisi recenti del sistema: guasti, protezioni scattate, dati non disponibili. Se qualcosa &egrave; rosso, leggi qui cosa &egrave; successo.</p>
@@ -1842,6 +1847,27 @@ async function loadLab26() {
       "<table><thead><tr><th>#</th><th>strategia</th><th>esito</th><th>Sharpe</th><th>rendimento</th><th>max drawdown</th><th>turnover</th><th>a 0,30%/lato</th><th>prova prima</th></tr></thead><tbody>" + rows + "</tbody></table>";
   } catch (err) { host.textContent = "Laboratorio non disponibile: " + err; }
 }
+async function loadEngine29() {
+  const host = document.getElementById("engine29"); if (!host) return;
+  try {
+    const rep = (await getJson("/api/block29")).body;
+    if (!rep.available) { host.textContent = rep.reason || "..."; return; }
+    const row = function (label, r) {
+      return "<tr><td>" + esc(label) + "</td><td>" + num(r.sharpe) + "</td><td>" + pct(r.total_return_pct) + "</td><td>" + pct(r.max_drawdown_pct) + "</td><td>" + num(r.turnover) + "</td></tr>";
+    };
+    const v = rep.variants || {}, rf = rep.references || {}, d = rep.declared || {}, sc = rep.scenarios || {};
+    const names = {base: "Portafoglio base", with_regime: "base + regime", with_vol_target: "base + vol target 15%", with_disagreement: "base + prudenza", full: "full"};
+    let html = "<div class='muted'>fuori campione " + esc((rep.oos || {}).start || "") + " \u2192 " + esc((rep.oos || {}).end || "") + " \u2014 adottato: " + (d.adopted ? "<span class='ok'>s\u00ec (" + esc(d.adopted_variant || "") + ")</span>" : "<span class='warn'>no — non si usa</span>") + "</div>";
+    html += "<table><thead><tr><th>motore</th><th>Sharpe</th><th>rendimento</th><th>max drawdown</th><th>turnover</th></tr></thead><tbody>";
+    html += Object.keys(names).map(function (k) { return row(names[k], v[k] || {}); }).join("");
+    html += row("Risk parity attuale", rf.risk_parity_current || {});
+    html += row("SP500 compra e tieni", rf.sp500_buy_hold || {});
+    html += "</tbody></table>";
+    const sv = (sc.variants || {}).base || {}, wr = ((sc.variants || {}).full || {});
+    html += "<div class='muted'>scenario -20% in un mese: portafoglio base " + pct(sv.shock_minus20_month_pct) + ", full " + pct(wr.shock_minus20_month_pct) + "; peggior mese reale: " + esc(((sc.worst_real_month_base || {}).month_ending) || "n.d.") + "</div>";
+    host.innerHTML = html;
+  } catch (err) { host.textContent = "Confronto motori non disponibile: " + err; }
+}
 async function loadGuardians() {
   const host = document.getElementById("guardians"); if (!host) return;
   try {
@@ -2041,7 +2067,7 @@ async function loadStrategies2() {
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function refresh() {
-  loadStrategies2(); loadLab26(); loadDataSources(); loadExchanges(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
+  loadStrategies2(); loadLab26(); loadEngine29(); loadDataSources(); loadExchanges(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -2514,6 +2540,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             elif path == "/api/lab":
                 from .strategy_lab import load_lab as _load_lab
                 self._json(200, _load_lab())
+            elif path == "/api/block29":
+                from .portfolio_engine import load_portfolio as _load_b29
+                self._json(200, _load_b29())
             elif path == "/api/guardians":
                 from .guardians import run_guardians as _run_g
                 self._json(200, _run_g())
