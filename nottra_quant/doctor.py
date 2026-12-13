@@ -15,9 +15,11 @@ import importlib
 import shutil
 import socket
 import sys
+import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +28,10 @@ DATA_DIR = ROOT / "user_data" / "data" / "coinbase"
 PAPER_DIR = ROOT / "paper"
 PORT_DEFAULT = 8787
 MIN_FREE_BYTES = 500 * 1024 * 1024
+CLOCK_LIMIT_S = 120.0
+CLOCK_SOURCE_URL = "https://www.google.com"
+FIX_CLOCK = ("Windows: w32tm /resync /force (service w32time, server "
+             "time.windows.com). A wrong clock shifts every task and tick.")
 CONTEXT_SOURCES = (
     ("Coinbase market data", "api.exchange.coinbase.com", 443),
     ("Coinbase live feed", "ws-feed.exchange.coinbase.com", 443),
@@ -169,6 +175,74 @@ def check_reachable(
     return Check(f"Network: {name}", "ok", f"{host}:{port} answered")
 
 
+def clock_offset_seconds(external_epoch: float, local_epoch: float) -> float:
+    """Signed offset in seconds: local clock minus external clock."""
+    return float(local_epoch) - float(external_epoch)
+
+
+def evaluate_clock(offset: float | None) -> Check:
+    """Pure clock verdict from a measured offset (None = not readable)."""
+    if offset is None:
+        return Check("Clock", "warn",
+                     "external time not readable (no Date header)", FIX_CLOCK)
+    detail = f"offset {offset:+.1f}s vs {CLOCK_SOURCE_URL} (limit {CLOCK_LIMIT_S:.0f}s)"
+    if abs(offset) > CLOCK_LIMIT_S:
+        return Check("Clock", "fail", detail, FIX_CLOCK)
+    return Check("Clock", "ok", detail)
+
+
+def _http_date_epoch(url: str = CLOCK_SOURCE_URL, *,
+                     opener: Callable[..., Any] = urllib.request.urlopen,
+                     timeout: float = 6.0) -> float | None:
+    """Epoch seconds from an HTTPS ``Date`` header, or None if unreadable.
+
+    A HEAD request is enough: the header carries the server time. Nothing
+    is invented when the answer has no usable Date.
+    """
+    request = urllib.request.Request(url, method="HEAD",
+                                     headers={"User-Agent": "nottra-quant-doctor"})
+    try:
+        with opener(request, timeout=timeout) as response:
+            headers = getattr(response, "headers", None) or getattr(response, "info", lambda: {})()
+            raw = None
+            for key in ("Date", "date"):
+                try:
+                    raw = headers.get(key)
+                except Exception:  # noqa: BLE001 - odd header objects in tests
+                    raw = None
+                if raw:
+                    break
+    except Exception:  # noqa: BLE001 - any network failure means unreadable
+        return None
+    if not raw:
+        return None
+    try:
+        moment = parsedate_to_datetime(str(raw))
+    except (TypeError, ValueError):
+        return None
+    if moment is None:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.timestamp()
+
+
+def check_clock(*, source_epoch: float | None = None,
+                local_epoch: float | None = None,
+                fetcher: Callable[[], float | None] | None = None) -> Check:
+    """Clock check: PC clock vs an external HTTPS Date header."""
+    if fetcher is not None:
+        external = fetcher()
+    elif source_epoch is not None:
+        external = source_epoch
+    else:
+        external = _http_date_epoch()
+    local = datetime.now(UTC).timestamp() if local_epoch is None else float(local_epoch)
+    if external is None:
+        return evaluate_clock(None)
+    return evaluate_clock(clock_offset_seconds(external, local))
+
+
 def run_checks(
     *,
     port: int = PORT_DEFAULT,
@@ -181,6 +255,7 @@ def run_checks(
         check_disk(data_dir),
         check_data_folder(data_dir),
         check_port(port),
+        check_clock(),
     ]
     for name, host, source_port in CONTEXT_SOURCES:
         checks.append(check_reachable(name, host, source_port))

@@ -4,7 +4,7 @@ Three scheduled tasks (see ``SCHEDULED_TASKS``): the daily forward task,
 the weekly Sunday task, and (Block 21) the guardians task itself,
 twice a day at 08:10 and 20:10 local.
 
-Six checks, one line each (``ok`` / ``attenzione`` / ``guasto``):
+Seven checks, one line each (``ok`` / ``attenzione`` / ``guasto``):
 
 1. Windows task ``NottraQuant-ForwardDaily``: last run result and age
    (fault if result != 0 or last run more than 26 hours ago);
@@ -15,7 +15,10 @@ Six checks, one line each (``ok`` / ``attenzione`` / ``guasto``):
    error is declared, never invented ("non disponibile");
 5. Daily cached data (Block 18 instruments): missing or older than the
    already-declared 7-day stale threshold;
-6. Disk space: free percent, fault under 1 GB free.
+6. Disk space: free percent, fault under 1 GB free;
+7. Clock (Block 23): PC clock vs an external HTTPS ``Date`` header,
+   fault over the declared 120-second limit (a wrong clock moved every
+   task on this PC by hours).
 
 ``nottra-quant guardians`` prints the lines and, when a fault is found,
 sends one ntfy alert per fault per day (dedupe register in
@@ -25,7 +28,8 @@ the Windows task ``NottraQuant-GuardiansDaily`` (08:10 and 20:10 local,
 ``scripts/register_guardians_task.ps1``), so the guardians also run by
 themselves; its own health is checked by hand with
 ``Get-ScheduledTaskInfo -TaskName NottraQuant-GuardiansDaily`` (the
-first five checks above stay the six dashboard lines).
+first five checks above stay the dashboard lines; Block 23 adds the
+clock as a seventh line).
 """
 
 from __future__ import annotations
@@ -57,13 +61,14 @@ DISK_GUASTO_BYTES = 1 * GB
 DISK_ATTENZIONE_BYTES = 2 * GB
 DATA_STALE_DAYS = 7
 NEVER_RUN_RESULTS = (267009, 267011)  # 0x41301 / 0x41303: task not yet run
+CLOCK_LIMIT_S = 120.0
 
 SCHEDULED_TASKS = (
     (DAILY_TASK, "ogni giorno alle 08:05 locali: "
      "scrive il punto giornaliero nel registro forward"),
     (WEEKLY_TASK, "domenica alle 20:00 locali: scrive il report settimanale"),
     (GUARDIANS_TASK, "ogni giorno alle 08:10 e 20:10 locali: "
-     "esegue i sei controlli e manda l'avviso se trova un guasto"),
+     "esegue i sette controlli e manda l'avviso se trova un guasto"),
 )
 
 
@@ -415,6 +420,41 @@ def check_disk(path: Path | None = None, *, usage: Any = shutil.disk_usage) -> d
     return _row("disk", "Spazio disco", "ok", proof)
 
 
+def _default_clock_offset() -> float | None:
+    """Offset seconds (local minus external), or None if unreadable.
+
+    Reads the ``Date`` header of an HTTPS HEAD request, never a value
+    invented on this machine: a wrong local clock cannot hide itself.
+    """
+    from .doctor import _http_date_epoch
+
+    external = _http_date_epoch()
+    if external is None:
+        return None
+    return datetime.now(UTC).timestamp() - external
+
+
+def check_clock(offset: float | None = None, *,
+                fetcher: Any = None) -> dict[str, Any]:
+    """Clock guardian: fault over 120 s, unreadable external time noted."""
+    value = offset
+    if value is None and fetcher is not None:
+        value = fetcher()
+    if value is None and fetcher is None:
+        value = _default_clock_offset()
+    if value is None:
+        return _row("clock", "Orologio", "attenzione",
+                    "ora esterna non disponibile (nessun header Date)",
+                    "clock_unreadable",
+                    "controlla la rete; Windows: w32tm /resync /force")
+    proof = f"scarto {value:+.1f}s rispetto all'ora esterna (limite {CLOCK_LIMIT_S:.0f}s)"
+    if abs(float(value)) > CLOCK_LIMIT_S:
+        return _row("clock", "Orologio", "guasto", proof, "clock_offset",
+                    "Windows: w32tm /resync /force (servizio w32time, "
+                    "server time.windows.com)")
+    return _row("clock", "Orologio", "ok", proof)
+
+
 def _load_alerts(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {"alerts": {}}
@@ -473,8 +513,9 @@ def run_guardians(*, now: datetime | None = None, alert: bool = False,
                   price_fetcher: Any = None, data_provider: Any = None,
                   disk_usage: Any = shutil.disk_usage, disk_path: Path | None = None,
                   sender: Any = None, alert_registry: Path = ALERT_REGISTRY,
-                  notifications_log: Path | None = None) -> dict[str, Any]:
-    """Run all six guardians. Pure read unless ``alert=True``."""
+                  notifications_log: Path | None = None,
+                  clock_fetcher: Any = None) -> dict[str, Any]:
+    """Run all seven guardians. Pure read unless ``alert=True``."""
     stamp = now or datetime.now(UTC)
     reader = task_reader or read_tasks_ps
     try:
@@ -492,6 +533,7 @@ def run_guardians(*, now: datetime | None = None, alert: bool = False,
         check_price(price_fetcher),
         check_data(data_provider, now=stamp),
         check_disk(disk_path, usage=disk_usage),
+        check_clock(fetcher=clock_fetcher),
     ]
     counts = {"ok": 0, "attenzione": 0, "guasto": 0}
     for row in rows:

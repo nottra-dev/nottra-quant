@@ -254,14 +254,15 @@ def test_run_guardians_six_rows_no_alert_by_default(tmp_path):
                                "ts": NOW.isoformat(), "errors": {}},
         data_provider=lambda _now: _instruments(),
         disk_usage=lambda _p: (200 * GB, 100 * GB, 100 * GB),
+        clock_fetcher=lambda: 0.0,
         alert_registry=tmp_path / "guardian_alerts.json",
     )
-    assert len(payload["checks"]) == 6
+    assert len(payload["checks"]) == 7
     assert payload["overall"] == "ok"
     assert payload["alerts"] == []
     assert not (tmp_path / "guardian_alerts.json").exists()
     text = render_guardians_text(payload)
-    assert "Esito finale: ok (6 ok, 0 attenzione, 0 guasto)" in text
+    assert "Esito finale: ok (7 ok, 0 attenzione, 0 guasto)" in text
 
 
 def test_run_guardians_alert_sends_ntfy_once(tmp_path):
@@ -282,6 +283,7 @@ def test_run_guardians_alert_sends_ntfy_once(tmp_path):
                                "ts": NOW.isoformat(), "errors": {}},
         data_provider=lambda _now: _instruments(),
         disk_usage=lambda _p: (200 * GB, 100 * GB, 100 * GB),
+        clock_fetcher=lambda: 0.0,
         alert_registry=registry,
         notifications_log=tmp_path / "notifications.jsonl",
         sender=sender,
