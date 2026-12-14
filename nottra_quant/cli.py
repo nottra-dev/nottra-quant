@@ -466,6 +466,25 @@ def lab26_cmd(args: argparse.Namespace) -> None:
     print(f"report: {LAB26_MD}")
 
 
+def feeds_cmd(args: argparse.Namespace) -> None:
+    """Block 43: one real read of the three public feeds, saved as proof."""
+    import json as _json
+
+    from .feeds import feeds_table_text, run_feeds, write_reports
+
+    raw = str(getattr(args, "symbols", "") or "")
+    symbols = tuple(s.strip() for s in raw.split(",") if s.strip())
+    result = run_feeds(symbols or None)
+    paths = write_reports(result)
+    if getattr(args, "json", False):
+        print(_json.dumps(result, ensure_ascii=False, indent=1, default=str))
+        return
+    print(feeds_table_text(result))
+    print()
+    print(f"esito: {result['measured_note']}")
+    print(f"scritti: {paths['json']} e {paths['md']}")
+
+
 def data_sources_cmd(args: argparse.Namespace) -> None:
     """Block 27: probe every data source with a real request."""
     from .data_sources import probe_sources
@@ -1136,6 +1155,9 @@ def main(argv: list[str] | None = None) -> None:
     lab.add_argument("--folds", type=int, default=4)
     sub.add_parser("lab", help="Block 26: strategy lab (writes reports/block26-lab.md)")
     sub.add_parser("data-sources", help="Block 27: probe data sources (Twelve Data, Finnhub, Yahoo, CoinGecko, Coinbase)")
+    feeds_p = sub.add_parser("feeds", help="Block 43: three public exchange feeds (Binance, Coinbase, Kraken), read-only, no keys")
+    feeds_p.add_argument("--symbols", default="BTC/USD,XRP/USD")
+    feeds_p.add_argument("--json", action="store_true")
     scan_p = sub.add_parser("scan", help="Block 30: scanner fatti (trend, forza, volatilità) su tutti i mercati")
     scan_p.add_argument("--top", type=int, default=10)
     scan_p.add_argument("--market", default="tutti", choices=("crypto", "azioni", "tutti"))
@@ -1264,6 +1286,8 @@ def main(argv: list[str] | None = None) -> None:
         lab26_cmd(args)
     elif args.command == "data-sources":
         data_sources_cmd(args)
+    elif args.command == "feeds":
+        feeds_cmd(args)
     elif args.command == "scan":
         scan_cmd(args)
     elif args.command == "site-build":

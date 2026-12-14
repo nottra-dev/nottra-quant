@@ -1,0 +1,23 @@
+{
+  "block": 43,
+  "date": "2026-12-14",
+  "objective": "Replace the Block 42 'non misurato con exchange reale' line with real public read-only readings from Binance, Coinbase and Kraken. No keys, no account, no order.",
+  "connectors": {
+    "binance": "GET https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT (and XRPUSDT). One file nottra_quant/feed_binance.py. Public spot ticker, no key.",
+    "coinbase": "GET https://api.coinbase.com/v2/exchange-rates?currency=USD (rates for BTC as 1/rate) and/or GET https://api.exchange.coinbase.com/products/BTC-USD/ticker. One file nottra_quant/feed_coinbase.py. Public, no key.",
+    "kraken": "GET https://api.kraken.com/0/public/Ticker?pair=XBTUSD (and XRPUSD). One file nottra_quant/feed_kraken.py. Public, no key."
+  },
+  "rules": {
+    "timeout_s": 10,
+    "retries": 1,
+    "on_http_error": "record the real HTTP code and the plain reason; never invent a price",
+    "on_timeout": "record 'timeout' with elapsed time; fall back to market",
+    "fallback": "chart and agent use the chosen exchange price when reachable; when down they return to the market price (existing Yahoo/CoinGecko/Coinbase candle chain) and write the reason in the payload header"
+  },
+  "measure": "New CLI command `feeds`: for each exchange show reachable yes/no, response time ms, price read, and gap in points and percent versus our market price for the same moment. Market reference: existing chain last close for the same symbol (Yahoo/CoinGecko/Coinbase), labelled with its source and its timestamp. Every row carries the exact reading time (ISO UTC).",
+  "symbols": ["BTC/USD", "XRP/USD"],
+  "chosen_feed": "First reachable in declared order Binance -> Coinbase -> Kraken. The chart/agent header names the chosen feed or says why it fell back to market.",
+  "pages": "/limiti feed section replaced: real table with exchange name, reachable, response time, price read, gap from market, exact reading time. The simulated 110-point example stays as the Block 42 history, clearly separated.",
+  "tests": "tests/fixtures/ holds one real saved response per exchange, fetched once from this PC and saved verbatim. Tests parse the fixtures offline only: parsing, timeout handling (fake session raising Timeout), HTTP error handling (fake 429/500), and fallback to market. No network in tests. Then ONE real `feeds` run outside tests, output pasted into reports/block43_feeds.md.",
+  "limits": "Read-only public endpoints only. No key anywhere in repo, logs, reports or pages. If an exchange blocks this PC, record the real HTTP code and continue with the others; one truly measured exchange is enough to remove the 'non misurato' line."
+}

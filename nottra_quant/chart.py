@@ -320,6 +320,12 @@ def chart_payload(symbol: str = "BTC/USD", timeframe: str = "1h", *,
         lbl = feed_label(source_raw, kind="market")
         hdr = price_header(symbol, feed_price=last_close, feed_source=source_raw, feed_kind="market", quoted_at=last_at, now=ref)
         feed_info = {"feed_id": lbl["feed_id"], "feed_kind": "market", "feed_label": lbl["feed_label"], "feed_price": last_close, "market_price": last_close, "market_label": lbl["feed_label"], "gap": hdr["gap"], "header": hdr["header"], "feed_age_s": hdr["feed_age_s"], "connected_exchange": conn}
+        # Block 43: the public exchange price wins when a feed answers;
+        # otherwise the market price stays and the reason is written.
+        from .feeds import apply_public_feed
+
+        feed_info = apply_public_feed(feed_info, symbol, last_close=last_close,
+                                      source_raw=source_raw, now=ref)
     state = (
         f"dato oltre la soglia di {threshold:.0f} min: livelli non disegnati"
         if over else session_label or "dato dentro la soglia"

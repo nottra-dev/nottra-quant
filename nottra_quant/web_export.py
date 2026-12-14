@@ -232,10 +232,36 @@ def collect_web_payloads(*, now: datetime | None = None,
         "walkforward40": walkforward40,
         "portfolio41": portfolio41,
         "block42_feed": _block42_payload(ref),
+        "block43_feeds": _block43_payload(),
         "declaration": declaration_payload(),
         "declaration39": {},
         "transparency": transparency_rows(),
         "collected_in_s": None,
+    }
+
+
+def _block43_payload() -> dict[str, Any]:
+    from .feeds import load_report
+
+    report = load_report()
+    if not report.get("available"):
+        return {"available": False,
+                "reason": report.get("reason") or "report Blocco 43 assente",
+                "rows": [], "exchanges": []}
+    return {
+        "available": True,
+        "generated_at": report.get("generated_at"),
+        "threshold_pct": report.get("threshold_pct"),
+        "exchange_order": report.get("exchange_order"),
+        "symbols": report.get("symbols"),
+        "exchanges": report.get("exchanges"),
+        "rows": report.get("rows"),
+        "chosen": report.get("chosen"),
+        "chosen_note": report.get("chosen_note"),
+        "real_exchange_measured": report.get("real_exchange_measured"),
+        "measured_note": report.get("measured_note"),
+        "not_measured": report.get("not_measured"),
+        "note": report.get("note"),
     }
 
 
@@ -314,6 +340,11 @@ def _payload_from_frame(symbol: str, timeframe: str, frame: Any, source_raw: str
         lbl = feed_label(source_raw, kind="market")
         hdr = price_header(symbol, feed_price=last_close, feed_source=source_raw, feed_kind="market", quoted_at=last_at, now=now)
         feed_info = {"feed_id": lbl["feed_id"], "feed_kind": "market", "feed_label": lbl["feed_label"], "feed_price": last_close, "market_price": last_close, "market_label": lbl["feed_label"], "gap": hdr["gap"], "header": hdr["header"], "feed_age_s": hdr["feed_age_s"], "connected_exchange": conn}
+        # Block 43: public exchange price when reachable, market + reason otherwise.
+        from .feeds import apply_public_feed
+
+        feed_info = apply_public_feed(feed_info, symbol, last_close=last_close,
+                                      source_raw=source_raw, now=now)
     return {
         "available": True,
         "symbol": symbol,

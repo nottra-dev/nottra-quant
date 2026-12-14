@@ -1491,6 +1491,44 @@ def propose_from_scanner(
                 items = news_for_asset(asset, news)
                 text_action = proposal_sentence(row, "comprare in paper")
                 explanation = build_explanation(row, items, text_action)
+                # Block 43: the public exchange price wins when a feed answers.
+                # When it is down the scanner market price stays, with the reason.
+                scanner_price = (float(row["price"])
+                                 if row.get("price") is not None else None)
+                price = scanner_price
+                feed_ctx: dict[str, Any] = {}
+                try:
+                    from .feeds import chosen_public_quote
+
+                    pub = chosen_public_quote(pair, now=stamp)
+                    if pub.get("available"):
+                        price = float(pub["price"])
+                        feed_ctx = {
+                            "feed_id": pub.get("feed_id"),
+                            "feed_kind": "broker",
+                            "feed_label": pub.get("feed_label"),
+                            "feed_exchange": pub.get("exchange"),
+                            "feed_read_at": pub.get("read_at"),
+                            "feed_source": pub.get("source"),
+                            "scanner_price_market": scanner_price,
+                            "feed_header": f"{pair} · {pub.get('feed_label')} · letto {pub.get('read_at')}",
+                        }
+                    else:
+                        feed_ctx = {
+                            "feed_id": "market:scanner",
+                            "feed_kind": "market",
+                            "feed_label": "prezzo di mercato · scanner",
+                            "fallback_reason": pub.get("reason") or "feed pubblico non disponibile",
+                            "scanner_price_market": scanner_price,
+                        }
+                except Exception as exc:  # noqa: BLE001 - declared, never invented
+                    feed_ctx = {
+                        "feed_id": "market:scanner",
+                        "feed_kind": "market",
+                        "feed_label": "prezzo di mercato · scanner",
+                        "fallback_reason": f"feed pubblico non letto ({type(exc).__name__})",
+                        "scanner_price_market": scanner_price,
+                    }
                 score = row.get("score")
                 score_text = _fmt_num_it(float(score), 4) if score is not None else "n/d"
                 proposal = Proposal(
@@ -1499,7 +1537,7 @@ def propose_from_scanner(
                     pair=pair,
                     strategy=AGENT32_STRATEGY,
                     size_pct=0.20,
-                    price=float(row["price"]) if row.get("price") is not None else None,
+                    price=price,
                     reason=f"{asset} in cima allo scanner (punteggio {score_text}): {row.get('reason_text') or ''}",
                     consensus=1,
                     consensus_needed=1,
@@ -1512,6 +1550,7 @@ def propose_from_scanner(
                         "market": row.get("market"),
                         "news_count": len(items),
                         "explanation": explanation,
+                        **feed_ctx,
                     },
                     filters=[
                         {

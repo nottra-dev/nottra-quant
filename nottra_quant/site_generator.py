@@ -684,6 +684,44 @@ def render_come_funziona() -> str:
 
 
 def render_limiti() -> str:
+    from .feeds import feeds_table_html, load_report
+
+    report = load_report()
+    if report.get("available"):
+        tried = list(report.get("exchanges") or [])
+        reached = [e for e in tried if e.get("reachable")]
+        if reached:
+            intro = (
+                f"{len(reached)} exchange su {len(tried)} hanno risposto. "
+                "Binance, Coinbase e Kraken sono pubblici: nessuna chiave, "
+                "nessun account, nessun ordine. Queste righe sono la prova: "
+                "ogni prezzo ha la sua data e ora esatta in UTC."
+            )
+        else:
+            intro = (
+                "Nessuno dei tre exchange pubblici ha risposto in questa "
+                "lettura: i codici HTTP veri stanno sotto la tabella. "
+                "Nessun prezzo è inventato."
+            )
+        feed_block = (
+            "<h3>Tre exchange pubblici, provati davvero</h3>"
+            f"<p>Lettura del {html.escape(str(report.get('generated_at') or 'non disponibile'))}. "
+            f"{intro}</p>"
+            f"{feeds_table_html(report)}"
+            "<p>Il grafico e l'agente usano il primo exchange raggiungibile, "
+            "nell'ordine dichiarato Binance → Coinbase → Kraken, con l'etichetta "
+            "del feed e lo scarto dal mercato sopra il prezzo. Se tutti sono giù, "
+            "tornano al prezzo di mercato e scrivono il motivo con il codice "
+            "HTTP vero.</p>"
+            "<p>Cosa resta non misurato: gli ordini veri, i saldi del tuo conto "
+            "e il feed del tuo broker. Per quelli serve un collegamento in sola "
+            "lettura con le tue chiavi, che questo blocco non usa.</p>"
+        )
+    else:
+        feed_block = (
+            "<h3>Tre exchange pubblici</h3>"
+            f"<p>Non misurato in questa copia: {html.escape(str(report.get('reason') or 'nessuna lettura salvata'))}.</p>"
+        )
     body = f"""
 <h1>Limiti</h1>
 <p class="lead">Cosa questo software non sa fare. Leggilo prima di credere ai numeri.</p>
@@ -704,7 +742,8 @@ def render_limiti() -> str:
 </ul>
 <h2 id="perche-il-feed-conta">Perché il feed conta</h2>
 <p class="lead">Un target preso sul feed del broker è valido su quel conto e non sul mercato. Il prezzo che vedi dice sempre da dove viene: «prezzo di mercato» quando non c'è nessun exchange collegato, oppure il nome del feed collegato, con l'età del dato.</p>
-<p>Esempio vero, dichiarato come prova simulata del Blocco 42: sul segnale dell'11 novembre lo scarto tra feed broker e mercato era di circa 110 punti sull'oro. Nella nostra prova con feed simulato dichiarato: XAU/USD mercato simulato 2640, feed broker simulato 2750, scarto +110 punti (+4,1667%). La soglia dichiarata è 0,2%: oltre quella soglia la pagina lo evidenzia e dice che i due mondi non coincidono e i risultati non sono confrontabili. Non misurato con exchange reale: nessun collegamento reale è stato misurato in questo blocco.</p>
+<p>Esempio vero, dichiarato come prova simulata del Blocco 42: sul segnale dell'11 novembre lo scarto tra feed broker e mercato era di circa 110 punti sull'oro. Nella nostra prova con feed simulato dichiarato: XAU/USD mercato simulato 2640, feed broker simulato 2750, scarto +110 punti (+4,1667%). La soglia dichiarata è 0,2%: oltre quella soglia la pagina lo evidenzia e dice che i due mondi non coincidono e i risultati non sono confrontabili. L'esempio simulato resta la storia del Blocco 42, separata dalla misura vera qui sotto.</p>
+{feed_block}
 <p>Se colleghi un exchange in sola lettura, i prezzi del grafico e dell'agente vengono da lì, non da Yahoo. Accanto al prezzo del feed vedi sempre il prezzo di mercato, lo scarto in punti o pip e la fonte di entrambi. Ogni operazione paper salva il feed usato: statistiche su feed diversi sono dichiarate come miste, mai sommate in silenzio.</p>
 <p>{LEGAL_TEXT}</p>
 """
