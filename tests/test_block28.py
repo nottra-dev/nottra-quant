@@ -50,7 +50,7 @@ def test_seven_sections_in_order_with_leads() -> None:
 
 def test_responsive_css_and_viewport() -> None:
     assert 'name="viewport"' in PAGE
-    assert "@media (max-width: 500px)" in PAGE
+    assert "@media(max-width:500px)" in PAGE  # Block 34 shared CSS (no space)
     assert "minmax(320px" in PAGE or "1fr" in PAGE
     assert "overflow-wrap: anywhere" in PAGE
 

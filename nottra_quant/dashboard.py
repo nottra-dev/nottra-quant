@@ -46,6 +46,7 @@ from . import mode as mode_mod
 from .context import context_overview
 from .costs import TIMEFRAME
 from .data import load_cached_ohlcv
+from .design_css import DASHBOARD_ONLY_CSS, SHARED_CSS
 from .events import is_extreme, measure_all
 from .files import atomic_write_json
 from .lab_config import load_lab_config
@@ -1221,101 +1222,19 @@ def live_ticks(feed: Any, limit: int = 120) -> dict[str, Any]:
 
 
 PAGE = """<!doctype html>
-<html lang="en">
+<html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nottra Quant - local dashboard</title>
+<title>nottra-quant — dashboard locale</title>
 <style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  html, body { max-width: 100%; overflow-x: hidden; }
-  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: #0d1117; color: #e6edf3; overflow-wrap: anywhere; }
-  header { padding: 18px 22px 10px; border-bottom: 1px solid #30363d; min-width: 0; }
-  h1 { margin: 0 0 6px; font-size: 20px; }
-  .banner { background: #3d2b00; color: #ffd479; border: 1px solid #7a5c00; padding: 8px 12px;
-            border-radius: 6px; font-weight: 600; display: inline-block; }
-  .mode-paper { background: #0f2b16; color: #3fb950; border: 1px solid #238636; padding: 8px 12px;
-            border-radius: 6px; font-weight: 700; display: inline-block; }
-  .mode-live { background: #3d0d0d; color: #ff7b72; border: 1px solid #b62324; padding: 8px 12px;
-            border-radius: 6px; font-weight: 700; display: inline-block; }
-  main { padding: 18px 22px 40px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  section { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 14px 16px; min-width: 0; overflow-wrap: anywhere; box-sizing: border-box; }
-  h2 { margin: 0 0 10px; font-size: 16px; color: #9ecbff; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; overflow-wrap: anywhere; }
-  th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #21262d; vertical-align: top; }
-  th { color: #8b949e; font-weight: 600; }
-  .big { font-size: 26px; font-weight: 700; }
-  .muted { color: #8b949e; font-size: 12px; }
-  .bad { color: #ff7b72; }
-  .ok { color: #3fb950; }
-  .warn { color: #d29922; }
-  button { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px;
-           padding: 8px 12px; margin: 0 8px 8px 0; cursor: pointer; font-size: 14px; }
-  button:hover { background: #30363d; }
-  button.danger { border-color: #6e2320; color: #ffa198; }
-  pre { background: #0b0f14; border: 1px solid #30363d; border-radius: 6px; padding: 10px;
-        white-space: pre-wrap; font-size: 12px; max-height: 240px; overflow: auto; }
-  ul { margin: 0; padding-left: 18px; }
-  li { margin-bottom: 8px; }
-  a { color: #9ecbff; }
-  input[type=number], input[type=password] { background: #0b0f14; color: #e6edf3;
-    border: 1px solid #30363d; border-radius: 6px; padding: 7px 10px; margin: 0 8px 8px 0; }
-  canvas { width: 100%; max-width: 100%; height: 180px; background: #0b0f14; border: 1px solid #30363d; border-radius: 6px; box-sizing: border-box; }
-  .bar { height: 14px; background: #21262d; border: 1px solid #30363d; border-radius: 6px; margin: 4px 0 10px; }
-  .bar > div { height: 100%; background: #3fb950; border-radius: 6px; }
-  .bar > div.warnbar { background: #d29922; }
-  .bar > div.badbar { background: #ff7b72; }
-  select { background: #0b0f14; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 7px 10px; margin: 0 8px 8px 0; }
-  .lead { color: #c9d1d9; font-size: 13px; margin: 0 0 8px; }
-  .cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
-  .card { background: #0b0f14; border: 1px solid #30363d; border-radius: 8px; padding: 10px 12px; }
-  .card .label { color: #c9d1d9; font-size: 12px; font-weight: 600; }
-  .card .value { font-size: 22px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
-  .card .sub { color: #c9d1d9; font-size: 12px; }
-  .topnav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; max-width: 100%; }
-  .topnav a { background: #21262d; border: 1px solid #30363d; border-radius: 6px;
-              padding: 6px 10px; color: #9ecbff; font-size: 13px; text-decoration: none; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
-  .topnav a:focus-visible, button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
-    outline: 2px solid #9ecbff; outline-offset: 2px; }
-  .field { display: block; margin: 8px 0; font-size: 13px; color: #c9d1d9; }
-  .field input, .field select { display: block; width: 100%; max-width: 420px; margin-top: 4px;
-    background: #0b0f14; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 8px 10px; }
-  .okmsg { color: #3fb950; font-weight: 700; }
-  .errmsg { color: #ff7b72; font-weight: 700; }
-  .warnbox { background: #3d2b00; color: #ffd479; border: 1px solid #7a5c00; border-radius: 6px;
-             padding: 8px 12px; margin: 10px 0; }
-  @media (max-width: 500px) {
-    main { grid-template-columns: minmax(0, 1fr) !important; padding: 10px 10px 30px; }
-    html, body { max-width: 100%; overflow-x: hidden; }
-    header { padding: 12px 12px 8px; }
-    .big { font-size: 22px; }
-    table { font-size: 12px; }
-    section { min-width: 0; overflow-wrap: anywhere; }
-    .cards { grid-template-columns: minmax(0, 1fr); }
-    .topnav a { max-width: 100%; overflow-wrap: anywhere; }
-    .card .value { font-size: 19px; }
-  }
-  .scan-wrap { overflow-x: auto; max-width: 100%; }
-  table.scan { width: 100%; }
-  table.scan th button { background: none; border: 0; color: #9ecbff; padding: 2px 0; margin: 0; font-size: inherit; font-weight: 700; cursor: pointer; text-align: left; }
-  table.scan tbody tr[data-scan-asset] { cursor: pointer; }
-  table.scan tbody tr[data-scan-asset]:hover { background: #21262d; }
-  .scan-detail td { background: #0b0f14; border-bottom: 2px solid #30363d; }
-  .scan-reason { color: #e6edf3; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
-  .agent-wrap { overflow-x: auto; max-width: 100%; }
-  .agent-detail { color: #e6edf3; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; max-width: 100%; }
-  .agent-detail h3 { margin: 10px 0 4px; font-size: 14px; }
-  .agent-detail ul { margin: 4px 0; padding-left: 18px; }
-  .agent-detail li { overflow-wrap: anywhere; }
-  .agent-actions button { margin: 2px 4px 2px 0; }
-
-  .banner, .mode-paper, .mode-live { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; } { * { transition: none !important; animation: none !important; } }
+/*CSS34*/
 </style>
 </head>
-<body>
+<body class="dash">
+<a href="#contenuto">Salta al contenuto</a>
 <header>
-  <h1>Nottra Quant - local dashboard</h1>
+  <h1>nottra-quant — dashboard locale</h1>
   <p class="banner">This system does not predict the future. All trading is simulated.</p>
   <p id="mode-banner" class="mode-paper">modalita: caricamento...</p>
   <p class="muted">127.0.0.1 only - no key - no paid service - no personal data - commands need the local token</p>
@@ -1331,7 +1250,7 @@ PAGE = """<!doctype html>
 </nav>
 
 </header>
-<main>
+<main id="contenuto">
 <section id="stato-adesso">
     <h2>Stato adesso</h2>
     <p class=\"lead\">Qui vedi subito se il sistema &egrave; in simulazione (paper) o con soldi veri (live), quanto vale il patrimonio e quanto hai perso oggi. I numeri grandi sono quelli che contano.</p>
@@ -1908,7 +1827,7 @@ async function loadScanner() {
       if (typeof va === "string" || typeof vb === "string") return String(va).localeCompare(String(vb));
       return (vb == null ? -1e18 : vb) - (va == null ? -1e18 : va);
     });
-    const th = function (label, key) { return "<th><button type='button' data-scan-sort='" + key + "'>" + label + "</button></th>"; };
+    const th = function (label, key) { const active = (sortKey === key); return "<th><button type='button' aria-sort='" + (active ? "ascending" : "none") + "' aria-label='Ordina per " + label + "' data-scan-sort='" + key + "'>" + label + "</button></th>"; };
     const f = rep.filters || {};
     let html = "<div class='muted'>scansione: " + esc(rep.generated_at || "") + " — guardati " + esc(rep.assets_seen) + ", nel punteggio " + kept.length + ", dato non aggiornato " + ((rep.stale || []).length) + "; tolti volume basso " + esc(f.removed_low_volume || 0) + ", tolti volatilità alta " + esc(f.removed_high_volatility || 0) + "; volume misurato per " + esc(f.volume_measured_count || 0) + " asset</div>";
     html += "<div class='scan-wrap'><table class='scan'><thead><tr>" + th("asset", "asset") + th("punteggio", "score") + th("trend", "above_ma200") + th("forza 1m%", "mom1_pct") + th("forza 3m%", "mom3_pct") + th("forza 12m%", "mom12_pct") + th("volatilità 20g%", "volatility_20d_pct") + th("volume rel.", "relative_volume") + th("ora dato", "data_at") + "</tr></thead><tbody>";
@@ -2556,6 +2475,8 @@ setInterval(function () { refresh(); loadMode(); loadStato(); loadStatoCards(); 
 </body>
 </html>
 """
+PAGE = PAGE.replace("/*CSS34*/", SHARED_CSS + DASHBOARD_ONLY_CSS)
+
 
 
 class DashboardHandler(BaseHTTPRequestHandler):

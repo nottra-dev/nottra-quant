@@ -19,6 +19,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from .design_css import SHARED_CSS, SITE_ONLY_CSS
+
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SCAN = ROOT / "reports" / "block31.json"
 DEFAULT_OUT = ROOT / "site"
@@ -230,38 +232,19 @@ def _rows_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
-CSS = """
-body{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:#0f141c;color:#e6edf3;line-height:1.5}
-main{max-width:1000px;margin:0 auto;padding:16px}
-a{color:#58a6ff}
-header nav{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px}
-h1{font-size:26px;margin:8px 0 4px}
-.lead{color:#9fb0c3;margin:4px 0 12px}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{padding:8px 6px;border-bottom:1px solid #263242;text-align:left;vertical-align:top}
-th button{background:none;border:0;color:#58a6ff;font:inherit;font-weight:700;cursor:pointer;padding:0}
-tbody tr[data-asset]{cursor:pointer}
-tbody tr[data-asset]:hover{background:#17202d}
-.reason{display:none;background:#17202d}
-.reason.open{display:table-row}
-.reason td{color:#e6edf3}
-.muted{color:#9fb0c3;font-size:13px}
-.legal{margin-top:24px;padding:12px;border:1px solid #263242;border-radius:8px;background:#121a26;font-size:14px}
-.state{padding:16px;border:1px solid #8a6d1f;background:#2a2110;border-radius:8px}
-.controls{display:flex;gap:12px;flex-wrap:wrap;margin:10px 0}
-input[type=search]{max-width:280px;width:100%}
-@media(max-width:640px){table{font-size:12px}h1{font-size:21px}}
-"""
+CSS = SHARED_CSS + SITE_ONLY_CSS
 
 
 SCRIPT = """
 const rows=()=>Array.from(document.querySelectorAll('tbody tr[data-asset]'));
 function setReason(open){
-  document.querySelectorAll('tr.reason').forEach(r=>r.classList.remove('open'));
-  if(open){const t=document.querySelector('tr.reason[data-for="'+open+'"]'); if(t)t.classList.add('open');}
+  document.querySelectorAll('tr.reason-row').forEach(r=>r.classList.remove('open'));
+  document.querySelectorAll('tr[data-asset]').forEach(tr=>tr.setAttribute('aria-expanded','false'));
+  if(open){const t=document.querySelector('tr.reason-row[data-for="'+open+'"]'); if(t)t.classList.add('open'); const src=document.querySelector('tr[data-asset="'+open+'"]'); if(src)src.setAttribute('aria-expanded','true');}
 }
 document.querySelectorAll('tbody tr[data-asset]').forEach(tr=>{
-  tr.addEventListener('click',()=>{const a=tr.getAttribute('data-asset'); const t=document.querySelector('tr.reason[data-for="'+a+'"]'); setReason(t&&t.classList.contains('open')?null:a);});
+  tr.addEventListener('click',()=>{const a=tr.getAttribute('data-asset'); const t=document.querySelector('tr.reason-row[data-for="'+a+'"]'); setReason(t&&t.classList.contains('open')?null:a);});
+  tr.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault(); tr.click();}});
 });
 const q=document.getElementById('q');
 if(q){q.addEventListener('input',()=>{const v=q.value.toLowerCase(); rows().forEach(tr=>{tr.style.display=tr.innerText.toLowerCase().includes(v)?'':'none';});});}
@@ -271,7 +254,7 @@ document.querySelectorAll('th button[data-sort]').forEach(btn=>{
     const key=btn.getAttribute('data-sort');
     if(sortKey===key){sortDir=-sortDir;}else{sortKey=key;sortDir=1;}
     const tbody=document.querySelector('tbody'); if(!tbody)return;
-    const list=rows().map(tr=>({tr:tr, reason:document.querySelector('tr.reason[data-for="'+tr.getAttribute('data-asset')+'"]')}));
+    const list=rows().map(tr=>({tr:tr, reason:document.querySelector('tr.reason-row[data-for="'+tr.getAttribute('data-asset')+'"]')}));
     list.sort((a,b)=>{
       const av=a.tr.getAttribute('data-'+key)||'', bv=b.tr.getAttribute('data-'+key)||'';
       const an=parseFloat(av), bn=parseFloat(bv);
@@ -297,8 +280,9 @@ def _page(title: str, body: str) -> str:
         '<html lang="it">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
         f"<title>{html.escape(title)} — nottra-quant</title>\n"
-        f"<style>{CSS}</style>\n</head>\n<body>\n<main>\n"
-        "<header><nav>"
+        f"<style>{CSS}</style>\n</head>\n<body>\n<main class=\"site-main\" id=\"contenuto\">\n"
+        "<header><h1>nottra-quant — scanner pubblico</h1><a href=\"#contenuto\">Salta al contenuto</a>"
+        '<nav class="topnav" aria-label="sezioni">'
         '<a href="index.html">Scanner</a>'
         '<a href="come-funziona.html">Come funziona</a>'
         '<a href="limiti.html">Limiti</a>'
@@ -325,15 +309,15 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
     head = "".join(
         [
             "<tr>",
-            '<th><button data-sort="asset" type="button">Mercato</button></th>',
-            '<th><button data-sort="score" type="button">Punteggio</button></th>',
-            '<th><button data-sort="trend" type="button">Trend</button></th>',
-            '<th><button data-sort="mom1" type="button">Forza 1 mese</button></th>',
-            '<th><button data-sort="mom3" type="button">Forza 3 mesi</button></th>',
-            '<th><button data-sort="mom12" type="button">Forza 12 mesi</button></th>',
-            '<th><button data-sort="vol" type="button">Volatilità 20 giorni</button></th>',
-            '<th><button data-sort="relvol" type="button">Volume relativo</button></th>',
-            '<th><button data-sort="data" type="button">Data e ora del dato</button></th>',
+            '<th><button aria-sort="none" aria-label="Ordina per mercato" data-sort="asset" type="button">Mercato</button></th>',
+            '<th><button aria-sort="none" aria-label="Ordina per punteggio" data-sort="score" type="button">Punteggio</button></th>',
+            '<th><button aria-sort="none" aria-label="Ordina per trend" data-sort="trend" type="button">Trend</button></th>',
+            '<th><button aria-sort="none" aria-label="Ordina per forza a 1 mese" data-sort="mom1" type="button">Forza 1 mese</button></th>',
+            '<th><button aria-sort="none" aria-label="Ordina per forza a 3 mesi" data-sort="mom3" type="button">Forza 3 mesi</button></th>',
+            '<th><button aria-sort="none" aria-label="Ordina per forza a 12 mesi" data-sort="mom12" type="button">Forza 12 mesi</button></th>',
+            '<th><button aria-sort="none" aria-label="Ordina per volatilità 20 giorni" data-sort="vol" type="button">Volatilità 20 giorni</button></th>',
+            '<th><button aria-sort="none" aria-label="Ordina per volume relativo" data-sort="relvol" type="button">Volume relativo</button></th>',
+            '<th><button aria-sort="none" aria-label="Ordina per data e ora del dato" data-sort="data" type="button">Data e ora del dato</button></th>',
             "</tr>",
         ]
     )
@@ -346,12 +330,12 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
         if row["note"]:
             reason = f"{row['note']}. {reason}" if row["reason_text"] else row["note"]
         body_rows.append(
-            "<tr data-asset=\"{a}\" data-score=\"{s}\" data-trend=\"{t}\" data-mom1=\"{m1}\" "
+            "<tr tabindex=\"0\" role=\"button\" aria-expanded=\"false\" aria-controls=\"reason-{key}\" data-asset=\"{a}\" data-score=\"{s}\" data-trend=\"{t}\" data-mom1=\"{m1}\" "
             "data-mom3=\"{m3}\" data-mom12=\"{m12}\" data-vol=\"{v}\" data-relvol=\"{r}\" data-data=\"{d}\">"
             "<td><strong>{a}</strong><br><span class=\"muted\">{n}</span></td>"
-            "<td>{s}</td><td>{t}</td><td>{m1}</td><td>{m3}</td><td>{m12}</td><td>{v}</td><td>{r}</td>"
+            "<td class=\"n\">{s}</td><td>{t}</td><td class=\"n\">{m1}</td><td class=\"n\">{m3}</td><td class=\"n\">{m12}</td><td class=\"n\">{v}</td><td class=\"n\">{r}</td>"
             "<td>{d}</td></tr>"
-            "<tr class=\"reason\" data-for=\"{key}\"><td colspan=\"9\">{reason}</td></tr>".format(
+            "<tr class=\"reason-row\" id=\"reason-{key}\" data-for=\"{key}\"><td colspan=\"9\">{reason}</td></tr>".format(
                 a=html.escape(row["asset"]),
                 s=_fmt_score(row["score"]),
                 t=html.escape(trend),
@@ -374,7 +358,7 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
         f"Ultimo dato in tabella: {html.escape(newest)}. "
         "I dati sono giornalieri: l'ora è l'inizio della seduta.</p>"
         '<div class="controls"><label>Cerca <input id="q" type="search" placeholder="simbolo, es. BTC"></label></div>'
-        f"<table><thead>{head}</thead><tbody>{''.join(body_rows)}</tbody></table>"
+        f"<div class=\"table-wrap\"><table class=\"site-scan\"><thead>{head}</thead><tbody>{''.join(body_rows)}</tbody></table></div>"
         f"<script>{SCRIPT}</script>"
     )
     return _page("Scanner", body)

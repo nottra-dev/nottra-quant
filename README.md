@@ -306,6 +306,18 @@ Published 2026-12-13 as separate Vercel project `site`
 untouched. Page weight 14,051 bytes. See docs/site.md and
 reports/block33.md.
 
+Block 34 one design system: `nottra_quant/design_css.py` holds one
+shared CSS file for the public site and the local dashboard, so both
+look like the same work tool. Tokens, forbidden rules and measured
+numbers live in `docs/design-system.md`: dark palette with one accent
+`#58a6ff`, five type sizes, tabular numbers right-aligned, spacing
+base 4 px, two fonts weights only, no external font, no decorative
+gradient, no emoji in the UI, no shadow. Measured in Edge: every
+normal text contrast above 4.5:1 (lowest real text 6.09:1), zero
+horizontal overflow at 320/768/1440 px and 200% zoom on both pages,
+site weight 42,150 bytes total. Real screenshots:
+`docs/design-site.png`, `docs/design-dashboard.png`.
+
 ## Measured numbers at a glance (2026-12-12, costs included)
 
 | Study | Result |
