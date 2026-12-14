@@ -775,12 +775,145 @@ def register_diagnosis(db_path: Path | None = None) -> dict[str, Any]:
         "avg_win": round(_st.mean(wins), 4) if wins else None,
         "avg_loss": round(-_st.mean(losses), 4) if losses else None,
         "notes": fees_note,
+        "held_longer": _held_longer_check(rows, now=None),
         "would_win_if_held_longer": (
-            "non misurato: la cache 1m locale si ferma prima delle chiusure "
-            "del registro; nessun prezzo dopo l'uscita viene inventato"
+            "vedi held_longer"
         ),
         "label": "Diagnosi fase 1 (Blocco 38): numeri misurati sul registro paper vero.",
     }
+
+
+
+def _held_longer_check(rows: list[dict[str, Any]], *, now: datetime | None = None) -> dict[str, Any]:
+    """Block 39: losses that would have won if held longer, measured.
+
+    Rule declared in reports/block39_declaration.json: a closed loss
+    counts only if, after its real close, the price reaches break-even
+    (open price grossed up by the real round-trip fee, 0.15% per side
+    on the register) before it first falls 1% below the close, inside
+    5 trading days. Granularity: 1d candles. The local 1m cache ends
+    2026-12-09 and the local 1h cache ends 2026-06-01, both before the
+    register closes (2026-12-10..12), so the Yahoo BTC-USD daily series
+    from the existing chart chain is used and the granularity is said.
+    Same-candle touches count as NOT a win (conservative order).
+    """
+    losses = [r for r in rows
+              if r.get("outcome") == "chiusura in perdita"
+              and r.get("close_date") and r.get("open_rate") and r.get("close_rate")]
+    base: dict[str, Any] = {
+        "losses_checked": len(losses),
+        "would_win": None,
+        "would_win_pct": None,
+        "granularity": "1d",
+        "window_trading_days": 5,
+        "down_first_pct": 1.0,
+        "source": "",
+        "rule": (
+            "vincente se dopo la chiusura vera il prezzo tocca il pareggio "
+            "(ingresso maggiorato del costo vero di giro 0,30%) prima di "
+            "scendere del 1% sotto la chiusura, entro 5 sedute; stessa "
+            "candela = non vincente (ordine conservativo)"
+        ),
+    }
+    if not losses:
+        base["note"] = "nessuna perdita chiusa da controllare"
+        return base
+    try:
+        frame: pd.DataFrame | None = None
+        source_raw = ""
+        # The Yahoo chart API has no BTC/USD symbol key ("BTC-USD" is
+        # Yahoo's own). The local 1d cache ends 2026-06-01, before the
+        # register closes, so the Yahoo daily series is fetched here
+        # with the declared ticker and the granularity is said.
+        local = _coinbase_cache("BTC/USD", "1d")
+        if len(local):
+            frame = local
+            source_raw = "coinbase"
+        else:
+            raise ValueError("cache giornaliera locale vuota")
+    except Exception:  # noqa: BLE001 - fall through to Yahoo, never invent
+        frame = None
+    try:
+        if frame is None or frame["date"].max() < datetime(2026, 12, 10, tzinfo=UTC):
+            import requests
+
+            end = datetime.now(UTC)
+            start = end - timedelta(days=60)
+            url = (
+                "https://query1.finance.yahoo.com/v8/finance/chart/BTC-USD"
+                f"?period1={int(start.timestamp())}&period2={int(end.timestamp())}&interval=1d"
+            )
+            resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (nottra-quant chart)"}, timeout=20)
+            resp.raise_for_status()
+            result = (resp.json().get("chart") or {}).get("result") or []
+            if not result:
+                raise ValueError("yahoo senza risultato")
+            block_y = result[0]
+            quote_y = (((block_y.get("indicators") or {}).get("quote") or [{}])[0])
+            frame = pd.DataFrame({
+                "date": pd.to_datetime(block_y.get("timestamp") or [], unit="s", utc=True),
+                "open": quote_y.get("open") or [],
+                "high": quote_y.get("high") or [],
+                "low": quote_y.get("low") or [],
+                "close": quote_y.get("close") or [],
+                "volume": quote_y.get("volume") or [],
+            })
+            source_raw = "yahoo"
+    except Exception as exc:  # noqa: BLE001 - declared, never invented
+        base["source"] = "non disponibile"
+        base["note"] = f"non misurato: serie giornaliera non disponibile ({type(exc).__name__})"
+        return base
+    if frame is None or len(frame) == 0:
+        base["source"] = "non disponibile"
+        base["note"] = "non misurato: serie giornaliera vuota"
+        return base
+    base["source"] = source_label(source_raw)
+    frame = _norm_frame(frame)
+    frame["date"] = pd.to_datetime(frame["date"], utc=True)
+    would = 0
+    checked = 0
+    for r in losses:
+        closed = _parse_ts(r.get("close_date"))
+        if closed is None:
+            continue
+        day = closed.normalize()
+        win = frame[(frame["date"] > day) & (frame["date"] <= day + pd.Timedelta(days=5))]
+        if win.empty:
+            continue
+        checked += 1
+        open_rate = float(r["open_rate"])
+        close_rate = float(r["close_rate"])
+        # register fees: 0.15% per side (fee_open = fee_close = 0.0015)
+        breakeven = open_rate * 1.0015 / (1.0 - 0.0015)
+        down_level = close_rate * (1.0 - 0.01)
+        hit_be_first = None
+        hit_down_first = None
+        for _, candle in win.iterrows():
+            hi, lo = float(candle["high"]), float(candle["low"])
+            be_here = hi >= breakeven
+            down_here = lo <= down_level
+            if be_here and down_here:
+                hit_be_first = hit_be_first or "same"
+                hit_down_first = hit_down_first or "same"
+                break
+            if be_here and hit_be_first is None:
+                hit_be_first = str(candle["date"])
+            if down_here and hit_down_first is None:
+                hit_down_first = str(candle["date"])
+            if hit_be_first and hit_down_first:
+                break
+        if hit_be_first not in (None, "same") and (
+            hit_down_first is None or hit_be_first < hit_down_first
+        ):
+            would += 1
+    base["checked_with_data"] = checked
+    base["would_win"] = would
+    base["would_win_pct"] = round(would * 100.0 / checked, 2) if checked else None
+    base["note"] = (
+        f"{would} perdite su {checked} controllate sarebbero diventate "
+        f"vincenti restando aperte più a lungo (granularità 1d, fonte {base['source']})"
+    )
+    return base
 
 
 def results_register(db_path: Path | None = None, *, expired_days: int = 30,

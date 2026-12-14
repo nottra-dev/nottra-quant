@@ -1,0 +1,114 @@
+{
+ "block": 39,
+ "declared_before_grid": true,
+ "question": "Does a partial exit (half at the first target, the rest trailing or at a second target) raise the average win without losing the win rate, and is the expectancy still positive on the never-seen period?",
+ "entry_rule": "next candle open after the signal candle; never the signal close",
+ "signal": "lab_trend_entry (EMA12>EMA50, close>EMA50, ADX>=20, RSI<70), same as Block 38; Yahoo returns volume 0 for EUR/USD, GBP/USD, USD/JPY (spot FX has no exchange volume), so for those three symbols only the volume>0 condition is dropped and declared; for BTC/USD, XAU/USD, SPY, QQQ, GLD the volume condition stays",
+ "periods": {
+  "selection": "2019-01-01..2023-12-31",
+  "verification": "2024-01-01..2026-06-01 (never seen in the grid)"
+ },
+ "phases": {
+  "min_hold_candles": 3,
+  "cooldown_candles": 5,
+  "no_reenter_same_signal_candles": 24
+ },
+ "scaling_rule": {
+  "first_fraction": 0.5,
+  "first_target_atr": "same grid as Block 38",
+  "second_target_atr": "twice the first target distance",
+  "runner_stop": "after the first target is hit, the runner stop moves to the entry price (break-even) minus the round-trip cost, so it cannot close below break-even before costs",
+  "trailing_after_first": "the runner stop follows the highest high since entry, keeping the same distance as the initial stop, but never below break-even",
+  "before_first_target": "full position, initial stop fixed",
+  "ambiguity": "stop before target inside one candle (conservative)"
+ },
+ "costs_declared": {
+  "BTC/USD": {
+   "round_trip_pct": 0.3,
+   "per_side_pct": 0.15,
+   "fee_pct_per_side": 0.1,
+   "slippage_pct_per_side": 0.05,
+   "source": "Block 38 costs.ALL_IN_FEE (Coinbase paper assumption)"
+  },
+  "EUR/USD": {
+   "round_trip_pct": 0.02,
+   "per_side_pct": 0.01,
+   "fee_pct_per_side": 0.008,
+   "slippage_pct_per_side": 0.002,
+   "source": "declared assumption for a retail FX spot account (spread about 1 pip on EURUSD at 1.08 = 0.009%); no live quote is used, the number is an assumption, not a measurement"
+  },
+  "GBP/USD": {
+   "round_trip_pct": 0.03,
+   "per_side_pct": 0.015,
+   "fee_pct_per_side": 0.012,
+   "slippage_pct_per_side": 0.003,
+   "source": "declared assumption for a retail FX spot account (spread about 1.5 pips on GBPUSD at 1.27 = 0.012%); assumption, not a measurement"
+  },
+  "USD/JPY": {
+   "round_trip_pct": 0.02,
+   "per_side_pct": 0.01,
+   "fee_pct_per_side": 0.008,
+   "slippage_pct_per_side": 0.002,
+   "source": "declared assumption for a retail FX spot account (spread about 1 pip on USDJPY at 150 = 0.007%); assumption, not a measurement"
+  },
+  "XAU/USD": {
+   "round_trip_pct": 0.04,
+   "per_side_pct": 0.02,
+   "fee_pct_per_side": 0.015,
+   "slippage_pct_per_side": 0.005,
+   "source": "declared assumption for a retail gold CFD/spot account (spread about 30 cents on 2400 = 0.0125% plus commission); assumption, not a measurement"
+  },
+  "SPY": {
+   "round_trip_pct": 0.03,
+   "per_side_pct": 0.015,
+   "fee_pct_per_side": 0.01,
+   "slippage_pct_per_side": 0.005,
+   "source": "declared assumption for a US ETF account (1 cent spread on about 600 = 0.0017% plus commission and slippage); assumption, not a measurement"
+  },
+  "QQQ": {
+   "round_trip_pct": 0.03,
+   "per_side_pct": 0.015,
+   "fee_pct_per_side": 0.01,
+   "slippage_pct_per_side": 0.005,
+   "source": "declared assumption for a US ETF account; assumption, not a measurement"
+  },
+  "GLD": {
+   "round_trip_pct": 0.03,
+   "per_side_pct": 0.015,
+   "fee_pct_per_side": 0.01,
+   "slippage_pct_per_side": 0.005,
+   "source": "declared assumption for a US ETF account; assumption, not a measurement"
+  }
+ },
+ "data": {
+  "BTC/USD": "user_data/data/coinbase/BTC_USD-1d.feather (Coinbase cache in house)",
+  "EUR/USD": "Yahoo Finance chart API EURUSD=X daily OHLCV (no key), fetched for this block",
+  "GBP/USD": "Yahoo Finance chart API GBPUSD=X daily OHLCV (no key), fetched for this block",
+  "USD/JPY": "Yahoo Finance chart API USDJPY=X daily OHLCV (no key), fetched for this block",
+  "XAU/USD": "Yahoo Finance chart API GC=F daily OHLCV (no key), fetched for this block",
+  "SPY": "Yahoo Finance chart API SPY daily OHLCV (no key), fetched for this block",
+  "QQQ": "Yahoo Finance chart API QQQ daily OHLCV (no key), fetched for this block",
+  "GLD": "Yahoo Finance chart API GLD daily OHLCV (no key), fetched for this block"
+ },
+ "comparison": "before/after on the same selection and verification periods, same grid as Block 38 (target {0.25,0.5,0.75,1.0,1.5} x stop {0.5,0.75,1.0,1.5,2.0} ATR)",
+ "decision_rule": "the winner is the configuration whose verification expectancy stays positive; win rate alone never wins. If no configuration keeps a positive verification expectancy, that is written as the result.",
+ "held_loser_check": {
+  "register": "paper/trades.sqlite, 39 closed losses",
+  "rule": "a loss counts as would-have-won only if, after its real close, the price reaches the break-even level (open price grossed up by the real round-trip fee 0.30%) before it first falls 1% below the close price, inside the declared window of 5 trading days",
+  "granularity": "1d candles from Yahoo BTC-USD (the local 1m cache ends 2026-12-09 and the local 1h cache ends 2026-06-01, both before the register closes of 2026-12-10..12; the 1d granularity is declared because the register holds are minutes and the check is daily direction, not minute path)"
+ },
+ "targets_declared": {
+  "win_rate_pct": 85.0,
+  "win_loss_ratio_min": 0.76,
+  "expectancy_positive": true
+ },
+ "metrics": [
+  "n",
+  "win_rate_pct",
+  "avg_win_pct",
+  "avg_loss_pct",
+  "win_loss_ratio",
+  "expectancy_pct",
+  "max_drawdown_pct"
+ ]
+}

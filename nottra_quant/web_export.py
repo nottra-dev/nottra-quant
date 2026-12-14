@@ -148,6 +148,28 @@ def collect_web_payloads(*, now: datetime | None = None,
         except (OSError, ValueError):
             config_study = {"available": False,
                             "reason": "report di configurazione illeggibile"}
+
+    from .scaling_search import REPORT_JSON as SCALING_JSON
+
+    scaling_study: dict[str, Any] = {"available": False,
+                                     "reason": "studio uscita a pezzi non eseguito"}
+    if SCALING_JSON.exists():
+        try:
+            import json as _json2
+            raw39 = _json2.loads(SCALING_JSON.read_text(encoding="utf-8"))
+            scaling_study = {
+                "available": True,
+                "selection_period": raw39.get("selection_period"),
+                "verification_period": raw39.get("verification_period"),
+                "scaling_rule": raw39.get("scaling_rule"),
+                "per_symbol": raw39.get("per_symbol"),
+                "objective_85_reached": raw39.get("objective_85_reached"),
+                "objective_85_reached_before": raw39.get("objective_85_reached_before"),
+                "note": raw39.get("note"),
+            }
+        except (OSError, ValueError):
+            scaling_study = {"available": False,
+                             "reason": "report uscita a pezzi illeggibile"}
     return {
         "generated_at": ref.isoformat(),
         "readonly": True,
@@ -157,7 +179,9 @@ def collect_web_payloads(*, now: datetime | None = None,
         "results": results_register(now=ref),
         "diagnosis": register_diagnosis(),
         "config_study": config_study,
+        "scaling_study": scaling_study,
         "declaration": declaration_payload(),
+        "declaration39": {},
         "transparency": transparency_rows(),
         "collected_in_s": None,
     }

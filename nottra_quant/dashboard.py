@@ -2625,6 +2625,37 @@ async function loadResults() {
           "</td><td class='num'>" + (r.pnl_abs == null ? NA : num(r.pnl_abs)) + "</td><td>" + esc(r.exit_reason) +
           "</td><td>" + esc(r.close_date || NA) + "</td></tr>";
       }).join("") + "</tbody></table>";
+    const diag = rep.diagnosis || {};
+    if (diag.available) {
+      const held = diag.held_longer || {};
+      html += "<div class='cards'>" +
+        row("Operazioni al giorno (media)", diag.avg_per_day) +
+        row("Durata mediana in posizione (min)", diag.hold_minutes_median) +
+        row("Rientri entro 5 min", String(diag.reentry_under_5min) + "/" + String(diag.gaps_measured)) +
+        row("Costo giro vs movimento mediano (x)", diag.cost_share_of_move) +
+        row("Perdite che sarebbero vincenti da aperte piu a lungo", held.would_win == null ? NA : String(held.would_win) + "/" + String(held.checked_with_data) + " (" + String(held.granularity) + ", " + String(held.source || "") + ")") +
+        "</div>";
+    }
+    const sc = rep.scaling_study || {};
+    if (sc.available && sc.per_symbol) {
+      const reached = sc.objective_85_reached;
+      html += "<p class='muted'><strong>Obiettivo 85% (verifica BTC, dopo uscita a pezzi): " +
+        (reached ? "raggiunto" : "NON raggiunto") + "</strong></p>";
+      const cell = function (r, k) { return (!r || r[k] == null) ? NA : r[k]; };
+      const lines = Object.keys(sc.per_symbol).map(function (sym) {
+        const e = sc.per_symbol[sym];
+        if (!e.available) return "<tr><td>" + esc(sym) + "</td><td>" + esc(e.round_trip_pct) + "%</td><td colspan='7'>non misurato: " + esc(e.reason || "") + "</td></tr>";
+        return ["before", "after"].map(function (when) {
+          const b = e[when] || {}; const sel = b.best_selection || {}; const ver = b.best_verification || {};
+          return "<tr><td>" + esc(sym) + "</td><td>" + esc(e.round_trip_pct) + "%</td><td>" + (when === "after" ? "dopo" : "prima") +
+            "</td><td>" + esc(cell(sel, "n")) + " opr., vincenti " + esc(cell(sel, "win_rate_pct")) + "%, atteso " + esc(cell(sel, "expectancy_pct")) + "%</td>" +
+            "<td>" + esc(cell(ver, "n")) + " opr., vincenti " + esc(cell(ver, "win_rate_pct")) + "%</td>" +
+            "<td>" + esc(cell(ver, "avg_win_pct")) + "%</td><td>" + esc(cell(ver, "avg_loss_pct")) + "%</td>" +
+            "<td>" + esc(cell(ver, "win_loss_ratio")) + "</td><td>" + esc(cell(ver, "expectancy_pct")) + "%</td></tr>";
+        }).join("");
+      }).join("");
+      html += "<table><thead><tr><th>Simbolo</th><th>Costo giro</th><th>Fase</th><th>Scelta</th><th>Verifica vincenti</th><th>Guad. medio ver.</th><th>Perd. media ver.</th><th>Rapporto</th><th>Atteso ver.</th></tr></thead><tbody>" + lines + "</tbody></table>";
+    }
     host.innerHTML = html;
   } catch (err) { host.textContent = "Registro " + NA + ": " + err; }
 }
@@ -3225,8 +3256,28 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 _day = (query.get("day") or [None])[0]
                 self._json(200, _replay(_sym, day=_day))
             elif path == "/api/results-register":
+                from .chart import register_diagnosis as _diag
                 from .chart import results_register as _reg
-                self._json(200, _reg())
+                payload_reg = dict(_reg())
+                payload_reg["diagnosis"] = _diag()
+                try:
+                    import json as _json39
+
+                    from .scaling_search import REPORT_JSON as _S39
+                    if _S39.exists():
+                        _raw39 = _json39.loads(_S39.read_text(encoding="utf-8"))
+                        payload_reg["scaling_study"] = {
+                            "available": True,
+                            "per_symbol": _raw39.get("per_symbol"),
+                            "objective_85_reached": _raw39.get("objective_85_reached"),
+                            "verification_period": _raw39.get("verification_period"),
+                            "selection_period": _raw39.get("selection_period"),
+                        }
+                    else:
+                        payload_reg["scaling_study"] = {"available": False}
+                except (OSError, ValueError):
+                    payload_reg["scaling_study"] = {"available": False}
+                self._json(200, payload_reg)
             elif path == "/api/costs":
                 from .transparency import portfolio_costs as _costs
 

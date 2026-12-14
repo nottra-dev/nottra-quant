@@ -759,6 +759,18 @@ def render_grafico(web: dict[str, Any] | None, *, now: datetime | None = None) -
     return _page("Grafico", body)
 
 
+
+def _held_text(diag: dict[str, Any]) -> str:
+    held = diag.get("held_longer") or {}
+    if held.get("would_win") is not None:
+        return (
+            f"{held.get('would_win')} su {held.get('checked_with_data')} perdite controllate "
+            f"({held.get('would_win_pct')}%, granularità {held.get('granularity')}, "
+            f"fonte {held.get('source')})"
+        )
+    return str(diag.get("would_win_if_held_longer") or "non misurato")
+
+
 def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None) -> str:
     stamp = now or datetime.now(UTC)
     res = (web or {}).get("results") or {}
@@ -816,7 +828,7 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
                 f'<div class="card"><p class="label">Costo di andata e ritorno</p><p class="value">{html.escape(str(diag.get("round_trip_cost_bps")))} punti base</p><p class="sub">movimento medio {html.escape(str(diag.get("avg_move_bps")))} punti base: il costo è {html.escape(str(diag.get("cost_share_of_move")))} volte il movimento mediano</p></div>',
             ])
             + "</div>"
-            f'<p class="muted">Perdite che sarebbero diventate vincenti tenendo la posizione più a lungo: {html.escape(str(diag.get("would_win_if_held_longer")))}.</p>'
+            f'<p class="muted">Perdite che sarebbero diventate vincenti restando aperte più a lungo: {html.escape(_held_text(diag))}.</p>'
             "</section>"
         )
 
@@ -847,6 +859,71 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
                 "<table><thead><tr><th>Capitale di partenza</th><th>Soldi in mano dopo 100 operazioni</th></tr></thead>"
                 f"<tbody>{rows_e}</tbody></table></section>"
             )
+
+    scaling = (web or {}).get("scaling_study") or {}
+    if scaling.get("available"):
+        def _fmt_cell(rowd: dict[str, Any] | None, key: str) -> str:
+            if not rowd:
+                return "n/d"
+            v = rowd.get(key)
+            return "n/d" if v is None else str(v)
+
+        rows39 = []
+        for sym, ent in (scaling.get("per_symbol") or {}).items():
+            if not ent.get("available"):
+                rows39.append(
+                    f"<tr><td>{html.escape(sym)}</td><td>{html.escape(str(ent.get('round_trip_pct')))}%</td>"
+                    "<td>non misurato</td><td colspan=\"6\">"
+                    f"{html.escape(str(ent.get('reason') or 'dati non disponibili'))}</td></tr>"
+                )
+                continue
+            for when, label in (("before", "prima"), ("after", "dopo")):
+                blk = ent.get(when) or {}
+                sel = blk.get("best_selection") or {}
+                ver = blk.get("best_verification") or {}
+                rows39.append(
+                    f"<tr><td>{html.escape(sym)}</td><td>{html.escape(str(ent.get('round_trip_pct')))}%</td>"
+                    f"<td>{label}</td>"
+                    f"<td>{html.escape(str(sel.get('n')))} opr. scelta, vincenti {html.escape(_fmt_cell(sel, 'win_rate_pct'))}%, atteso {html.escape(_fmt_cell(sel, 'expectancy_pct'))}%</td>"
+                    f"<td>{html.escape(str(ver.get('n')))} opr. verifica, vincenti {html.escape(_fmt_cell(ver, 'win_rate_pct'))}%</td>"
+                    f"<td>guadagno medio {html.escape(_fmt_cell(ver, 'avg_win_pct'))}%</td>"
+                    f"<td>perdita media {html.escape(_fmt_cell(ver, 'avg_loss_pct'))}%</td>"
+                    f"<td>rapporto {html.escape(_fmt_cell(ver, 'win_loss_ratio'))}</td>"
+                    f"<td>atteso {html.escape(_fmt_cell(ver, 'expectancy_pct'))}%</td></tr>"
+                )
+        reached = scaling.get("objective_85_reached")
+        reached_text = "raggiunto" if reached else "NON raggiunto"
+        btc_after = ((scaling.get("per_symbol") or {}).get("BTC/USD") or {}).get("after") or {}
+        euro39 = btc_after.get("euro_table_verification") or []
+        euro39_html = ""
+        if euro39:
+            cells = "".join(
+                f"<tr><td>{html.escape(str(r.get('balance_eur')))} €</td>"
+                f'<td class="n">{html.escape(str(r.get("left_eur")))} €</td></tr>'
+                for r in euro39
+            )
+            euro39_html = (
+                "<h3>Il conto in euro (Blocco 39, BTC dopo uscita a pezzi)</h3>"
+                "<p class=\"lead\">Rischio 1% per operazione, 100 operazioni, con le operazioni di "
+                "verifica ripetute in ordine. Simulazione paper: non è una promessa.</p>"
+                "<table><thead><tr><th>Capitale di partenza</th><th>Soldi in mano dopo 100 operazioni</th></tr></thead>"
+                f"<tbody>{cells}</tbody></table>"
+            )
+        body.append(
+            "<section><h2>Uscita a pezzi per simbolo (Blocco 39): certificato paper, non un consiglio</h2>"
+            "<p class=\"lead\">Metà posizione al primo target, il resto con stop in trailing dal "
+            "pareggio o al secondo target (doppia distanza). Prima e dopo sullo stesso periodo di "
+            "scelta e sullo stesso periodo di verifica mai visto. Il vincitore è scelto per atteso "
+            "positivo fuori campione, mai per il solo win rate alto in prova: un win rate alto con "
+            "atteso negativo non è una vittoria.</p>"
+            "<table><thead><tr><th>Simbolo</th><th>Costo di giro usato</th><th>Fase</th>"
+            "<th>Scelta</th><th>Verifica: vincenti</th><th>Guadagno medio verifica</th>"
+            "<th>Perdita media verifica</th><th>Rapporto verifica</th><th>Atteso verifica</th></tr></thead>"
+            f"<tbody>{''.join(rows39)}</tbody></table>"
+            f'<p class="muted">Obiettivo dichiarato (85% vincenti, rapporto almeno 0,76, atteso positivo) sulla verifica BTC dopo uscita a pezzi: <strong>{reached_text}</strong>. I costi FX ed ETF sono ipotesi dichiarate nel report, non misure di mercato. I numeri veri sono sopra, scritti come sono.</p>'
+            f"{euro39_html}"
+            "</section>"
+        )
 
     rows = res.get("rows") or []
     head = "".join(
