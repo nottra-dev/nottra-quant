@@ -1,0 +1,90 @@
+{
+ "block": 40,
+ "declared_before_grid": true,
+ "question": "Do the good Block 39 results (gold and GLD at 86.67% on 15 trades and 84.62% on 13 trades in verification) hold on at least 100 out-of-sample trades per symbol, across rolling folds, and do longer exits beat the current exit?",
+ "entry_rule": "next candle open after the signal candle; never the signal close",
+ "signal": "lab_trend_entry (EMA12>EMA50, close>EMA50, ADX>=20, RSI<70); volume>0 dropped only for EUR/USD, GBP/USD, USD/JPY (spot FX has no exchange volume), declared in Block 39",
+ "data": {
+  "BTC/USD": "Yahoo Finance chart API BTC-USD daily OHLCV 2015-01-01..2026-12-14 (4366 candles), fetched for this block; house Coinbase cache (2019..2026-06-01) kept only as cross-check",
+  "EUR/USD": "Yahoo Finance chart API EURUSD=X daily OHLCV 2015-01-01..2026-12-14 (3110 candles)",
+  "GBP/USD": "Yahoo Finance chart API GBPUSD=X daily OHLCV 2015-01-01..2026-12-14 (3110 candles)",
+  "USD/JPY": "Yahoo Finance chart API USDJPY=X daily OHLCV 2015-01-01..2026-12-14 (3110 candles)",
+  "XAU/USD": "Yahoo Finance chart API GC=F daily OHLCV 2015-01-02..2026-12-14 (3005 candles)",
+  "SPY": "Yahoo Finance chart API SPY daily OHLCV 2015-01-02..2026-12-14 (3005 candles)",
+  "QQQ": "Yahoo Finance chart API QQQ daily OHLCV 2015-01-02..2026-12-14 (3005 candles)",
+  "GLD": "Yahoo Finance chart API GLD daily OHLCV 2015-01-02..2026-12-14 (3005 candles)"
+ },
+ "costs_round_trip_pct": {
+  "BTC/USD": 0.3,
+  "EUR/USD": 0.02,
+  "GBP/USD": 0.03,
+  "USD/JPY": 0.02,
+  "XAU/USD": 0.04,
+  "SPY": 0.03,
+  "QQQ": 0.03,
+  "GLD": 0.03
+ },
+ "cost_note": "same declared assumptions as Block 39 (fee_pct_per_side + slippage_pct_per_side in scaling_search.SYMBOLS_COSTS); assumptions, not market measures, except BTC (Block 38 paper assumption)",
+ "big_verification": {
+  "rule": "verification on the long series from 2019-01-01 with the Block 39 scaled-exit winner per symbol, one position at a time, min hold 3 candles, cooldown 5 candles, no-reenter-same-signal 5 candles (Block 39 used 24; measured fact: with 24 the 2019-2026 slice holds only 25-47 trades per symbol, so a 100-trade out-of-sample check is impossible at that setting and the smaller setting is declared here, before the block40 grid). The out-of-sample part is 2024-01-01..end; trades before 2024 are marked in-period for the winner choice made in Block 39. Every symbol reports its real trade count; fewer than 100 trades is written as not enough.",
+  "minimum_trades_target": 100,
+  "phases": {
+   "min_hold_candles": 3,
+   "cooldown_candles": 5,
+   "no_reenter_candles": 5
+  }
+ },
+ "walk_forward": {
+  "folds": 6,
+  "rule": "rolling: choose on fold k with the Block 39 selection rule (positive expectancy required, closest to 85%/0.76), verify on fold k+1 with the scaled exit; the window then rolls one fold forward. Fold boundaries are calendar years of equal length covering the long series; the full per-fold table and the aggregate are reported."
+ },
+ "exit_variants": {
+  "current": "Block 39 scaled exit: half at first target, runner trails from break-even (entry + round-trip cost) or closes at twice the first-target distance",
+  "trailing_no_target": "full position, no fixed target; stop trails the highest high with the initial stop distance; cost edge gate still applies at entry",
+  "target_15_atr": "full position, single target at 1.5 ATR, fixed stop from the grid",
+  "target_20_atr": "full position, single target at 2.0 ATR, fixed stop from the grid",
+  "comparison": "same long verification slice per symbol as the big verification, same signal, same entry rule, same costs"
+ },
+ "grid": {
+  "target_atr": [
+   0.25,
+   0.5,
+   0.75,
+   1.0,
+   1.5,
+   2.0
+  ],
+  "stop_atr": [
+   0.5,
+   0.75,
+   1.0,
+   1.5,
+   2.0
+  ],
+  "note": "2.0 ATR target added in Block 40 for the exit comparison; Block 39 grid went to 1.5"
+ },
+ "anti_illusion_checks": [
+  "entry only at the open of the candle after the signal candle",
+  "no future data: indicators and ATR at entry use candles strictly before the entry open; the simulator is fed candle by candle",
+  "costs applied on entry and on every exit leg",
+  "no overlapping position on the same symbol: one open position at a time, next entry only after exit plus cooldown",
+  "a test fails if the simulator reads an unclosed candle (entry open must be >= signal candle close time)"
+ ],
+ "euro_table": {
+  "symbols": [
+   "XAU/USD",
+   "GLD",
+   "QQQ",
+   "EUR/USD"
+  ],
+  "rule": "100 euro start, 1% risk per trade, 100 trades, measured big-verification sequence repeated in order; negative expectancy is written as a negative number"
+ },
+ "targets_declared": {
+  "win_rate_pct": 85.0,
+  "win_loss_ratio_min": 0.76,
+  "expectancy_positive": true,
+  "minimum_trades": 100
+ },
+ "note": "Paper study on real candles. Past simulation, no promise of return.",
+ "count_note": "Measured in the pre-check: even with 5-candle phases the Block 39 winners give 54-79 trades from 2019; the most frequent grid cell (0.25/0.5 ATR) gives at most 73-143. An honest >=100 out-of-sample sample per symbol does not exist for this signal on daily candles; the report says so per symbol instead of filling numbers."
+}

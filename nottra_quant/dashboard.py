@@ -2656,6 +2656,25 @@ async function loadResults() {
       }).join("");
       html += "<table><thead><tr><th>Simbolo</th><th>Costo giro</th><th>Fase</th><th>Scelta</th><th>Verifica vincenti</th><th>Guad. medio ver.</th><th>Perd. media ver.</th><th>Rapporto</th><th>Atteso ver.</th></tr></thead><tbody>" + lines + "</tbody></table>";
     }
+    const wf40 = rep.walkforward40 || {};
+    if (wf40.available && wf40.per_symbol) {
+      html += "<p class='muted'><strong>Obiettivo 85% con campione sufficiente (almeno 100 operazioni): " +
+        (wf40.objective_85_reached_big_sample ? "raggiunto" : "NON raggiunto") + "</strong></p>";
+      const c40 = function (r, k) { return (!r || r[k] == null) ? NA : r[k]; };
+      const lines40 = Object.keys(wf40.per_symbol).map(function (sym) {
+        const e = wf40.per_symbol[sym];
+        if (!e.available) return "<tr><td>" + esc(sym) + "</td><td colspan='8'>non misurato: " + esc(e.reason || "") + "</td></tr>";
+        const big = e.big_verification || {}; const r = big.result || {}; const oos = r.oos_from_2024 || {};
+        return "<tr><td>" + esc(sym) + "</td><td>" + esc(e.round_trip_pct) + "%</td><td>" + esc(big.trades) + " opr. dal " + esc(big.start_used) +
+          (big.enough_trades ? " (campione sufficiente)" : " (campione non sufficiente)") + "</td>" +
+          "<td>" + esc(c40(r, "win_rate_pct")) + "% su " + esc(big.trades) + "</td>" +
+          "<td>" + esc(c40(r, "avg_win_pct")) + "%</td><td>" + esc(c40(r, "avg_loss_pct")) + "%</td>" +
+          "<td>" + esc(c40(r, "win_loss_ratio")) + "</td><td>" + esc(c40(r, "expectancy_pct")) + "%</td>" +
+          "<td>" + esc(c40(oos, "win_rate_pct")) + "% su " + esc(r.oos_trades_2024) + "</td>" +
+          "<td>" + esc(c40(oos, "expectancy_pct")) + "%</td></tr>";
+      }).join("");
+      html += "<table><thead><tr><th>Simbolo</th><th>Costo giro</th><th>Campione</th><th>Vincenti 2019+</th><th>Guad. medio</th><th>Perd. media</th><th>Rapporto</th><th>Atteso</th><th>Vincenti fuori campione</th><th>Atteso fuori campione</th></tr></thead><tbody>" + lines40 + "</tbody></table>";
+    }
     host.innerHTML = html;
   } catch (err) { host.textContent = "Registro " + NA + ": " + err; }
 }
@@ -3277,6 +3296,22 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         payload_reg["scaling_study"] = {"available": False}
                 except (OSError, ValueError):
                     payload_reg["scaling_study"] = {"available": False}
+                try:
+                    import json as _json40
+
+                    from .walkforward40 import REPORT_JSON as _W40
+                    if _W40.exists():
+                        _raw40 = _json40.loads(_W40.read_text(encoding="utf-8"))
+                        payload_reg["walkforward40"] = {
+                            "available": True,
+                            "per_symbol": _raw40.get("per_symbol"),
+                            "objective_85_reached_big_sample": _raw40.get(
+                                "objective_85_reached_big_sample"),
+                        }
+                    else:
+                        payload_reg["walkforward40"] = {"available": False}
+                except (OSError, ValueError):
+                    payload_reg["walkforward40"] = {"available": False}
                 self._json(200, payload_reg)
             elif path == "/api/costs":
                 from .transparency import portfolio_costs as _costs

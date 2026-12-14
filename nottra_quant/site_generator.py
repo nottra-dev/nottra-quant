@@ -925,6 +925,113 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
             "</section>"
         )
 
+    wf40 = (web or {}).get("walkforward40") or {}
+    if wf40.get("available"):
+        def _c40(rowd: dict[str, Any] | None, key: str) -> str:
+            if not rowd:
+                return "n/d"
+            v = rowd.get(key)
+            return "n/d" if v is None else str(v)
+
+        rows40 = []
+        for sym40, ent40 in (wf40.get("per_symbol") or {}).items():
+            if not ent40.get("available"):
+                rows40.append(
+                    f"<tr><td>{html.escape(sym40)}</td><td>{html.escape(str(ent40.get('round_trip_pct')))}%</td>"
+                    "<td>non misurato</td><td colspan=\"8\">"
+                    f"{html.escape(str(ent40.get('reason') or 'dati non disponibili'))}</td></tr>"
+                )
+                continue
+            big40 = ent40.get("big_verification") or {}
+            res40 = big40.get("result") or {}
+            oos40 = res40.get("oos_from_2024") or {}
+            enough40 = "campione sufficiente (&gt;=100)" if big40.get("enough_trades") else "campione non sufficiente (&lt;100)"
+            rows40.append(
+                f"<tr><td>{html.escape(sym40)}</td><td>{html.escape(str(ent40.get('round_trip_pct')))}%</td>"
+                f"<td>{html.escape(str(big40.get('trades')))} opr. dal {html.escape(str(big40.get('start_used')))} ({enough40})</td>"
+                f"<td>{html.escape(_c40(res40, 'win_rate_pct'))}% su {html.escape(str(big40.get('trades')))}</td>"
+                f"<td>{html.escape(_c40(res40, 'avg_win_pct'))}%</td>"
+                f"<td>{html.escape(_c40(res40, 'avg_loss_pct'))}%</td>"
+                f"<td>{html.escape(_c40(res40, 'win_loss_ratio'))}</td>"
+                f"<td>{html.escape(_c40(res40, 'expectancy_pct'))}%</td>"
+                f"<td>{html.escape(_c40(oos40, 'win_rate_pct'))}% su {html.escape(str(res40.get('oos_trades_2024')))} (solo fuori campione 2024+)</td>"
+                f"<td>atteso fuori campione {html.escape(_c40(oos40, 'expectancy_pct'))}%</td></tr>"
+            )
+        folds40_html = []
+        for sym40, ent40 in (wf40.get("per_symbol") or {}).items():
+            if not ent40.get("available"):
+                continue
+            wf = ent40.get("walk_forward") or {}
+            lines40 = []
+            for fold in wf.get("folds") or []:
+                ver = fold.get("verification_result") or {}
+                win40 = fold.get("winner") or {}
+                lines40.append(
+                    f"<li>piega {html.escape(str(fold.get('fold')))}: scelta {html.escape(str(fold.get('selection')))} "
+                    f"→ verifica {html.escape(str(fold.get('verification')))}, vincitore "
+                    f"T{html.escape(str(win40.get('target_atr')))}×ATR/S{html.escape(str(win40.get('stop_atr')))}×ATR, "
+                    f"verifica {_c40(ver, 'win_rate_pct')}% su {html.escape(str(ver.get('n')))} opr., "
+                    f"atteso {_c40(ver, 'expectancy_pct')}%</li>"
+                )
+            agg = wf.get("aggregate_verification") or {}
+            lines40.append(
+                f"<li><strong>aggregato</strong>: {_c40(agg, 'win_rate_pct')}% su "
+                f"{html.escape(str(wf.get('aggregate_trades')))} opr., atteso {_c40(agg, 'expectancy_pct')}%</li>"
+            )
+            folds40_html.append(
+                f"<h3>{html.escape(sym40)} — pieghe walk-forward</h3><ul>{''.join(lines40)}</ul>"
+            )
+        exits40_html = []
+        euro40_html = []
+        for sym40 in ("XAU/USD", "GLD", "QQQ", "EUR/USD"):
+            ent40 = (wf40.get("per_symbol") or {}).get(sym40) or {}
+            if not ent40.get("available"):
+                continue
+            comp = ent40.get("exit_comparison") or {}
+            cells = []
+            for lab40, row40 in comp.items():
+                cells.append(
+                    f"<li>{html.escape(lab40)}: {_c40(row40, 'win_rate_pct')}% su "
+                    f"{html.escape(str(row40.get('n')))} opr., guadagno medio "
+                    f"{_c40(row40, 'avg_win_pct')}%, perdita media {_c40(row40, 'avg_loss_pct')}%, "
+                    f"atteso {_c40(row40, 'expectancy_pct')}%, drawdown {_c40(row40, 'max_drawdown_pct')}%</li>"
+                )
+            exits40_html.append(f"<h3>{html.escape(sym40)} — uscite a confronto</h3><ul>{''.join(cells)}</ul>")
+            euro = ent40.get("euro_100") or {}
+            euro40_html.append(
+                f"<tr><td>{html.escape(sym40)}</td><td>100 €</td>"
+                f'<td class="n">{html.escape(str(euro.get("left_eur")))} €</td>'
+                f"<td>{html.escape(str(euro.get('trades_used')))} opr.</td></tr>"
+            )
+        reached40 = wf40.get("objective_85_reached_big_sample")
+        reached40_text = "raggiunto" if reached40 else "NON raggiunto"
+        body.append(
+            "<section><h2>Campioni grandi e walk-forward (Blocco 40): certificato paper, non un consiglio</h2>"
+            "<p class=\"lead\">Serie lunghe 2015–2026, verifica dal 2019 con il vincitore del Blocco 39. "
+            "Ogni percentuale è scritta con il suo numero di operazioni: un 86,67% su 15 operazioni non "
+            "dice niente. Uscite a confronto sullo stesso periodo: attuale a pezzi, trailing senza "
+            "target fisso, target singolo a 1,5 ATR e a 2 ATR. Il vincitore si sceglie per atteso "
+            "positivo fuori campione, mai per il solo win rate.</p>"
+            "<table><thead><tr><th>Simbolo</th><th>Costo di giro</th><th>Campione</th>"
+            "<th>Vincenti (2019+)</th><th>Guadagno medio</th><th>Perdita media</th>"
+            "<th>Rapporto</th><th>Atteso</th><th>Vincenti fuori campione</th>"
+            "<th>Atteso fuori campione</th></tr></thead>"
+            f"<tbody>{''.join(rows40)}</tbody></table>"
+            f'<p class="muted">Obiettivo 85% (vincenti, rapporto almeno 0,76, atteso positivo) con campione '
+            f"sufficiente (almeno 100 operazioni): <strong>{reached40_text}</strong> su nessun simbolo. "
+            "Se il campione è sotto 100 operazioni, il numero resta piccolo e non si riempie.</p>"
+            f"{''.join(folds40_html)}"
+            f"{''.join(exits40_html)}"
+            "<h3>Il conto in euro (Blocco 40, campione grande)</h3>"
+            "<p class=\"lead\">100 € di partenza, rischio 1% per operazione, 100 operazioni, sequenza "
+            "misurata ripetuta in ordine. Se l’atteso è negativo, il numero resta negativo.</p>"
+            "<table><thead><tr><th>Simbolo</th><th>Partenza</th><th>Dopo 100 operazioni</th>"
+            "<th>Operazioni usate</th></tr></thead>"
+            f"<tbody>{''.join(euro40_html)}</tbody></table>"
+            "</section>"
+        )
+
+
     rows = res.get("rows") or []
     head = "".join(
         f'<th><button type="button" aria-sort="none" aria-label="Ordina per {label}" '

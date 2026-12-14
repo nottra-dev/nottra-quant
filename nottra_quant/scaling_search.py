@@ -203,11 +203,14 @@ def simulate_scaled(
     no_reenter_candles: int = 24,
     require_edge: bool = True,
     scaled: bool = True,
+    exit_mode: str = "",
 ) -> list[dict[str, Any]]:
     """One-pass simulation with an optional partial exit.
 
-    scaled=False reproduces the Block 38 full exit at the first target,
-    so before/after differ only by the exit rule and the per-symbol cost.
+    scaled=False reproduces the Block 38 full exit at the first target.
+    exit_mode="trailing" (Block 40): no fixed target at all; the single
+    position stop trails the highest high with the initial stop distance
+    from the entry candle on. Costs and entry rule are unchanged.
     """
     per_side = _per_side(symbol)
     round_trip = _round_trip(symbol)
@@ -243,6 +246,22 @@ def simulate_scaled(
                         "reason": "stop_loss", "tag": pos["tag"],
                         "scaled": False,
                     }
+                elif exit_mode == "trailing":
+                    # no fixed target: trail from the entry high onward
+                    trail_stop = pos["trail_high"] - pos["stop_dist"]
+                    if trail_stop > pos["stop"]:
+                        pos["stop"] = trail_stop
+                    if lows[i] <= pos["stop"] and held >= min_hold_candles:
+                        exit_row = {
+                            "entry_idx": pos["entry_idx"], "exit_idx": i,
+                            "entry_at": str(dates.iloc[pos["entry_idx"]]),
+                            "exit_at": str(dates.iloc[i]),
+                            "entry": pos["entry"], "exit": pos["stop"],
+                            "ret_pct": _blend_ret(pos["entry"], [(1.0, pos["stop"])], per_side),
+                            "reason": "trailing_stop", "tag": pos["tag"],
+                            "scaled": False,
+                        }
+                    pos["trail_high"] = max(pos["trail_high"], float(highs[i]))
                 elif target_hit:
                     if not scaled:
                         exit_row = {

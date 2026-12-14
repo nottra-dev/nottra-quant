@@ -170,6 +170,25 @@ def collect_web_payloads(*, now: datetime | None = None,
         except (OSError, ValueError):
             scaling_study = {"available": False,
                              "reason": "report uscita a pezzi illeggibile"}
+
+    from .walkforward40 import REPORT_JSON as WF40_JSON
+
+    walkforward40: dict[str, Any] = {"available": False,
+                                     "reason": "studio walk-forward non eseguito"}
+    if WF40_JSON.exists():
+        try:
+            import json as _json40
+            raw40 = _json40.loads(WF40_JSON.read_text(encoding="utf-8"))
+            walkforward40 = {
+                "available": True,
+                "per_symbol": raw40.get("per_symbol"),
+                "objective_85_reached_big_sample": raw40.get(
+                    "objective_85_reached_big_sample"),
+                "note": raw40.get("note"),
+            }
+        except (OSError, ValueError):
+            walkforward40 = {"available": False,
+                             "reason": "report walk-forward illeggibile"}
     return {
         "generated_at": ref.isoformat(),
         "readonly": True,
@@ -180,6 +199,7 @@ def collect_web_payloads(*, now: datetime | None = None,
         "diagnosis": register_diagnosis(),
         "config_study": config_study,
         "scaling_study": scaling_study,
+        "walkforward40": walkforward40,
         "declaration": declaration_payload(),
         "declaration39": {},
         "transparency": transparency_rows(),
