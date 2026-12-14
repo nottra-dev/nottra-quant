@@ -537,6 +537,7 @@ def _page(title: str, body: str) -> str:
         '<a href="index.html">Scanner</a>'
         '<a href="grafico.html">Grafico</a>'
         '<a href="risultati.html">Risultati</a>'
+        '<a href="perche.html">Perché non l\'85%</a>'
         '<a href="trasparenza.html">Trasparenza</a>'
         '<a href="come-funziona.html">Come funziona</a>'
         '<a href="limiti.html">Limiti</a>'
@@ -1032,6 +1033,96 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
         )
 
 
+    pf41 = (web or {}).get("portfolio41") or {}
+    if pf41.get("available"):
+        def _c41(rowd: dict[str, Any] | None, key: str) -> str:
+            if not rowd:
+                return "n/d"
+            v = rowd.get(key)
+            return "n/d" if v is None else str(v)
+
+        summ41 = pf41.get("portfolio") or {}
+        rules41 = pf41.get("rules") or {}
+        bench41 = pf41.get("benchmark_5050") or {}
+        euro41 = pf41.get("euro_100") or {}
+        syms41 = pf41.get("symbols") or []
+        acc41 = pf41.get("accepted_by_symbol") or {}
+        corr41 = pf41.get("correlation_full_period") or {}
+        corr_head41 = "".join(f"<th>{html.escape(str(s))}</th>" for s in syms41)
+        corr_rows41 = []
+        for a41 in syms41:
+            cells41 = "".join(
+                f"<td class=\"n\">{html.escape(_c41(corr41.get(a41), str(b41)))}</td>"
+                for b41 in syms41
+            )
+            corr_rows41.append(f"<tr><td><strong>{html.escape(str(a41))}</strong></td>{cells41}</tr>")
+        rej41 = pf41.get("rejected_counts") or {}
+        rej41_text = ", ".join(f"{html.escape(str(k))}: {html.escape(str(v))}" for k, v in rej41.items()) or "n/d"
+        by_sym41 = " · ".join(
+            f"{html.escape(str(s))}: {html.escape(str(acc41.get(s)))} opr."
+            for s in syms41
+        ) or "n/d"
+        body.append(
+            "<section><h2>Il portafoglio dei cinque (Blocco 41): certificato paper, non un consiglio</h2>"
+            "<p class=\"lead\">BTC/USD, XAU/USD, QQQ, EUR/USD e GLD insieme, con le regole che "
+            "erano scritte prima della misura: rischio 1% per operazione, al massimo 1 operazione "
+            "aperta per simbolo, al massimo 3 aperte in totale, al massimo 1 per gruppo di simboli "
+            "che si muovono insieme, e niente nuove entrate se la caduta dal massimo supera il 10%. "
+            "Solo le operazioni di verifica del walk-forward entrano qui.</p>"
+            "<table><thead><tr><th>Portafoglio Blocco 41</th><th>Numero vero</th></tr></thead><tbody>"
+            f"<tr><td>Operazioni accettate su {html.escape(str(pf41.get('candidates_pre_rules')))} candidate</td>"
+            f"<td>{html.escape(str(summ41.get('n')))} opr. ({html.escape(by_sym41)})</td></tr>"
+            f"<tr><td>Vincenti</td><td>{html.escape(_c41(summ41, 'win_rate_pct'))}% su {html.escape(str(summ41.get('n')))} opr. "
+            f"({html.escape(str(summ41.get('wins')))} vincenti, {html.escape(str(summ41.get('losses')))} perdenti)</td></tr>"
+            f"<tr><td>Guadagno medio / perdita media</td><td>{html.escape(_c41(summ41, 'avg_win_pct'))}% / "
+            f"{html.escape(_c41(summ41, 'avg_loss_pct'))}% (rapporto {html.escape(_c41(summ41, 'win_loss_ratio_risk_units'))})</td></tr>"
+            f"<tr><td>Rendimento totale della curva</td><td>{html.escape(_c41(summ41, 'return_pct'))}%</td></tr>"
+            f"<tr><td>Caduta massima (drawdown)</td><td>{html.escape(_c41(summ41, 'max_drawdown_pct'))}%</td></tr>"
+            f"<tr><td>Accettate / rifiutate dalle regole</td><td>{html.escape(str(summ41.get('n')))} opr. accettate; "
+            f"rifiutate: {rej41_text}</td></tr>"
+            "</tbody></table>"
+            "<h3>Correlazioni vere: chi si muove insieme conta come una posizione sola</h3>"
+            "<p class=\"lead\">Ogni numero è la misura sui dati veri: quanto due simboli si sono "
+            "mossi insieme giorno per giorno (rendimenti giornalieri). 1,0 vuol dire si muovono "
+            "identici; 0 vuol dire niente legame misurato. La regola dichiara: se la misura è "
+            "almeno 0,6, i due simboli contano come una posizione sola e si apre al massimo "
+            "una operazione del gruppo per volta.</p>"
+            f"<table><thead><tr><th></th>{corr_head41}</tr></thead><tbody>{''.join(corr_rows41)}</tbody></table>"
+            f"<p class=\"muted\">Gruppo sopra soglia sul periodo intero (solo descrittivo): "
+            f"{html.escape(str(pf41.get('correlation_grouped_pairs_full_period')))}. "
+            "Durante le pieghe la correlazione si misura solo sulla finestra di selezione, "
+            "mai coi dati della verifica.</p>"
+            "<h3>Il confronto onesto: il semplice 50/50 azioni-obbligazioni</h3>"
+            "<p class=\"lead\">Metà azioni (SPY), metà obbligazioni USA (TLT), riequilibrio una "
+            "volta al mese, nessun costo modellato (dichiarato). Stesso periodo della verifica "
+            "del portafoglio. I numeri di entrambi sono qui, senza trucco.</p>"
+            "<table><thead><tr><th>Confronto</th><th>Portafoglio Blocco 41</th><th>50/50 SPY/TLT</th></tr></thead><tbody>"
+            f"<tr><td>Da 100 €</td><td>{html.escape(_c41(summ41, 'return_pct'))}% di rendimento su {html.escape(str(summ41.get('n')))} opr.</td>"
+            f"<td>{html.escape(_c41(bench41, 'end_eur'))} € ({html.escape(_c41(bench41, 'return_pct'))}%, "
+            f"dal {html.escape(str(bench41.get('start')))} al {html.escape(str(bench41.get('end')))}, {html.escape(str(bench41.get('days')))} giorni comuni)</td></tr>"
+            f"<tr><td>Caduta massima</td><td>{html.escape(_c41(summ41, 'max_drawdown_pct'))}%</td>"
+            f"<td>{html.escape(_c41(bench41, 'max_drawdown_pct'))}%</td></tr>"
+            "</tbody></table>"
+            "<h3>Il conto in euro col caso peggiore (Blocco 41)</h3>"
+            "<p class=\"lead\">100 €, rischio 1% per operazione, 100 operazioni, con le operazioni "
+            "accettate del portafoglio ripetute in ordine. Accanto al caso buono c'è sempre la "
+            "riga «se va male»: il caso peggiore misurato, cioè 100 € meno la caduta massima.</p>"
+            "<table><thead><tr><th>Il conto in euro</th><th>Soldi</th></tr></thead><tbody>"
+            f"<tr><td>Dopo 100 operazioni (su {html.escape(str(euro41.get('trades_used')))} opr. usate, "
+            f"sequenza misurata di {html.escape(str(euro41.get('measured_trades')))} opr.)</td>"
+            f"<td class=\"n\">{html.escape(str(euro41.get('left_eur')))} €</td></tr>"
+            f"<tr><td><strong>Se va male</strong> (100 € meno la caduta massima misurata del "
+            f"{html.escape(_c41(summ41, 'max_drawdown_pct'))}%)</td>"
+            f"<td class=\"n\">{html.escape(str(euro41.get('worst_case_eur')))} €</td></tr>"
+            "</tbody></table>"
+            f'<p class="muted">Regole usate: rischio {html.escape(str(rules41.get("risk_per_trade_pct")))}% per operazione, '
+            f"tetto {html.escape(str(rules41.get('max_open_per_symbol')))} operazione aperta per simbolo, "
+            f"tetto {html.escape(str(rules41.get('max_open_total')))} aperte in totale, "
+            f"soglia correlazione {html.escape(str(rules41.get('correlation_threshold')))}, "
+            f"stop nuove entrate a caduta {html.escape(str(rules41.get('drawdown_stop_pct')))}%. "
+            "Simulazione paper: i rendimenti passati non promettono il futuro.</p>"
+            "</section>"
+        )
     rows = res.get("rows") or []
     head = "".join(
         f'<th><button type="button" aria-sort="none" aria-label="Ordina per {label}" '
@@ -1068,6 +1159,98 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
         + f"<script>{SORT_SCRIPT}</script>"
     )
     return _page("Risultati", "".join(body))
+
+
+def render_perche(web: dict[str, Any] | None = None) -> str:
+    """Block 41 page: why we do not promise 85% wins, with our true numbers."""
+    pf41 = (web or {}).get("portfolio41") or {}
+    summ41 = pf41.get("portfolio") or {}
+    bench41 = pf41.get("benchmark_5050") or {}
+    euro41 = pf41.get("euro_100") or {}
+    corr41 = pf41.get("correlation_full_period") or {}
+
+    def _v(rowd: dict[str, Any], key: str) -> str:
+        val = rowd.get(key)
+        return "non misurato" if val is None else str(val)
+
+    def _p(key: str) -> str:
+        return "non misurato" if summ41.get(key) is None else f"{summ41.get(key)}%"
+
+    xau_gld = _v(corr41.get("XAU/USD") or {}, "GLD")
+    body = f"""
+<h1>Perché non promettiamo l'85%</h1>
+<p class="lead">Chi mostra «85% di vincenti» di solito non mostra le perdite.
+Noi in questa pagina le perdite le scriviamo. Qui ci sono i nostri numeri
+veri, con il numero di operazioni accanto a ogni percentuale.</p>
+
+<h2>Primo: la percentuale da sola non dice quanto guadagni</h2>
+<p>«85% di vincenti» vuol dire solo: su 100 operazioni, 85 finiscono in
+attivo. Non dice di quanto. Se le 85 vittorie sono piccole e le 15 perdite
+sono grandi, il conto alla fine è in perdita. Una percentuale alta si può
+comprare così: si chiude presto quando si è in attivo (tante piccole
+vittorie) e si lascia correre quando si è in perdita (poche perdite grandi).
+La percentuale sale. I soldi veri no.</p>
+<p>Si è visto nei nostri dati veri (Blocco 40). Sull'oro (XAU/USD), l'uscita
+attuale ha chiuso al 73,42% di vincenti su 79 operazioni, ma con guadagno
+medio 1,9815% e perdita media -3,1828%: rapporto 0,6226, atteso +0,6087%.
+Lo stesso simbolo con uscita «trailing» senza target fisso ha chiuso al 50%
+— metà vincenti, metà perdenti — su 62 operazioni, ma con guadagno medio
+4,3088%, perdita media -1,9549%, rapporto 2,2041 e atteso +1,1769%. Meno
+vittorie, atteso quasi doppio. Una conferma sul GLD (l'ETF sull'oro):
+66,67% su 57 operazioni con atteso +0,5554% contro 57,89% su 57 con atteso
++1,3989%.</p>
+<p>E il contrario esiste già nel nostro registro: EUR/USD è arrivato al
+68,52% di vincenti su 54 operazioni, ma il guadagno medio era 0,6181% e la
+perdita media -1,0177% (rapporto 0,6074): vince spesso, poco, e perde di più
+quando perde. L'atteso resta appena positivo (+0,1032% su 54). Alto win
+rate non vuol dire alto guadagno.</p>
+
+<h2>Secondo: conta il conto intero, non la percentuale</h2>
+<p>Il conto giusto è: vincenti × guadagno medio meno perdenti × perdita
+media. Per questo nel Blocco 40 il nostro obiettivo dichiarato non era
+«85%» da solo: era 85% di vincenti <strong>e</strong> guadagno medio almeno
+0,76 volte la perdita media <strong>e</strong> atteso positivo, su almeno
+100 operazioni fuori campione. Su nessun simbolo è stato raggiunto.
+</p>
+<p>Un esempio semplice: 60% di vincenti con guadagni più grandi delle
+perdite rende più di 85% di vincenti con guadagni piccoli. Nei nostri dati:
+sull'insieme verificato del walk-forward (Blocco 40), XAU/USD ha il 49,55%
+di vincenti su 111 operazioni eppure un atteso positivo (+0,2783%), perché
+il rapporto guadagno/perdita è 1,4233. Il portafoglio dei cinque (Blocco
+41) sta al {_p('win_rate_pct')} su {_v(summ41, 'n')} operazioni "
+            f"({ _v(summ41, 'wins')} vincenti, {_v(summ41, 'losses')} perdenti): guadagno medio {_p('avg_win_pct')}, "
+            f"perdita media {_p('avg_loss_pct')}, atteso {_p('expectancy_risk_pct')} di rischio per operazione. "
+            f"Rendimento totale misurato {_p('return_pct')}, caduta massima {_p('max_drawdown_pct')}.</p>
+
+<h2>Terzo: chi mostra 85% non mostra le perdite</h2>
+<p>Se vedi «85% di vincenti» chiedi sempre tre cose: su quante operazioni?
+Quanto in media le vittorie e quanto le perdite? Che cosa succede nel caso
+peggiore? Se una delle tre manca, il numero non vale. Noi le scriviamo
+tutte, anche quando sono scomode.</p>
+<p>Il conto in euro del portafoglio (Blocco 41): 100 €, rischio 1% per
+operazione, 100 operazioni -> {_v(euro41, 'left_eur')} €. E la riga che
+nessuno vuole mostrare, «se va male»: 100 € meno la caduta massima misurata
+del {_p('max_drawdown_pct')} -> {_v(euro41, 'worst_case_eur')} €. Il
+confronto onesto resta accanto: un semplice 50/50 azioni-obbligazioni
+(SPY/TLT) sullo stesso periodo, 100 € -> {_v(bench41, 'end_eur')} € con
+caduta massima {_v(bench41, 'max_drawdown_pct')}%. Nessun trucco da nessuna
+delle due parti.</p>
+
+<h2>Quarto: quattro BUY insieme possono essere una scommessa sola</h2>
+<p>Sui nostri dati veri, XAU/USD e GLD si muovono insieme con correlazione
+{xau_gld} (periodo intero): sono oro in due vestiti diversi. Aprire
+entrambe pensando di diversificare è contare due volte la stessa scommessa.
+Per questo il portafoglio dichiara prima la regola: correlazione sopra 0,6
+= al massimo una operazione aperta per gruppo. È il controllo che manca
+quando un canale mostra quattro BUY nello stesso momento e li chiama
+«quattro opportunità».</p>
+
+<p class="muted">Tutti i numeri qui sopra vengono dai report del Blocco 40 e del
+Blocco 41, misurati in paper trading su dati storici. I rendimenti passati
+non promettono il futuro. Se un numero non è misurato, scriviamo «non
+misurato».</p>
+"""
+    return _page("Perché non promettiamo l'85%", body)
 
 
 def _pct(value: Any) -> str:
@@ -1139,6 +1322,7 @@ def build_site(
         "index.html": render_index(payload, now=now),
         "grafico.html": render_grafico(web, now=stamp),
         "risultati.html": render_risultati(web, now=stamp),
+        "perche.html": render_perche(web),
         "trasparenza.html": render_trasparenza(web, now=stamp),
         "come-funziona.html": render_come_funziona(),
         "limiti.html": render_limiti(),

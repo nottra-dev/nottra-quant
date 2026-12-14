@@ -189,6 +189,36 @@ def collect_web_payloads(*, now: datetime | None = None,
         except (OSError, ValueError):
             walkforward40 = {"available": False,
                              "reason": "report walk-forward illeggibile"}
+
+    from .portfolio41 import REPORT_JSON as PF41_JSON
+
+    portfolio41: dict[str, Any] = {"available": False,
+                                   "reason": "report portafoglio non eseguito"}
+    if PF41_JSON.exists():
+        try:
+            import json as _json41
+            raw41 = _json41.loads(PF41_JSON.read_text(encoding="utf-8"))
+            bench41 = dict(raw41.get("benchmark_5050") or {})
+            bench41.pop("curve", None)
+            portfolio41 = {
+                "available": bool(raw41.get("portfolio")),
+                "symbols": raw41.get("symbols"),
+                "rules": raw41.get("rules"),
+                "correlation_full_period": raw41.get("correlation_full_period"),
+                "correlation_grouped_pairs_full_period": raw41.get(
+                    "correlation_grouped_pairs_full_period"),
+                "candidates_pre_rules": raw41.get("candidates_pre_rules"),
+                "portfolio": raw41.get("portfolio"),
+                "accepted_by_symbol": raw41.get("accepted_by_symbol"),
+                "rejected_counts": raw41.get("rejected_counts"),
+                "benchmark_5050": bench41,
+                "equity_curve": raw41.get("equity_curve"),
+                "euro_100": raw41.get("euro_100"),
+                "note": raw41.get("note"),
+            }
+        except (OSError, ValueError):
+            portfolio41 = {"available": False,
+                           "reason": "report portafoglio illeggibile"}
     return {
         "generated_at": ref.isoformat(),
         "readonly": True,
@@ -200,6 +230,7 @@ def collect_web_payloads(*, now: datetime | None = None,
         "config_study": config_study,
         "scaling_study": scaling_study,
         "walkforward40": walkforward40,
+        "portfolio41": portfolio41,
         "declaration": declaration_payload(),
         "declaration39": {},
         "transparency": transparency_rows(),

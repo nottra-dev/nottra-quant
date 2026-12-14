@@ -1,0 +1,1105 @@
+{
+ "generated_at": "2026-12-14T16:15:11.526119+00:00",
+ "declaration": {
+  "block": 41,
+  "written_before": "any correlation, portfolio grid, walk-forward run or benchmark for Block 41",
+  "symbols": [
+   "BTC/USD",
+   "XAU/USD",
+   "QQQ",
+   "EUR/USD",
+   "GLD"
+  ],
+  "symbol_choice_basis": "Block 40 walk-forward aggregate expectancy positive for these five (BTC +0.5461% on 141, XAU +0.2783% on 111, QQQ +0.2718% on 105, EUR +0.1832% on 64, GLD +0.1511% on 55). SPY excluded by the Block 41 request despite +0.0522% on 117; GBP/USD and USD/JPY excluded, aggregate expectancy negative.",
+  "entry_and_exit": "Same as Block 40/39: lab_trend_entry signal, next candle open, scaled exit, phases min_hold=3 cooldown=5 no_reenter=5, per-symbol round-trip costs declared in scaling_search.SYMBOLS_COSTS.",
+  "walk_forward": "6 calendar folds on the common long-series window (earliest first date to latest last date among the five symbols). On fold k the per-symbol scaled grid picks the winner on the selection window with the Block 40 _best_on_selection rule (positive expectancy required, closest to 85%/0.76); fold k+1 verifies it. Portfolio trades are only the verification trades.",
+  "portfolio_rules": {
+   "risk_per_trade_pct": 1.0,
+   "risk_unit_convention": "trade return in risk units = ret_pct / |avg_loss_pct| of that symbol over its aggregate verified trades (same convention as config_search.summarize/euro_table); equity contribution = risk_per_trade_pct * risk_units",
+   "max_open_per_symbol": 1,
+   "max_open_total": 3,
+   "max_open_per_correlation_group": 1,
+   "correlation_threshold_for_same_position": 0.6,
+   "correlation_method": "Pearson on daily close-to-close returns, dates aligned pairwise. For fold k verification trades, the correlation that groups symbols is measured only on the fold k selection window (data before the verification window). The full-period matrix is also reported, labelled as descriptive only.",
+   "drawdown_stop_pct": 10.0,
+   "drawdown_stop_meaning": "while portfolio drawdown from the closed-trade equity peak is >= 10%, no new entry is accepted; entries resume only if closing trades bring drawdown back below 10%"
+  },
+  "benchmark_5050": {
+   "legs": [
+    "SPY (shares)",
+    "TLT (US long bonds)"
+   ],
+   "weights": {
+    "SPY": 0.5,
+    "TLT": 0.5
+   },
+   "rebalance": "monthly, first common trading day of each month",
+   "period": "same verification window as the portfolio (fold 2 start to the last date common to SPY and TLT)",
+   "costs": "none applied, declared: buy-and-hold monthly rebalance, no fee modelled; labelled paper comparison"
+  },
+  "euro_table": {
+   "start_eur": 100,
+   "trades": 100,
+   "risk_per_trade_pct": 1.0,
+   "sequence": "accepted portfolio walk-forward trades in exit order, repeated in order until 100",
+   "worst_case_row": "100 * (1 - max_drawdown_pct/100) using the measured portfolio max drawdown"
+  },
+  "objective_note": "The 85% objective with >=100 out-of-sample trades remains NOT reached per Block 40; Block 41 does not promise it. Every percentage is reported with its trade count."
+ },
+ "symbols": [
+  "BTC/USD",
+  "XAU/USD",
+  "QQQ",
+  "EUR/USD",
+  "GLD"
+ ],
+ "availability": {
+  "BTC/USD": {
+   "available": true,
+   "candles": 4366,
+   "first": "2015-01-01",
+   "last": "2026-12-14"
+  },
+  "XAU/USD": {
+   "available": true,
+   "candles": 3005,
+   "first": "2015-01-02",
+   "last": "2026-12-14"
+  },
+  "QQQ": {
+   "available": true,
+   "candles": 3005,
+   "first": "2015-01-02",
+   "last": "2026-12-14"
+  },
+  "EUR/USD": {
+   "available": true,
+   "candles": 3110,
+   "first": "2015-01-01",
+   "last": "2026-12-14"
+  },
+  "GLD": {
+   "available": true,
+   "candles": 3005,
+   "first": "2015-01-02",
+   "last": "2026-12-14"
+  }
+ },
+ "coverage": {
+  "available": true,
+  "first": "2015-01-01",
+  "last": "2026-12-14",
+  "folds": [
+   {
+    "fold": 1,
+    "selection": "2015-01-01..2016-12-28",
+    "verification": "2016-12-28..2018-12-26"
+   },
+   {
+    "fold": 2,
+    "selection": "2016-12-28..2018-12-26",
+    "verification": "2018-12-26..2020-12-22"
+   },
+   {
+    "fold": 3,
+    "selection": "2018-12-26..2020-12-22",
+    "verification": "2020-12-22..2022-12-20"
+   },
+   {
+    "fold": 4,
+    "selection": "2020-12-22..2022-12-20",
+    "verification": "2022-12-20..2024-12-17"
+   },
+   {
+    "fold": 5,
+    "selection": "2022-12-20..2024-12-17",
+    "verification": "2024-12-17..2026-12-14"
+   }
+  ]
+ },
+ "rules": {
+  "risk_per_trade_pct": 1.0,
+  "max_open_per_symbol": 1,
+  "max_open_total": 3,
+  "max_open_per_correlation_group": 1,
+  "correlation_threshold": 0.6,
+  "drawdown_stop_pct": 10.0
+ },
+ "correlation_full_period": {
+  "BTC/USD": {
+   "BTC/USD": 1.0,
+   "XAU/USD": 0.0978,
+   "QQQ": 0.2542,
+   "EUR/USD": 0.0272,
+   "GLD": 0.1148
+  },
+  "XAU/USD": {
+   "BTC/USD": 0.0978,
+   "XAU/USD": 1.0,
+   "QQQ": 0.0808,
+   "EUR/USD": 0.2113,
+   "GLD": 0.9007
+  },
+  "QQQ": {
+   "BTC/USD": 0.2542,
+   "XAU/USD": 0.0808,
+   "QQQ": 1.0,
+   "EUR/USD": 0.0243,
+   "GLD": 0.1044
+  },
+  "EUR/USD": {
+   "BTC/USD": 0.0272,
+   "XAU/USD": 0.2113,
+   "QQQ": 0.0243,
+   "EUR/USD": 1.0,
+   "GLD": 0.1998
+  },
+  "GLD": {
+   "BTC/USD": 0.1148,
+   "XAU/USD": 0.9007,
+   "QQQ": 0.1044,
+   "EUR/USD": 0.1998,
+   "GLD": 1.0
+  }
+ },
+ "correlation_grouped_pairs_full_period": [
+  [
+   "XAU/USD",
+   "GLD"
+  ]
+ ],
+ "per_symbol_fold": {
+  "fold1": {
+   "BTC/USD": {
+    "winner": {
+     "target_atr": 0.75,
+     "stop_atr": 1.0
+    },
+    "verification_n": 35
+   },
+   "XAU/USD": {
+    "winner": {
+     "target_atr": 0.75,
+     "stop_atr": 1.5
+    },
+    "verification_n": 22
+   },
+   "QQQ": {
+    "winner": {
+     "target_atr": 0.75,
+     "stop_atr": 1.5
+    },
+    "verification_n": 22
+   },
+   "EUR/USD": {
+    "winner": {
+     "target_atr": 1.0,
+     "stop_atr": 2.0
+    },
+    "verification_n": 16
+   },
+   "GLD": {
+    "winner": {
+     "target_atr": 1.0,
+     "stop_atr": 1.5
+    },
+    "verification_n": 17
+   }
+  },
+  "fold2": {
+   "BTC/USD": {
+    "winner": {
+     "target_atr": 0.5,
+     "stop_atr": 1.0
+    },
+    "verification_n": 35
+   },
+   "XAU/USD": {
+    "winner": {
+     "target_atr": 1.0,
+     "stop_atr": 0.75
+    },
+    "verification_n": 26
+   },
+   "QQQ": {
+    "winner": {
+     "target_atr": 1.5,
+     "stop_atr": 2.0
+    },
+    "verification_n": 21
+   },
+   "EUR/USD": {
+    "winner": {
+     "target_atr": 1.0,
+     "stop_atr": 1.5
+    },
+    "verification_n": 10
+   },
+   "GLD": {
+    "winner": {
+     "target_atr": 1.5,
+     "stop_atr": 2.0
+    },
+    "verification_n": 16
+   }
+  },
+  "fold3": {
+   "BTC/USD": {
+    "winner": {
+     "target_atr": 1.0,
+     "stop_atr": 2.0
+    },
+    "verification_n": 19
+   },
+   "XAU/USD": {
+    "winner": {
+     "target_atr": 1.5,
+     "stop_atr": 2.0
+    },
+    "verification_n": 7
+   },
+   "QQQ": {
+    "winner": {
+     "target_atr": 1.0,
+     "stop_atr": 2.0
+    },
+    "verification_n": 15
+   },
+   "EUR/USD": {
+    "winner": {
+     "target_atr": 0.75,
+     "stop_atr": 1.5
+    },
+    "verification_n": 6
+   },
+   "GLD": {
+    "winner": {
+     "target_atr": 0.75,
+     "stop_atr": 1.5
+    },
+    "verification_n": 7
+   }
+  },
+  "fold4": {
+   "BTC/USD": {
+    "winner": {
+     "target_atr": 1.0,
+     "stop_atr": 1.5
+    },
+    "verification_n": 36
+   },
+   "XAU/USD": {
+    "winner": {
+     "target_atr": 0.5,
+     "stop_atr": 0.5
+    },
+    "verification_n": 41
+   },
+   "QQQ": {
+    "winner": {
+     "target_atr": 1.5,
+     "stop_atr": 1.5
+    },
+    "verification_n": 26
+   },
+   "EUR/USD": {
+    "winner": {
+     "target_atr": 0.5,
+     "stop_atr": 0.5
+    },
+    "verification_n": 21
+   },
+   "GLD": {
+    "winner": null,
+    "note": "nessuna configurazione con atteso positivo in prova"
+   }
+  },
+  "fold5": {
+   "BTC/USD": {
+    "winner": {
+     "target_atr": 1.5,
+     "stop_atr": 2.0
+    },
+    "verification_n": 16
+   },
+   "XAU/USD": {
+    "winner": {
+     "target_atr": 1.5,
+     "stop_atr": 2.0
+    },
+    "verification_n": 15
+   },
+   "QQQ": {
+    "winner": {
+     "target_atr": 1.0,
+     "stop_atr": 1.5
+    },
+    "verification_n": 21
+   },
+   "EUR/USD": {
+    "winner": {
+     "target_atr": 1.5,
+     "stop_atr": 2.0
+    },
+    "verification_n": 11
+   },
+   "GLD": {
+    "winner": {
+     "target_atr": 0.5,
+     "stop_atr": 1.0
+    },
+    "verification_n": 23
+   }
+  }
+ },
+ "candidates_pre_rules": 484,
+ "portfolio": {
+  "n": 225,
+  "wins": 138,
+  "losses": 87,
+  "win_rate_pct": 61.33,
+  "avg_win_pct": 3.0454,
+  "avg_loss_pct": -3.4295,
+  "win_loss_ratio_risk_units": 0.8229,
+  "expectancy_risk_pct": 0.1283,
+  "return_pct": 31.56,
+  "max_drawdown_pct": 11.46
+ },
+ "equity_curve": [
+  {
+   "at": null,
+   "equity": 1.0
+  },
+  {
+   "at": "2017-02-02 00:00:00+00:00",
+   "equity": 1.000974
+  },
+  {
+   "at": "2017-02-09 00:00:00+00:00",
+   "equity": 1.003638
+  },
+  {
+   "at": "2017-02-20 00:00:00+00:00",
+   "equity": 0.98676
+  },
+  {
+   "at": "2017-03-02 00:00:00+00:00",
+   "equity": 1.000871
+  },
+  {
+   "at": "2017-03-08 14:30:00+00:00",
+   "equity": 0.981351
+  },
+  {
+   "at": "2017-03-15 13:30:00+00:00",
+   "equity": 0.978661
+  },
+  {
+   "at": "2017-03-23 00:00:00+00:00",
+   "equity": 0.961858
+  },
+  {
+   "at": "2017-03-28 13:30:00+00:00",
+   "equity": 0.972091
+  },
+  {
+   "at": "2017-04-13 13:30:00+00:00",
+   "equity": 0.973594
+  },
+  {
+   "at": "2017-04-27 00:00:00+00:00",
+   "equity": 0.986115
+  },
+  {
+   "at": "2017-05-01 04:00:00+00:00",
+   "equity": 0.978983
+  },
+  {
+   "at": "2017-05-18 23:00:00+00:00",
+   "equity": 0.982809
+  },
+  {
+   "at": "2017-05-31 04:00:00+00:00",
+   "equity": 0.992383
+  },
+  {
+   "at": "2017-06-08 04:00:00+00:00",
+   "equity": 0.996339
+  },
+  {
+   "at": "2017-06-22 13:30:00+00:00",
+   "equity": 1.002698
+  },
+  {
+   "at": "2017-06-28 23:00:00+00:00",
+   "equity": 1.021885
+  },
+  {
+   "at": "2017-07-03 13:30:00+00:00",
+   "equity": 1.00372
+  },
+  {
+   "at": "2017-07-17 13:30:00+00:00",
+   "equity": 1.020098
+  },
+  {
+   "at": "2017-07-25 00:00:00+00:00",
+   "equity": 1.019951
+  },
+  {
+   "at": "2017-07-31 23:00:00+00:00",
+   "equity": 1.03521
+  },
+  {
+   "at": "2017-08-10 13:30:00+00:00",
+   "equity": 1.023042
+  },
+  {
+   "at": "2017-08-22 00:00:00+00:00",
+   "equity": 1.005429
+  },
+  {
+   "at": "2017-08-29 04:00:00+00:00",
+   "equity": 1.026807
+  },
+  {
+   "at": "2017-09-09 00:00:00+00:00",
+   "equity": 1.038707
+  },
+  {
+   "at": "2017-09-18 04:00:00+00:00",
+   "equity": 1.033088
+  },
+  {
+   "at": "2017-09-25 23:00:00+00:00",
+   "equity": 0.998322
+  },
+  {
+   "at": "2017-10-02 04:00:00+00:00",
+   "equity": 1.00182
+  },
+  {
+   "at": "2017-10-17 23:00:00+00:00",
+   "equity": 1.016305
+  },
+  {
+   "at": "2017-10-31 00:00:00+00:00",
+   "equity": 1.01608
+  },
+  {
+   "at": "2017-11-15 00:00:00+00:00",
+   "equity": 1.019987
+  },
+  {
+   "at": "2017-11-28 00:00:00+00:00",
+   "equity": 1.044477
+  },
+  {
+   "at": "2017-12-11 14:30:00+00:00",
+   "equity": 1.05274
+  },
+  {
+   "at": "2017-12-26 14:30:00+00:00",
+   "equity": 1.06426
+  },
+  {
+   "at": "2017-12-29 00:00:00+00:00",
+   "equity": 1.10251
+  },
+  {
+   "at": "2018-01-16 00:00:00+00:00",
+   "equity": 1.106028
+  },
+  {
+   "at": "2018-01-30 05:00:00+00:00",
+   "equity": 1.128417
+  },
+  {
+   "at": "2018-02-07 14:30:00+00:00",
+   "equity": 1.11333
+  },
+  {
+   "at": "2018-02-21 05:00:00+00:00",
+   "equity": 1.124452
+  },
+  {
+   "at": "2018-03-08 00:00:00+00:00",
+   "equity": 1.140227
+  },
+  {
+   "at": "2018-03-19 13:30:00+00:00",
+   "equity": 1.138963
+  },
+  {
+   "at": "2018-03-27 23:00:00+00:00",
+   "equity": 1.153586
+  },
+  {
+   "at": "2018-05-07 00:00:00+00:00",
+   "equity": 1.150163
+  },
+  {
+   "at": "2018-07-11 13:30:00+00:00",
+   "equity": 1.166927
+  },
+  {
+   "at": "2018-07-26 00:00:00+00:00",
+   "equity": 1.180873
+  },
+  {
+   "at": "2018-09-05 00:00:00+00:00",
+   "equity": 1.166327
+  },
+  {
+   "at": "2018-10-29 04:00:00+00:00",
+   "equity": 1.173502
+  },
+  {
+   "at": "2018-12-04 05:00:00+00:00",
+   "equity": 1.170002
+  },
+  {
+   "at": "2019-02-20 14:30:00+00:00",
+   "equity": 1.189072
+  },
+  {
+   "at": "2019-02-27 05:00:00+00:00",
+   "equity": 1.179113
+  },
+  {
+   "at": "2019-03-05 00:00:00+00:00",
+   "equity": 1.164527
+  },
+  {
+   "at": "2019-03-13 13:30:00+00:00",
+   "equity": 1.180465
+  },
+  {
+   "at": "2019-03-21 00:00:00+00:00",
+   "equity": 1.187068
+  },
+  {
+   "at": "2019-04-16 13:30:00+00:00",
+   "equity": 1.195641
+  },
+  {
+   "at": "2019-04-26 00:00:00+00:00",
+   "equity": 1.193931
+  },
+  {
+   "at": "2019-05-05 00:00:00+00:00",
+   "equity": 1.193082
+  },
+  {
+   "at": "2019-05-22 00:00:00+00:00",
+   "equity": 1.189893
+  },
+  {
+   "at": "2019-06-04 00:00:00+00:00",
+   "equity": 1.176751
+  },
+  {
+   "at": "2019-06-23 00:00:00+00:00",
+   "equity": 1.20342
+  },
+  {
+   "at": "2019-07-10 00:00:00+00:00",
+   "equity": 1.201046
+  },
+  {
+   "at": "2019-07-15 13:30:00+00:00",
+   "equity": 1.230391
+  },
+  {
+   "at": "2019-07-24 00:00:00+00:00",
+   "equity": 1.194307
+  },
+  {
+   "at": "2019-07-31 13:30:00+00:00",
+   "equity": 1.177343
+  },
+  {
+   "at": "2019-09-05 13:30:00+00:00",
+   "equity": 1.196975
+  },
+  {
+   "at": "2019-09-30 13:30:00+00:00",
+   "equity": 1.18736
+  },
+  {
+   "at": "2019-11-07 00:00:00+00:00",
+   "equity": 1.180402
+  },
+  {
+   "at": "2019-12-03 14:30:00+00:00",
+   "equity": 1.160867
+  },
+  {
+   "at": "2020-01-10 14:30:00+00:00",
+   "equity": 1.179223
+  },
+  {
+   "at": "2020-01-27 00:00:00+00:00",
+   "equity": 1.173111
+  },
+  {
+   "at": "2020-01-28 00:00:00+00:00",
+   "equity": 1.188859
+  },
+  {
+   "at": "2020-02-04 14:30:00+00:00",
+   "equity": 1.19343
+  },
+  {
+   "at": "2020-02-15 00:00:00+00:00",
+   "equity": 1.191613
+  },
+  {
+   "at": "2020-02-24 00:00:00+00:00",
+   "equity": 1.204192
+  },
+  {
+   "at": "2020-02-28 05:00:00+00:00",
+   "equity": 1.184984
+  },
+  {
+   "at": "2020-03-12 00:00:00+00:00",
+   "equity": 1.188758
+  },
+  {
+   "at": "2020-05-18 00:00:00+00:00",
+   "equity": 1.176128
+  },
+  {
+   "at": "2020-06-03 00:00:00+00:00",
+   "equity": 1.171734
+  },
+  {
+   "at": "2020-06-11 00:00:00+00:00",
+   "equity": 1.202253
+  },
+  {
+   "at": "2020-06-23 13:30:00+00:00",
+   "equity": 1.267345
+  },
+  {
+   "at": "2020-07-07 13:30:00+00:00",
+   "equity": 1.292972
+  },
+  {
+   "at": "2020-07-22 00:00:00+00:00",
+   "equity": 1.313866
+  },
+  {
+   "at": "2020-08-18 04:00:00+00:00",
+   "equity": 1.337773
+  },
+  {
+   "at": "2020-08-19 23:00:00+00:00",
+   "equity": 1.37067
+  },
+  {
+   "at": "2020-09-01 23:00:00+00:00",
+   "equity": 1.383338
+  },
+  {
+   "at": "2020-09-08 13:30:00+00:00",
+   "equity": 1.380661
+  },
+  {
+   "at": "2020-09-18 13:30:00+00:00",
+   "equity": 1.357359
+  },
+  {
+   "at": "2020-10-13 23:00:00+00:00",
+   "equity": 1.346995
+  },
+  {
+   "at": "2020-10-23 04:00:00+00:00",
+   "equity": 1.351454
+  },
+  {
+   "at": "2020-11-12 00:00:00+00:00",
+   "equity": 1.340835
+  },
+  {
+   "at": "2020-12-09 00:00:00+00:00",
+   "equity": 1.342755
+  },
+  {
+   "at": "2020-12-18 00:00:00+00:00",
+   "equity": 1.3902
+  },
+  {
+   "at": "2021-01-27 00:00:00+00:00",
+   "equity": 1.411963
+  },
+  {
+   "at": "2021-02-06 00:00:00+00:00",
+   "equity": 1.425546
+  },
+  {
+   "at": "2021-02-24 00:00:00+00:00",
+   "equity": 1.418394
+  },
+  {
+   "at": "2021-03-25 00:00:00+00:00",
+   "equity": 1.418425
+  },
+  {
+   "at": "2021-04-14 00:00:00+00:00",
+   "equity": 1.455545
+  },
+  {
+   "at": "2021-04-28 23:00:00+00:00",
+   "equity": 1.43944
+  },
+  {
+   "at": "2021-05-11 23:00:00+00:00",
+   "equity": 1.429114
+  },
+  {
+   "at": "2021-05-17 04:00:00+00:00",
+   "equity": 1.432584
+  },
+  {
+   "at": "2021-06-14 13:30:00+00:00",
+   "equity": 1.427655
+  },
+  {
+   "at": "2021-07-27 13:30:00+00:00",
+   "equity": 1.40496
+  },
+  {
+   "at": "2021-08-11 13:30:00+00:00",
+   "equity": 1.425884
+  },
+  {
+   "at": "2021-08-24 13:30:00+00:00",
+   "equity": 1.440208
+  },
+  {
+   "at": "2021-09-16 04:00:00+00:00",
+   "equity": 1.418476
+  },
+  {
+   "at": "2021-10-08 00:00:00+00:00",
+   "equity": 1.441944
+  },
+  {
+   "at": "2021-10-29 13:30:00+00:00",
+   "equity": 1.469457
+  },
+  {
+   "at": "2021-11-16 00:00:00+00:00",
+   "equity": 1.464286
+  },
+  {
+   "at": "2021-11-26 00:00:00+00:00",
+   "equity": 1.450556
+  },
+  {
+   "at": "2021-12-14 14:30:00+00:00",
+   "equity": 1.414672
+  },
+  {
+   "at": "2022-01-27 05:00:00+00:00",
+   "equity": 1.428944
+  },
+  {
+   "at": "2022-03-16 04:00:00+00:00",
+   "equity": 1.366666
+  },
+  {
+   "at": "2022-04-06 13:30:00+00:00",
+   "equity": 1.344529
+  },
+  {
+   "at": "2022-04-25 13:30:00+00:00",
+   "equity": 1.342003
+  }
+ ],
+ "accepted_by_symbol": {
+  "BTC/USD": 85,
+  "XAU/USD": 40,
+  "EUR/USD": 30,
+  "GLD": 15,
+  "QQQ": 55
+ },
+ "rejected_counts": {
+  "correlated_open": 31,
+  "max_open_total": 13,
+  "drawdown_stop": 215
+ },
+ "benchmark_5050": {
+  "available": true,
+  "start": "2016-12-28",
+  "end": "2026-12-14",
+  "days": 2504,
+  "start_eur": 100.0,
+  "end_eur": 156.48,
+  "return_pct": 56.48,
+  "max_drawdown_pct": 29.78,
+  "curve": [
+   {
+    "at": "2016-12-28",
+    "equity_eur": 100.0
+   },
+   {
+    "at": "2017-02-28",
+    "equity_eur": 104.0417
+   },
+   {
+    "at": "2017-04-27",
+    "equity_eur": 104.7023
+   },
+   {
+    "at": "2017-06-26",
+    "equity_eur": 108.3878
+   },
+   {
+    "at": "2017-08-23",
+    "equity_eur": 108.2682
+   },
+   {
+    "at": "2017-10-20",
+    "equity_eur": 109.5684
+   },
+   {
+    "at": "2017-12-19",
+    "equity_eur": 112.3918
+   },
+   {
+    "at": "2018-02-20",
+    "equity_eur": 110.0239
+   },
+   {
+    "at": "2018-04-19",
+    "equity_eur": 110.1611
+   },
+   {
+    "at": "2018-06-18",
+    "equity_eur": 112.1585
+   },
+   {
+    "at": "2018-08-15",
+    "equity_eur": 113.5309
+   },
+   {
+    "at": "2018-10-12",
+    "equity_eur": 109.3941
+   },
+   {
+    "at": "2018-12-12",
+    "equity_eur": 109.168
+   },
+   {
+    "at": "2019-02-12",
+    "equity_eur": 112.8306
+   },
+   {
+    "at": "2019-04-11",
+    "equity_eur": 116.7018
+   },
+   {
+    "at": "2019-06-11",
+    "equity_eur": 120.4332
+   },
+   {
+    "at": "2019-08-08",
+    "equity_eur": 125.9239
+   },
+   {
+    "at": "2019-10-07",
+    "equity_eur": 127.9384
+   },
+   {
+    "at": "2019-12-04",
+    "equity_eur": 129.6821
+   },
+   {
+    "at": "2020-02-04",
+    "equity_eur": 135.208
+   },
+   {
+    "at": "2020-04-02",
+    "equity_eur": 129.6829
+   },
+   {
+    "at": "2020-06-02",
+    "equity_eur": 141.2061
+   },
+   {
+    "at": "2020-07-30",
+    "equity_eur": 148.957
+   },
+   {
+    "at": "2020-09-28",
+    "equity_eur": 148.6866
+   },
+   {
+    "at": "2020-11-24",
+    "equity_eur": 152.5388
+   },
+   {
+    "at": "2021-01-26",
+    "equity_eur": 154.0774
+   },
+   {
+    "at": "2021-03-25",
+    "equity_eur": 147.0207
+   },
+   {
+    "at": "2021-05-24",
+    "equity_eur": 153.1192
+   },
+   {
+    "at": "2021-07-22",
+    "equity_eur": 162.3514
+   },
+   {
+    "at": "2021-09-20",
+    "equity_eur": 163.0107
+   },
+   {
+    "at": "2021-11-16",
+    "equity_eur": 166.163
+   },
+   {
+    "at": "2022-01-14",
+    "equity_eur": 163.9511
+   },
+   {
+    "at": "2022-03-16",
+    "equity_eur": 153.6391
+   },
+   {
+    "at": "2022-05-13",
+    "equity_eur": 138.0365
+   },
+   {
+    "at": "2022-07-14",
+    "equity_eur": 133.6715
+   },
+   {
+    "at": "2022-09-12",
+    "equity_eur": 134.5667
+   },
+   {
+    "at": "2022-11-08",
+    "equity_eur": 121.7349
+   },
+   {
+    "at": "2023-01-09",
+    "equity_eur": 129.9219
+   },
+   {
+    "at": "2023-03-09",
+    "equity_eur": 128.278
+   },
+   {
+    "at": "2023-05-08",
+    "equity_eur": 132.5999
+   },
+   {
+    "at": "2023-07-07",
+    "equity_eur": 133.8541
+   },
+   {
+    "at": "2023-09-05",
+    "equity_eur": 131.6993
+   },
+   {
+    "at": "2023-11-01",
+    "equity_eur": 121.8741
+   },
+   {
+    "at": "2024-01-02",
+    "equity_eur": 138.5351
+   },
+   {
+    "at": "2024-03-01",
+    "equity_eur": 141.6136
+   },
+   {
+    "at": "2024-04-30",
+    "equity_eur": 135.4172
+   },
+   {
+    "at": "2024-06-28",
+    "equity_eur": 143.8369
+   },
+   {
+    "at": "2024-08-27",
+    "equity_eur": 151.066
+   },
+   {
+    "at": "2024-10-24",
+    "equity_eur": 149.3375
+   },
+   {
+    "at": "2024-12-23",
+    "equity_eur": 147.1252
+   },
+   {
+    "at": "2025-02-25",
+    "equity_eur": 150.3347
+   },
+   {
+    "at": "2025-04-24",
+    "equity_eur": 141.7419
+   },
+   {
+    "at": "2025-06-24",
+    "equity_eur": 148.8138
+   },
+   {
+    "at": "2025-08-21",
+    "equity_eur": 151.4662
+   },
+   {
+    "at": "2025-10-20",
+    "equity_eur": 160.2702
+   },
+   {
+    "at": "2025-12-17",
+    "equity_eur": 156.9632
+   },
+   {
+    "at": "2026-02-18",
+    "equity_eur": 160.3167
+   },
+   {
+    "at": "2026-04-17",
+    "equity_eur": 160.9271
+   },
+   {
+    "at": "2026-06-16",
+    "equity_eur": 164.7584
+   },
+   {
+    "at": "2026-08-14",
+    "equity_eur": 163.5811
+   },
+   {
+    "at": "2026-10-13",
+    "equity_eur": 160.1028
+   },
+   {
+    "at": "2026-12-10",
+    "equity_eur": 155.4802
+   }
+  ]
+ },
+ "euro_100": {
+  "start_eur": 100.0,
+  "risk_pct": 1.0,
+  "trades_declared": 100,
+  "left_eur": 118.61,
+  "trades_used": 100,
+  "measured_trades": 225,
+  "worst_case_eur": 88.54,
+  "worst_case_note": "100 euro meno il drawdown massimo misurato del portafoglio"
+ },
+ "note": "Paper study on real candles. Portfolio trades are the Block 40 walk-forward verification trades, filtered by the rules declared before this run. Every percentage carries its trade count."
+}

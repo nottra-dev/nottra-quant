@@ -2675,6 +2675,36 @@ async function loadResults() {
       }).join("");
       html += "<table><thead><tr><th>Simbolo</th><th>Costo giro</th><th>Campione</th><th>Vincenti 2019+</th><th>Guad. medio</th><th>Perd. media</th><th>Rapporto</th><th>Atteso</th><th>Vincenti fuori campione</th><th>Atteso fuori campione</th></tr></thead><tbody>" + lines40 + "</tbody></table>";
     }
+        const pf41 = rep.portfolio41 || {};
+    if (pf41.available && pf41.portfolio) {
+      const p41 = pf41.portfolio; const b41 = pf41.benchmark_5050 || {}; const e41 = pf41.euro_100 || {};
+      const rej41 = Object.keys(pf41.rejected_counts || {}).map(function (k) { return k + ": " + pf41.rejected_counts[k]; }).join(", ");
+      const by41 = Object.keys(pf41.accepted_by_symbol || {}).map(function (s) { return s + ": " + pf41.accepted_by_symbol[s] + " opr."; }).join(" · ");
+      html += "<p class='muted'><strong>Portafoglio Blocco 41 (cinque simboli, regole dichiarate prima): " +
+        esc(p41.win_rate_pct) + "% su " + esc(p41.n) + " opr., rendimento " + esc(p41.return_pct) + "%, caduta massima " +
+        esc(p41.max_drawdown_pct) + "%.</strong> Accettate: " + esc(by41) + ". Rifiutate dalle regole: " + esc(rej41 || NA) + "</p>";
+      html += "<table><thead><tr><th>Portafoglio 41</th><th>Numero vero</th><th>50/50 SPY/TLT (stesso periodo)</th></tr></thead><tbody>" +
+        "<tr><td>Da 100 €</td><td>" + esc(p41.return_pct) + "% su " + esc(p41.n) + " opr.</td><td>" + esc(b41.end_eur == null ? NA : b41.end_eur + " € (" + b41.return_pct + "%)") + "</td></tr>" +
+        "<tr><td>Caduta massima</td><td>" + esc(p41.max_drawdown_pct) + "%</td><td>" + esc(b41.max_drawdown_pct == null ? NA : b41.max_drawdown_pct + "%") + "</td></tr>" +
+        "<tr><td>Guad. medio / perd. media</td><td>" + esc(p41.avg_win_pct) + "% / " + esc(p41.avg_loss_pct) + "%</td><td>non misurato</td></tr>" +
+        "<tr><td>Conto in euro: dopo 100 opr. (rischio 1%)</td><td colspan='2'>" + esc(e41.left_eur == null ? NA : e41.left_eur + " €") + " (su " + esc(e41.measured_trades || NA) + " opr. misurate)</td></tr>" +
+        "<tr><td>Se va male (100 € meno la caduta massima)</td><td colspan='2'>" + esc(e41.worst_case_eur == null ? NA : e41.worst_case_eur + " €") + "</td></tr>" +
+        "</tbody></table>";
+      const corr41 = pf41.correlation_full_period || {};
+      const syms41 = pf41.symbols || [];
+      if (syms41.length && Object.keys(corr41).length) {
+        html += "<p class='muted'><strong>Correlazioni vere</strong>: " + syms41.map(function (s) {
+          return esc(s); }).join(", ") + " — sopra 0,6 contano come una posizione sola; coppie raggruppate: " +
+          esc(JSON.stringify(pf41.correlation_grouped_pairs_full_period || [])) + "</p>";
+        html += "<table><thead><tr><th></th>" + syms41.map(function (s) { return "<th>" + esc(s) + "</th>"; }).join("") +
+          "</tr></thead><tbody>" + syms41.map(function (a) {
+            return "<tr><td><strong>" + esc(a) + "</strong></td>" + syms41.map(function (b) {
+              const v = (corr41[a] || {})[b];
+              return "<td class='num'>" + (v == null ? NA : esc(v)) + "</td>";
+            }).join("") + "</tr>";
+          }).join("") + "</tbody></table>";
+      }
+    }
     host.innerHTML = html;
   } catch (err) { host.textContent = "Registro " + NA + ": " + err; }
 }
@@ -3312,6 +3342,31 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         payload_reg["walkforward40"] = {"available": False}
                 except (OSError, ValueError):
                     payload_reg["walkforward40"] = {"available": False}
+                try:
+                    import json as _json41
+
+                    from .portfolio41 import REPORT_JSON as _P41
+                    if _P41.exists():
+                        _raw41 = _json41.loads(_P41.read_text(encoding="utf-8"))
+                        _bench41 = dict(_raw41.get("benchmark_5050") or {})
+                        _bench41.pop("curve", None)
+                        payload_reg["portfolio41"] = {
+                            "available": bool(_raw41.get("portfolio")),
+                            "symbols": _raw41.get("symbols"),
+                            "rules": _raw41.get("rules"),
+                            "correlation_full_period": _raw41.get("correlation_full_period"),
+                            "correlation_grouped_pairs_full_period": _raw41.get("correlation_grouped_pairs_full_period"),
+                            "candidates_pre_rules": _raw41.get("candidates_pre_rules"),
+                            "portfolio": _raw41.get("portfolio"),
+                            "accepted_by_symbol": _raw41.get("accepted_by_symbol"),
+                            "rejected_counts": _raw41.get("rejected_counts"),
+                            "benchmark_5050": _bench41,
+                            "euro_100": _raw41.get("euro_100"),
+                        }
+                    else:
+                        payload_reg["portfolio41"] = {"available": False}
+                except (OSError, ValueError):
+                    payload_reg["portfolio41"] = {"available": False}
                 self._json(200, payload_reg)
             elif path == "/api/costs":
                 from .transparency import portfolio_costs as _costs

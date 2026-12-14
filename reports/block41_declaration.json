@@ -1,0 +1,34 @@
+{
+  "block": 41,
+  "written_before": "any correlation, portfolio grid, walk-forward run or benchmark for Block 41",
+  "symbols": ["BTC/USD", "XAU/USD", "QQQ", "EUR/USD", "GLD"],
+  "symbol_choice_basis": "Block 40 walk-forward aggregate expectancy positive for these five (BTC +0.5461% on 141, XAU +0.2783% on 111, QQQ +0.2718% on 105, EUR +0.1832% on 64, GLD +0.1511% on 55). SPY excluded by the Block 41 request despite +0.0522% on 117; GBP/USD and USD/JPY excluded, aggregate expectancy negative.",
+  "entry_and_exit": "Same as Block 40/39: lab_trend_entry signal, next candle open, scaled exit, phases min_hold=3 cooldown=5 no_reenter=5, per-symbol round-trip costs declared in scaling_search.SYMBOLS_COSTS.",
+  "walk_forward": "6 calendar folds on the common long-series window (earliest first date to latest last date among the five symbols). On fold k the per-symbol scaled grid picks the winner on the selection window with the Block 40 _best_on_selection rule (positive expectancy required, closest to 85%/0.76); fold k+1 verifies it. Portfolio trades are only the verification trades.",
+  "portfolio_rules": {
+    "risk_per_trade_pct": 1.0,
+    "risk_unit_convention": "trade return in risk units = ret_pct / |avg_loss_pct| of that symbol over its aggregate verified trades (same convention as config_search.summarize/euro_table); equity contribution = risk_per_trade_pct * risk_units",
+    "max_open_per_symbol": 1,
+    "max_open_total": 3,
+    "max_open_per_correlation_group": 1,
+    "correlation_threshold_for_same_position": 0.6,
+    "correlation_method": "Pearson on daily close-to-close returns, dates aligned pairwise. For fold k verification trades, the correlation that groups symbols is measured only on the fold k selection window (data before the verification window). The full-period matrix is also reported, labelled as descriptive only.",
+    "drawdown_stop_pct": 10.0,
+    "drawdown_stop_meaning": "while portfolio drawdown from the closed-trade equity peak is >= 10%, no new entry is accepted; entries resume only if closing trades bring drawdown back below 10%"
+  },
+  "benchmark_5050": {
+    "legs": ["SPY (shares)", "TLT (US long bonds)"],
+    "weights": {"SPY": 0.5, "TLT": 0.5},
+    "rebalance": "monthly, first common trading day of each month",
+    "period": "same verification window as the portfolio (fold 2 start to the last date common to SPY and TLT)",
+    "costs": "none applied, declared: buy-and-hold monthly rebalance, no fee modelled; labelled paper comparison"
+  },
+  "euro_table": {
+    "start_eur": 100,
+    "trades": 100,
+    "risk_per_trade_pct": 1.0,
+    "sequence": "accepted portfolio walk-forward trades in exit order, repeated in order until 100",
+    "worst_case_row": "100 * (1 - max_drawdown_pct/100) using the measured portfolio max drawdown"
+  },
+  "objective_note": "The 85% objective with >=100 out-of-sample trades remains NOT reached per Block 40; Block 41 does not promise it. Every percentage is reported with its trade count."
+}
