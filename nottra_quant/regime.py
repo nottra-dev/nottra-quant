@@ -33,7 +33,6 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 import pandas as pd
-import talib.abstract as ta
 
 REGIMES = ("trend_up", "trend_down", "range", "fragile")
 KIND = "unknown"
@@ -79,6 +78,8 @@ LIMITS = RegimeLimits()
 
 
 def regime_indicators(dataframe: pd.DataFrame, limits: RegimeLimits | None = None) -> pd.DataFrame:
+    import talib.abstract as ta
+
     lim = limits or LIMITS
     lim.validate()
     df = dataframe.copy()

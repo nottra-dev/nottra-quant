@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from .design_css import SHARED_CSS, SITE_ONLY_CSS
+from .transparency import age_label, source_label, transparency_rows
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SCAN = ROOT / "reports" / "block31.json"
@@ -99,6 +100,44 @@ def _is_stale_payload(payload: dict[str, Any] | None, now: datetime) -> bool:
     return (now - stamp).days > MAX_STALE_DAYS
 
 
+def _source_of(payload: dict[str, Any], asset: str) -> str:
+    refresh = payload.get("refresh") or {}
+    if isinstance(refresh, dict):
+        entry = refresh.get(asset) or {}
+        if isinstance(entry, dict):
+            return str(entry.get("source") or "")
+    return ""
+
+
+def _age_of(row: dict[str, Any], payload: dict[str, Any]) -> float | None:
+    raw = row.get("age_minutes")
+    if raw is not None:
+        try:
+            return float(raw)
+        except (TypeError, ValueError):
+            pass
+    bar_at = _parse_dt(row.get("data_at"))
+    generated = _parse_dt(payload.get("generated_at"))
+    if bar_at is not None and generated is not None:
+        return round((generated - bar_at).total_seconds(), 1) / 60.0
+    return None
+
+
+def _parse_dt(value: Any) -> datetime | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=UTC)
+    return parsed
+
+
 def _rows_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
     removed = set((payload.get("filters") or {}).get("removed_low_volume_assets") or [])
     kept = list(payload.get("kept") or [])
@@ -123,6 +162,9 @@ def _rows_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "relvol": row.get("relative_volume"),
                 "data_at": str(row.get("data_at") or ""),
                 "data_day": _data_day(row),
+                "source": _source_of(payload, asset),
+                "age_minutes": _age_of(row, payload),
+                "volume_measured": bool(row.get("volume_measured")),
                 "reason_text": str(row.get("reason_text") or ""),
                 "in_score": True,
                 "note": "",
@@ -147,6 +189,9 @@ def _rows_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "relvol": row.get("relative_volume"),
                 "data_at": str(row.get("data_at") or ""),
                 "data_day": _data_day(row),
+                "source": _source_of(payload, asset),
+                "age_minutes": _age_of(row, payload),
+                "volume_measured": bool(row.get("volume_measured")),
                 "reason_text": str(row.get("reason_text") or ""),
                 "in_score": False,
                 "note": "dato non aggiornato: fuori dal punteggio",
@@ -174,6 +219,9 @@ def _rows_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "relvol": None,
                 "data_at": "",
                 "data_day": "n/d",
+                "source": _source_of(payload, asset),
+                "age_minutes": None,
+                "volume_measured": False,
                 "reason_text": "volume non disponibile per questo asset in questa scansione",
                 "in_score": False,
                 "note": "volume non disponibile: nessun punteggio in questa scansione",
@@ -199,6 +247,9 @@ def _rows_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "relvol": None,
                 "data_at": "",
                 "data_day": "n/d",
+                "source": _source_of(payload, asset),
+                "age_minutes": None,
+                "volume_measured": False,
                 "reason_text": "fuori punteggio in questa scansione (filtro volatilità o dettaglio non nel report)",
                 "in_score": False,
                 "note": "fuori punteggio in questa scansione (filtro volatilità o dettaglio non nel report)",
@@ -223,6 +274,9 @@ def _rows_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "relvol": None,
                 "data_at": "",
                 "data_day": "n/d",
+                "source": _source_of(payload, asset),
+                "age_minutes": None,
+                "volume_measured": False,
                 "reason_text": "",
                 "in_score": False,
                 "note": "tolto dal filtro volume: nessun punteggio in questa scansione",
@@ -268,6 +322,24 @@ document.querySelectorAll('th button[data-sort]').forEach(btn=>{
   });
 });
 """
+
+
+def _transparency_section() -> str:
+    rows = transparency_rows()
+    if not rows:
+        return ""
+    items = "".join(
+        f"<tr><td>{html.escape(r['claim'])}</td><td><code>{html.escape(r['proof'])}</code></td></tr>"
+        for r in rows
+    )
+    return (
+        '<section id="trasparenza"><h2>Trasparenza: cosa dichiariamo e come lo dimostriamo</h2>'
+        '<p class="lead">Sinistra: cosa dichiariamo. Destra: la prova che esiste davvero, '
+        "con il comando o il file. Limite vero: il software non prevede il futuro e "
+        "non dà consigli di investimento.</p>"
+        "<table><thead><tr><th>Cosa dichiariamo</th><th>Come lo dimostriamo</th></tr></thead>"
+        f"<tbody>{items}</tbody></table></section>"
+    )
 
 
 def _legal_block() -> str:
@@ -318,6 +390,7 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
             '<th><button aria-sort="none" aria-label="Ordina per volatilità 20 giorni" data-sort="vol" type="button">Volatilità 20 giorni</button></th>',
             '<th><button aria-sort="none" aria-label="Ordina per volume relativo" data-sort="relvol" type="button">Volume relativo</button></th>',
             '<th><button aria-sort="none" aria-label="Ordina per data e ora del dato" data-sort="data" type="button">Data e ora del dato</button></th>',
+            '<th><button aria-sort="none" aria-label="Ordina per fonte ed età del dato" data-sort="source" type="button">Fonte e età</button></th>',
             "</tr>",
         ]
     )
@@ -329,13 +402,24 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
         reason = row["reason_text"] or row["note"] or "Motivo non disponibile in questa scansione."
         if row["note"]:
             reason = f"{row['note']}. {reason}" if row["reason_text"] else row["note"]
+        src_label = source_label(row.get("source"))
+        age_txt = age_label(row.get("age_minutes"))
+        if row.get("market") != "crypto":
+            # Daily bars: one session old is the design, say so in plain words.
+            age_txt = f"{age_txt} (ultima seduta)"
+        if row.get("relvol") is None:
+            vol_decl = f"volume non disponibile (fonte: {src_label})"
+        else:
+            vol_decl = f"volume misurato (fonte: {src_label})"
+        reason = f"{reason} · {vol_decl}"
+        src_cell = f"{html.escape(src_label)} · età {html.escape(age_txt)}"
         body_rows.append(
             "<tr tabindex=\"0\" role=\"button\" aria-expanded=\"false\" aria-controls=\"reason-{key}\" data-asset=\"{a}\" data-score=\"{s}\" data-trend=\"{t}\" data-mom1=\"{m1}\" "
             "data-mom3=\"{m3}\" data-mom12=\"{m12}\" data-vol=\"{v}\" data-relvol=\"{r}\" data-data=\"{d}\">"
             "<td><strong>{a}</strong><br><span class=\"muted\">{n}</span></td>"
             "<td class=\"n\">{s}</td><td>{t}</td><td class=\"n\">{m1}</td><td class=\"n\">{m3}</td><td class=\"n\">{m12}</td><td class=\"n\">{v}</td><td class=\"n\">{r}</td>"
-            "<td>{d}</td></tr>"
-            "<tr class=\"reason-row\" id=\"reason-{key}\" data-for=\"{key}\"><td colspan=\"9\">{reason}</td></tr>".format(
+            "<td>{d}</td><td>{src}</td></tr>"
+            "<tr class=\"reason-row\" id=\"reason-{key}\" data-for=\"{key}\"><td colspan=\"10\">{reason}</td></tr>".format(
                 a=html.escape(row["asset"]),
                 s=_fmt_score(row["score"]),
                 t=html.escape(trend),
@@ -345,6 +429,7 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
                 v=_fmt_pct(row["vol"]),
                 r=("n/d" if row["relvol"] is None else _fmt_num(row["relvol"], 3)),
                 d=html.escape(row["data_at"] or "n/d"),
+                src=src_cell,
                 n=html.escape(row["name"]),
                 key=html.escape(row["asset"]),
                 reason=html.escape(reason),
@@ -361,6 +446,7 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
         f"<div class=\"table-wrap\"><table class=\"site-scan\"><thead>{head}</thead><tbody>{''.join(body_rows)}</tbody></table></div>"
         f"<script>{SCRIPT}</script>"
     )
+    body += _transparency_section()
     return _page("Scanner", body)
 
 

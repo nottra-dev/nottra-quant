@@ -17,9 +17,26 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import talib.abstract as ta
 
 from .data import timeframe_delta
+
+
+class _LazyTalib:
+    """Defers ``talib.abstract`` until a lab function actually runs, so
+    importing this module (e.g. ``nottra-quant ci``) does not need the
+    TA-Lib C library."""
+
+    _mod: Any = None
+
+    def __getattr__(self, name: str) -> Any:
+        if _LazyTalib._mod is None:
+            import talib.abstract as _ta
+
+            _LazyTalib._mod = _ta
+        return getattr(_LazyTalib._mod, name)
+
+
+ta = _LazyTalib()  # type: ignore[assignment]
 
 
 def lab_trend_indicators(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.DataFrame:

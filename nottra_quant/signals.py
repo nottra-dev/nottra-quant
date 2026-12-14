@@ -10,7 +10,6 @@ from __future__ import annotations
 from typing import Any
 
 import pandas as pd
-import talib.abstract as ta
 
 TREND_DEFAULTS: dict[str, Any] = {
     "ema_fast": 50,
@@ -31,6 +30,8 @@ MEANREV_DEFAULTS: dict[str, Any] = {
 
 
 def trend_indicators(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.DataFrame:
+    import talib.abstract as ta
+
     df = dataframe.copy()
     df["ema_fast"] = ta.EMA(df, timeperiod=int(params["ema_fast"]))
     df["ema_slow"] = ta.EMA(df, timeperiod=int(params["ema_slow"]))
@@ -63,6 +64,8 @@ def trend_exit(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.Series:
 
 
 def meanrev_indicators(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.DataFrame:
+    import talib.abstract as ta
+
     df = dataframe.copy()
     bands = ta.BBANDS(
         df, timeperiod=20, nbdevup=float(params["bb_std"]), nbdevdn=float(params["bb_std"])

@@ -911,6 +911,7 @@ def doctor_cmd(args: argparse.Namespace) -> None:
 
 def ci_cmd(args: argparse.Namespace) -> None:
     """The same checks as the GitHub CI workflow, in one local command."""
+    import re
     import subprocess
     import sys
 
@@ -920,9 +921,24 @@ def ci_cmd(args: argparse.Namespace) -> None:
         ("tests + coverage", [python, "-m", "pytest", "-q"]),
     ]
     failed: list[str] = []
+    test_summary: dict[str, Any] = {}
     for name, command in steps:
-        print(f"== {name}: {' '.join(command)}")
-        completed = subprocess.run(command, cwd=str(ROOT), check=False)
+        print(f"== {name}: {' '.join(command)}", flush=True)
+        if name == "tests + coverage":
+            completed = subprocess.run(
+                command, cwd=str(ROOT), check=False,
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            )
+            out = completed.stdout or ""
+            print(out, end="")
+            m = re.search(r"(\d+) passed(?:, (\d+) skipped)?", out)
+            if m:
+                test_summary = {
+                    "passed": int(m.group(1)),
+                    "skipped": int(m.group(2) or 0),
+                }
+        else:
+            completed = subprocess.run(command, cwd=str(ROOT), check=False)
         if completed.returncode != 0:
             failed.append(name)
             print(f"== {name}: FAILED (exit {completed.returncode})")
@@ -931,6 +947,19 @@ def ci_cmd(args: argparse.Namespace) -> None:
     if failed:
         print(f"ci: FAILED steps: {', '.join(failed)}")
         raise SystemExit(1)
+    # Block 35 proof: the transparency panel reads this real count.
+    if test_summary:
+        payload = {
+            "ok": True,
+            "passed": test_summary["passed"],
+            "skipped": test_summary["skipped"],
+            "checked_at": datetime.now(UTC).isoformat(),
+            "command": "nottra-quant ci",
+        }
+        (REPORTS / "last_ci.json").write_text(
+            json.dumps(payload, indent=2) + chr(10), encoding="utf-8"
+        )
+        print(f"last_ci: {payload['passed']} passed, {payload['skipped']} skipped -> reports/last_ci.json")
     print("ci: all steps passed (same order as .github/workflows/ci.yml)")
 
 

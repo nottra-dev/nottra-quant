@@ -15,9 +15,18 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
-from .dashboard import _http_text, parse_feed
-
 ROOT = Path(__file__).resolve().parents[1]
+
+def _parse_feed(xml_text: str, source: str, limit: int = 6) -> list[dict[str, Any]]:
+    from .dashboard import parse_feed
+
+    return parse_feed(xml_text, source, limit=limit)
+
+
+def _http(url: str, timeout: float = 6.0) -> str:
+    from .dashboard import _http_text
+
+    return _http_text(url, timeout)
 
 # Free public RSS feeds, no key and no card. Each entry: (source name, url).
 # MarketWatch and CNBC carry general market news; Cointelegraph carries
@@ -89,7 +98,7 @@ def _matches(title: str, asset: str) -> bool:
 
 def parse_feed_items(xml_text: str, source: str) -> list[dict[str, Any]]:
     """Parse one RSS/Atom feed into normalised item dicts (for tests too)."""
-    items = parse_feed(xml_text, source, limit=100)
+    items = _parse_feed(xml_text, source, limit=100)
     out: list[dict[str, Any]] = []
     for item in items:
         out.append(
@@ -114,7 +123,7 @@ def fetch_all(feeds: tuple[tuple[str, str], ...] = FREE_FEEDS, *, now_ts: float 
     errors: dict[str, str] = {}
     for name, url in feeds:
         try:
-            raw = _http_text(url, timeout=10.0)
+            raw = _http(url, timeout=10.0)
             for item in parse_feed_items(raw, name):
                 if item["published_ts"] and item["published_ts"] < cutoff:
                     continue

@@ -40,7 +40,6 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from . import agent as agent_mod
 from . import equity_history, session, tokenstore
 from . import mode as mode_mod
 from .context import context_overview
@@ -52,12 +51,28 @@ from .files import atomic_write_json
 from .lab_config import load_lab_config
 from .net import fetch_with_retry, http_json, http_text
 from .protection import ProtectionGuard, load_limits
-from .regime import RegimeLimits, current_regime, regime_indicators, unstable_mask
-from .sentiment import current_sentiment
 from .supervisor import Supervisor
-from .trends import trend_report
 
 ROOT = Path(__file__).resolve().parents[1]
+
+_agent_mod: Any = None
+
+
+class _LazyAgentModule:
+    """Defers the ``agent`` import (and its ``regime``/``talib`` chain)
+    until a dashboard handler actually uses it. News parsing and the
+    Block 35 transparency endpoints must not need TA-Lib."""
+
+    def __getattr__(self, name: str) -> Any:
+        global _agent_mod
+        if _agent_mod is None:
+            from . import agent as _agent
+
+            _agent_mod = _agent
+        return getattr(_agent_mod, name)
+
+
+agent_mod = _LazyAgentModule()  # type: ignore[assignment]
 REPORTS = ROOT / "reports"
 PAPER = ROOT / "paper"
 # The live risk snapshot is rewritten on every read, so it lives with the
@@ -258,7 +273,15 @@ def context(ttl: float = CONTEXT_TTL) -> dict[str, Any]:
 
 
 def trends(data_dir: Path | None = None) -> dict[str, Any]:
-    return trend_report(data_dir=data_dir)
+    try:
+        from .trends import trend_report
+    except ImportError as exc:
+        return unavailable(f"trend report unavailable: {exc.__class__.__name__} (TA-Lib)")
+
+    try:
+        return trend_report(data_dir=data_dir)
+    except ImportError as exc:
+        return unavailable(f"trend report unavailable: {exc.__class__.__name__} (TA-Lib)")
 
 
 def comparison_note(path: Path | None = None) -> dict[str, Any]:
@@ -849,12 +872,22 @@ def market_regime(pair: str = "BTC/USDT", data_dir: Path | None = None) -> dict[
     path = base / f"{pair.replace('/', '_')}-{TIMEFRAME}.feather"
     if not path.exists():
         return unavailable(f"no cached candles at {path.name}")
+    try:
+        from .regime import RegimeLimits, current_regime, regime_indicators, unstable_mask
+    except ImportError as exc:
+        # TA-Lib present on the CI machine, blocked/absent here: declare it,
+        # do not crash the endpoint with a 500.
+        return unavailable(f"regime indicators unavailable: {exc.__class__.__name__} (TA-Lib)")
+
     limits = RegimeLimits()
     dataframe = load_cached_ohlcv(path).tail(400)
     if len(dataframe) < 50:
         return unavailable("not enough candles for ATR and ADX")
-    frame = regime_indicators(dataframe)
-    blocked = unstable_mask(dataframe, limits)
+    try:
+        frame = regime_indicators(dataframe)
+        blocked = unstable_mask(dataframe, limits)
+    except ImportError as exc:
+        return unavailable(f"regime indicators unavailable: {exc.__class__.__name__} (TA-Lib)")
     row = frame.iloc[-1]
     current = current_regime(dataframe, limits, timeframe=TIMEFRAME)
     return {
@@ -899,6 +932,8 @@ def market_events() -> dict[str, Any]:
 
 def market_sentiment() -> dict[str, Any]:
     """Declared sentiment score with its sources and fetch times."""
+    from .sentiment import current_sentiment
+
     return current_sentiment()
 
 
@@ -1247,6 +1282,8 @@ PAGE = """<!doctype html>
   <a href="#avvisi-work">5. Avvisi</a>
   <a href="#collegamento-exchange">6. Collegamento exchange</a>
   <a href="#aiuto">7. Aiuto</a>
+  <a href="#costi-tasse">8. Costi e tasse</a>
+  <a href="#trasparenza">9. Trasparenza</a>
 </nav>
 
 </header>
@@ -1539,6 +1576,33 @@ PAGE = """<!doctype html>
     <p class=\"lead\">Eventi storici di mercato misurati sui dati, per confronto.</p>
     <div id="market-events">...</div>
   </section>
+<section id="costi-tasse">
+    <h2>Costi, tasse e prezzo netto (Block 35)</h2>
+    <p class="lead">Il portafoglio adottato (Block 29) al lordo e al netto: cambia commissione, slippage e imposta e i numeri si ricalcolano subito. I numeri lordi restano visibili accanto a quelli netti, cosi' si vede quanto mangiano i costi. Imposta italiana sulle plusvalenze: default 26%.</p>
+    <form id="cost-form" onsubmit="return loadCosts(event)">
+      <label class="field">Commissione per operazione (% per lato)
+        <input type="number" id="cost-fee" step="0.01" min="0" value="0.15">
+      </label>
+      <label class="field">Slippage (% per lato)
+        <input type="number" id="cost-slip" step="0.01" min="0" value="0">
+      </label>
+      <label class="field">Imposta sulle plusvalenze (%)
+        <input type="number" id="cost-tax" step="0.5" min="0" max="100" value="26">
+      </label>
+      <button type="submit" id="cost-recalc">Ricalcola</button>
+    </form>
+    <div id="costs-host" role="status" aria-live="polite">...</div>
+  </section>
+<section id="notizie-contesto">
+    <h2>Notizie accanto agli asset — contesto, non consiglio</h2>
+    <p class="lead">Titoli recenti collegati a ogni asset dalle fonti gratuite gia' in uso (MarketWatch, CNBC, Cointelegraph), con data e fonte. Contesto, non un consiglio: nessun punteggio suggerisce di comprare o vendere.</p>
+    <div id="news-context-host">...</div>
+  </section>
+<section id="trasparenza">
+    <h2>Trasparenza: cosa dichiariamo e come lo dimostriamo (Block 35)</h2>
+    <p class="lead">Sinistra: cosa dichiariamo. Destra: la prova che esiste davvero, con il comando o il file. Limiti veri, scritti qui senza nasconderli: il software non prevede il futuro e non da' consigli di investimento.</p>
+    <div id="transparency-host">...</div>
+  </section>
 </main>
 <script>
 const NA = "non disponibile";
@@ -1828,14 +1892,20 @@ async function loadScanner() {
       return (vb == null ? -1e18 : vb) - (va == null ? -1e18 : va);
     });
     const th = function (label, key) { const active = (sortKey === key); return "<th><button type='button' aria-sort='" + (active ? "ascending" : "none") + "' aria-label='Ordina per " + label + "' data-scan-sort='" + key + "'>" + label + "</button></th>"; };
+    const srcMap = {}; Object.keys(rep.refresh || {}).forEach(function (a) { srcMap[a] = (rep.refresh[a] || {}).source || ""; });
     const f = rep.filters || {};
     let html = "<div class='muted'>scansione: " + esc(rep.generated_at || "") + " — guardati " + esc(rep.assets_seen) + ", nel punteggio " + kept.length + ", dato non aggiornato " + ((rep.stale || []).length) + "; tolti volume basso " + esc(f.removed_low_volume || 0) + ", tolti volatilità alta " + esc(f.removed_high_volatility || 0) + "; volume misurato per " + esc(f.volume_measured_count || 0) + " asset</div>";
-    html += "<div class='scan-wrap'><table class='scan'><thead><tr>" + th("asset", "asset") + th("punteggio", "score") + th("trend", "above_ma200") + th("forza 1m%", "mom1_pct") + th("forza 3m%", "mom3_pct") + th("forza 12m%", "mom12_pct") + th("volatilità 20g%", "volatility_20d_pct") + th("volume rel.", "relative_volume") + th("ora dato", "data_at") + "</tr></thead><tbody>";
+    html += "<div class='scan-wrap'><table class='scan'><thead><tr>" + th("asset", "asset") + th("punteggio", "score") + th("trend", "above_ma200") + th("forza 1m%", "mom1_pct") + th("forza 3m%", "mom3_pct") + th("forza 12m%", "mom12_pct") + th("volatilità 20g%", "volatility_20d_pct") + th("volume rel.", "relative_volume") + th("volume (fonte)", "volume_measured") + th("prezzo", "price") + th("fonte e eta'", "source") + th("ora dato", "data_at") + "</tr></thead><tbody>";
     html += kept.map(function (r) {
       const why = r.reason_text || (r.reason || []).join("; ");
-      const vol = (r.relative_volume == null) ? "n/d" : num(r.relative_volume);
-      return "<tr data-scan-asset='" + esc(r.asset) + "' tabindex='0'><td>" + esc(r.asset) + "</td><td>" + num(r.score) + "</td><td>" + (r.above_ma200 ? "sopra MA200" : "sotto MA200") + "</td><td>" + num(r.mom1_pct) + "</td><td>" + num(r.mom3_pct) + "</td><td>" + num(r.mom12_pct) + "</td><td>" + num(r.volatility_20d_pct) + "</td><td>" + esc(vol) + "</td><td>" + esc(r.data_at || "") + "</td></tr>" +
-        "<tr class='scan-detail' hidden><td colspan='9'><div class='scan-reason'><strong>" + esc(r.asset) + ": </strong>" + esc(why) + "</div></td></tr>";
+      const vol = (r.relative_volume == null) ? "non disponibile" : num(r.relative_volume);
+      const srcName = srcMap[r.asset] || "fonte non dichiarata";
+      const volNote = (r.volume_measured === false || r.relative_volume == null) ? "non disponibile" : "misurato";
+      const ageMin = r.age_minutes == null ? null : Number(r.age_minutes);
+      const ageTxt = ageMin == null ? "eta' non disponibile" : (ageMin < 1.5 ? Math.round(ageMin * 60) + " s" : (ageMin < 90 ? Math.round(ageMin) + " min" : (ageMin < 2880 ? (ageMin / 60).toFixed(1).replace(".", ",") + " h" : (ageMin / 1440).toFixed(1).replace(".", ",") + " giorni")));
+      const staleBadge = r.stale ? " <span class='badge bad'>dato non aggiornato</span>" : "";
+      return "<tr data-scan-asset='" + esc(r.asset) + "' tabindex='0'><td>" + esc(r.asset) + "</td><td>" + num(r.score) + "</td><td>" + (r.above_ma200 ? "sopra MA200" : "sotto MA200") + "</td><td>" + num(r.mom1_pct) + "</td><td>" + num(r.mom3_pct) + "</td><td>" + num(r.mom12_pct) + "</td><td>" + num(r.volatility_20d_pct) + "</td><td>" + esc(vol) + "</td><td>" + esc(volNote) + "<div class='muted'>" + esc(srcName) + "</div></td><td>" + num(r.price) + "</td><td>" + esc(srcName) + " - eta' " + esc(ageTxt) + staleBadge + "</td><td>" + esc(r.data_at || "") + "</td></tr>" +
+        "<tr class='scan-detail' hidden><td colspan='12'><div class='scan-reason'><strong>" + esc(r.asset) + ": </strong>" + esc(why) + " Fonte: " + esc(srcName) + ", eta' " + esc(ageTxt) + "; volume: " + esc(volNote) + ".</div></td></tr>";
     }).join("");
     html += "</tbody></table></div>";
     if ((rep.stale || []).length) {
@@ -2078,8 +2148,58 @@ async function loadStrategies2() {
     });
   } catch (err) { host.textContent = NA + ": " + err; }
 }
+async function loadCosts(event) {
+  if (event) event.preventDefault();
+  const host = document.getElementById("costs-host"); if (!host) return false;
+  const fee = document.getElementById("cost-fee").value;
+  const slip = document.getElementById("cost-slip").value;
+  const tax = document.getElementById("cost-tax").value;
+  try {
+    const rep = (await getJson("/api/costs?fee=" + encodeURIComponent(fee) + "&slip=" + encodeURIComponent(slip) + "&tax=" + encodeURIComponent(tax))).body;
+    if (!rep.available) { host.textContent = rep.reason || "..."; return false; }
+    const pc = function (v) { return v == null ? NA : num(v) + "%"; };
+    let html = "<div class='muted'>fonte: " + esc(rep.source_file || "") + " - fuori campione " + esc(rep.oos_start || "") + " -&gt; " + esc(rep.oos_end || "") + "; costo dichiarato nel report: " + esc(rep.declared_cost_pct_per_side) + "% per lato; note: " + esc((rep.adopted || {}).method_note || "") + "</div>";
+    html += "<table><thead><tr><th>motore</th><th>lordo misurato %</th><th>netto di commissioni e slippage %</th><th>imposta %</th><th>netto finale %</th><th>differenza lordo-netto (pp)</th></tr></thead><tbody>";
+    html += (rep.rows || []).map(function (r) {
+      return "<tr><td>" + esc(r.label) + (r.adopted ? " <span class='badge ok'>adottato</span>" : "") + "</td><td class='num'>" + pc(r.gross_measured_pct) + "</td><td class='num'>" + pc(r.net_of_costs_pct) + "</td><td class='num'>" + pc(r.tax_amount_pct) + "</td><td class='num'>" + pc(r.net_pct) + "</td><td class='num'>" + pc(r.cost_drag_pp) + "</td></tr>";
+    }).join("");
+    html += "</tbody></table><div class='muted'>" + esc(rep.note || "") + " " + esc((rep.adopted || {}).tax_note || "") + "</div>";
+    host.innerHTML = html;
+  } catch (err) { host.textContent = "Costi non disponibili: " + err; }
+  return false;
+}
+async function loadNewsContext() {
+  const host = document.getElementById("news-context-host"); if (!host) return;
+  try {
+    const rep = (await getJson("/api/news-context")).body;
+    if (!rep.available) { host.textContent = rep.reason || "..."; return; }
+    let html = "<div class='muted'>" + esc(rep.label || "") + " Controllo: " + esc(rep.fetched_at || "") + " - titoli visti: " + esc(rep.total_seen) + "</div>";
+    const errs = Object.keys(rep.errors || {});
+    if (errs.length) html += "<div class='muted'>fonti non riuscite: " + errs.map(function (k) { return esc(k) + ": " + esc(rep.errors[k]); }).join("; ") + "</div>";
+    html += (rep.rows || []).map(function (r) {
+      const items = (r.items || []).map(function (it) {
+        return "<li>" + esc(it.title) + " <span class='muted'>(" + esc(it.source) + ", " + esc(it.date) + ")</span></li>";
+      }).join("");
+      return "<div><strong>" + esc(r.asset) + "</strong>" + (items ? "<ul>" + items + "</ul>" : " <span class='muted'>" + esc(r.note) + "</span>") + "</div>";
+    }).join("");
+    host.innerHTML = html;
+  } catch (err) { host.textContent = "Notizie non disponibili: " + err; }
+}
+async function loadTransparency() {
+  const host = document.getElementById("transparency-host"); if (!host) return;
+  try {
+    const rep = (await getJson("/api/transparency")).body;
+    if (!rep.available) { host.textContent = rep.reason || "..."; return; }
+    let html = "<table><thead><tr><th>Cosa dichiariamo</th><th>Come lo dimostriamo (prova)</th></tr></thead><tbody>";
+    html += (rep.rows || []).map(function (r) {
+      return "<tr><td>" + esc(r.claim) + "</td><td><code>" + esc(r.proof) + "</code></td></tr>";
+    }).join("");
+    html += "</tbody></table>";
+    host.innerHTML = html;
+  } catch (err) { host.textContent = "Trasparenza non disponibile: " + err; }
+}
 async function refresh() {
-  loadStrategies2(); loadLab26(); loadEngine29(); loadScanner(); loadDataSources(); loadExchanges(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView();
+  loadStrategies2(); loadLab26(); loadEngine29(); loadScanner(); loadDataSources(); loadExchanges(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView(); loadCosts(); loadNewsContext(); loadTransparency();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -2601,6 +2721,27 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 from .health import health_report as _hr
                 feed = getattr(self.server, "live_feed", None)
                 self._json(200, _hr(feed))
+            elif path == "/api/costs":
+                from .transparency import portfolio_costs as _costs
+
+                def _f(name, default):
+                    try:
+                        return float((query.get(name) or [default])[0])
+                    except (TypeError, ValueError):
+                        return float(default)
+
+                self._json(200, _costs(fee_pct_per_side=_f("fee", 0.15), slippage_pct_per_side=_f("slip", 0.0), tax_pct=_f("tax", 26.0)))
+            elif path == "/api/news-context":
+                from .scanner import load_scan as _ls
+                from .transparency import news_context as _nc
+
+                _scan = _ls()
+                _assets = sorted({str(r.get("asset")) for r in ((_scan.get("kept") or []) + (_scan.get("stale") or [])) if r.get("asset")})
+                self._json(200, _nc(assets=_assets or None))
+            elif path == "/api/transparency":
+                from .transparency import transparency_rows as _trows
+
+                self._json(200, {"available": True, "rows": _trows(), "label": "sinistra: cosa dichiariamo - destra: la prova che esiste"})
             elif path == "/api/export/decisions.csv":
                 self._send(200, decisions_csv(), "text/csv; charset=utf-8")
             elif path == "/api/export/equity.csv":
