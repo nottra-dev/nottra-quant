@@ -28,6 +28,7 @@ binds 127.0.0.1 only.
 from __future__ import annotations
 
 import contextlib
+import getpass
 import json
 import sqlite3
 import sys
@@ -42,6 +43,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import equity_history, session, tokenstore
 from . import mode as mode_mod
+from .command_runner import CommandRunner
 from .context import context_overview
 from .costs import TIMEFRAME
 from .data import load_cached_ohlcv
@@ -100,6 +102,20 @@ ACTIONS = ("pause", "stop", "restart", "risk-resume", "start", "resume", "emerge
 PROTECTION_SWITCHES = ("daily_loss", "kill_switch", "breaker_reduce", "breaker_stop", "data", "single_asset", "total_exposure", "leverage")
 
 _news_cache: dict[str, Any] = {"at": 0.0, "payload": None}
+_command_runner: CommandRunner | None = None
+_command_runner_lock = threading.Lock()
+
+
+def dashboard_command_runner(server: Any = None) -> CommandRunner:
+    """One runner per process; tests can inject their own on the server."""
+    injected = getattr(server, "command_runner", None) if server is not None else None
+    if injected is not None:
+        return injected
+    global _command_runner
+    with _command_runner_lock:
+        if _command_runner is None:
+            _command_runner = CommandRunner()
+    return _command_runner
 _context_cache: dict[str, Any] = {"at": 0.0, "payload": None}
 _supervisor_lock = threading.Lock()
 _supervisor: Supervisor | None = None
@@ -1269,6 +1285,7 @@ PAGE = """<!doctype html>
   <p class="muted">last updated: <span id="updated-at">...</span></p>
 <nav class="topnav" aria-label="sezioni">
   <a href="#stato-adesso">1. Stato adesso</a>
+  <a href="#comandi">Comandi (Block 45)</a>
   <a href="#fonti-dati">2. Fonti dati</a>
   <a href="#decisioni-evidenza">3. Decisioni e posizioni</a>
   <a href="#laboratorio">4. Laboratorio strategie</a>
@@ -1294,6 +1311,24 @@ PAGE = """<!doctype html>
       <button onclick="act('emergency-stop')" class="danger">Stop di emergenza</button>
     </div>
     <div id="protection-switches" class="muted"></div>
+  </section>
+<section id="comandi">
+    <h2>Comandi (Block 45)</h2>
+    <p class="lead">Ogni pulsante esegue il comando vero, come se lo scrivessi nel terminale. Un comando per volta: mentre uno gira, gli altri sono spenti. Solo paper trading, nessun ordine vero, nessuna chiave nel browser.</p>
+    <div id="cmd-busy" class="muted"></div>
+    <div id="comandi-buttons" class="cmd-grid"></div>
+    <div id="cmd-start-error" class="errmsg"></div>
+    <div id="cmd-sync" class="muted">ritardo schermo: non misurato (serve un comando finito mentre la pagina guarda)</div>
+    <div id="comandi-panel" class="cmd-panel muted">nessun comando lanciato in questa installazione</div>
+    <h3 style="font-size:15px;margin:14px 0 6px">Registro delle azioni</h3>
+    <div class="cmd-filters">
+      <label>comando<select id="cmd-filter-command" onchange="loadCommands()"><option value="">tutti</option></select></label>
+      <label>esito<select id="cmd-filter-outcome" onchange="loadCommands()"><option value="">tutti</option><option value="finito">finito</option><option value="fallito">fallito</option><option value="interrotto">interrotto</option></select></label>
+      <label><span>&nbsp;</span><button onclick="loadCommands()">Aggiorna</button></label>
+      <label><span>&nbsp;</span><span id="cmd-sse" class="muted">eventi del server: collegamento...</span></label>
+    </div>
+    <div id="cmd-audit" class="cmd-audit">...</div>
+    <div class="muted">Registro su file: <code>paper/commands/audit.jsonl</code> (righe una per comando, con chi e quando). Resta dopo il riavvio. Stato del comando in <code>paper/commands/state.json</code>.</div>
   </section>
 <section>
     <h2>Curva del patrimonio e del prezzo in tempo reale</h2>
@@ -3150,13 +3185,197 @@ async function loadStatoChart() {
       (live.stale_note ? " - " + live.stale_note : "") + (live.price && live.price.source ? " - fonte prezzo: " + live.price.source : "");
   } catch (err) { /* chart stays empty rather than inventing a curve */ }
 }
-initChartPointer(); refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAvvisi(); loadForward();
+window.NOTTRA_COMMANDS = {lastDelayMs: null, lastJobId: null, lastStatus: null};
+let COMMANDS_PREV = null;
+function cmdWhen(value) {
+  if (!value) return "- ";
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? esc(value) : esc(d.toLocaleString());
+}
+function cmdBadge(status) {
+  const cls = status === "finito" ? "ok" : (status === "in corso" ? "warn" : "bad");
+  return "<span class='badge " + cls + "'>" + esc(status || "?") + "</span>";
+}
+function cmdDuration(job) {
+  if (!job) return "- ";
+  if (job.duration_ms != null) return (Number(job.duration_ms) / 1000).toFixed(1) + " s";
+  if (job.status === "in corso" && job.started_at) {
+    const seconds = (Date.now() - Date.parse(job.started_at)) / 1000;
+    return isNaN(seconds) ? "..." : Math.max(0, seconds).toFixed(1) + " s (in corso)";
+  }
+  return "- ";
+}
+function buildCommandButtons(commands) {
+  const host = document.getElementById("comandi-buttons");
+  if (!host || host.dataset.built === "1") return;
+  host.innerHTML = (commands || []).map(function (c) {
+    return "<button data-cmd='" + esc(c.name) + "'>" +
+      esc(c.label) + "<small>" + esc(c.description) + "</small></button>";
+  }).join("");
+  host.dataset.built = "1";
+  host.querySelectorAll("button").forEach(function (b) {
+    b.dataset.base = b.innerHTML;
+    b.addEventListener("click", function () { startCommand(b.dataset.cmd); });
+  });
+}
+function renderCommandPanel(data) {
+  const running = data.running ? data.current : null;
+  document.querySelectorAll("#comandi-buttons button").forEach(function (b) {
+    const mine = running && running.command === b.dataset.cmd;
+    b.disabled = !!running;
+    b.title = running && !mine ? "in corso: " + running.label : "";
+    b.innerHTML = mine ? "in corso: " + esc(running.label) : (b.dataset.base || b.innerHTML);
+  });
+  const busy = document.getElementById("cmd-busy");
+  if (busy) busy.textContent = running ? "in corso: " + running.label + " - gli altri pulsanti sono disattivati finche' finisce" : "nessun comando in corso";
+  const panel = document.getElementById("comandi-panel");
+  if (!panel) return;
+  const job = data.current || data.last;
+  if (!job) { panel.innerHTML = "<div>nessun comando lanciato in questa installazione</div>"; return; }
+  let outcome = "";
+  if (job.error) outcome = "<div class='errmsg'>esito: " + esc(job.error) + "</div>";
+  else outcome = "<div class='okmsg'>esito: " + esc(job.status === "finito" ? "comando finito senza errori" : job.status) + "</div>";
+  const lines = job.tail && job.tail.length ? job.tail.join("\\n") : "nessuna riga di output";
+  panel.innerHTML =
+    "<div class='cmd-head'>" + cmdBadge(job.status) + "<strong>" + esc(job.label) + "</strong>" +
+    "<span class='cmd-meta'>inizio: " + cmdWhen(job.started_at) + "</span>" +
+    "<span class='cmd-meta'>durata: " + cmdDuration(job) + "</span>" +
+    (job.exit_code == null ? "" : "<span class='cmd-meta'>codice: " + esc(job.exit_code) + "</span>") +
+    "<span class='cmd-meta'>chi: " + esc(job.actor || "") + "</span></div>" + outcome +
+    "<pre class='cmd-log'>" + esc(lines) + "</pre>";
+}
+function renderCommandAudit(data) {
+  const host = document.getElementById("cmd-audit");
+  if (!host) return;
+  const rows = data.history || [];
+  if (!rows.length) {
+    host.innerHTML = "<div class='muted'>registro vuoto con questi filtri</div>";
+    return;
+  }
+  const body = rows.map(function (r) {
+    return "<tr><td>" + cmdWhen(r.ts) + "</td><td>" + esc(r.label || r.command) +
+      "</td><td>" + esc(r.actor || "") + "</td><td>" + cmdBadge(r.outcome) +
+      "</td><td class='n'>" + cmdDuration(r) + "</td><td class='n'>" + esc(r.exit_code == null ? "- " : r.exit_code) +
+      "</td><td>" + esc(r.error || "") + "</td></tr>";
+  }).join("");
+  host.innerHTML = "<table><thead><tr><th>quando</th><th>comando</th><th>chi</th><th>esito</th><th class='n'>durata</th><th class='n'>codice</th><th>errore vero</th></tr></thead><tbody>" + body + "</tbody></table>";
+}
+function fillCommandFilter(commands) {
+  const select = document.getElementById("cmd-filter-command");
+  if (!select || select.dataset.built === "1") return;
+  (commands || []).forEach(function (c) {
+    const option = document.createElement("option");
+    option.value = c.name;
+    option.textContent = c.label;
+    select.appendChild(option);
+  });
+  select.dataset.built = "1";
+}
+function noteCommandLatency(data) {
+  const job = data.current || data.last;
+  const prev = COMMANDS_PREV;
+  const prevJob = prev ? (prev.current || prev.last) : null;
+  if (job && prevJob && job.id === prevJob.id && prevJob.status === "in corso" && job.status !== "in corso" && job.ended_at) {
+    const delay = Math.max(0, Date.now() - Date.parse(job.ended_at));
+    window.NOTTRA_COMMANDS.lastDelayMs = delay;
+    window.NOTTRA_COMMANDS.lastJobId = job.id;
+    window.NOTTRA_COMMANDS.lastStatus = job.status;
+    const label = document.getElementById("cmd-sync");
+    if (label) label.textContent = "schermo aggiornato " + delay + " ms dopo la fine del comando (" + job.status + ")";
+    try { sessionStorage.setItem("nottra-cmd-delay", String(delay)); } catch (err) { /* private mode */ }
+  }
+  COMMANDS_PREV = data;
+}
+async function loadCommands() {
+  const command = (document.getElementById("cmd-filter-command") || {}).value || "";
+  const outcome = (document.getElementById("cmd-filter-outcome") || {}).value || "";
+  const url = "/api/commands?command=" + encodeURIComponent(command) + "&outcome=" + encodeURIComponent(outcome);
+  try {
+    const data = (await getJson(url)).body;
+    applyCommandSnapshot(data);
+    renderCommandAudit(data);
+  } catch (err) {
+    const panel = document.getElementById("comandi-panel");
+    if (panel) panel.textContent = "non disponibile: " + err;
+  }
+}
+function applyCommandSnapshot(data) {
+  buildCommandButtons(data.commands);
+  fillCommandFilter(data.commands);
+  renderCommandPanel(data);
+  noteCommandLatency(data);
+  window.NOTTRA_COMMANDS.running = data.running;
+  window.NOTTRA_COMMANDS.status = (data.current || data.last || {}).status || "in attesa";
+  window.NOTTRA_COMMANDS.polls = (window.NOTTRA_COMMANDS.polls || 0) + 1;
+  window.NOTTRA_COMMANDS.lastPollAt = new Date().toISOString();
+  window.NOTTRA_COMMANDS.visibility = document.visibilityState;
+  const command = (document.getElementById("cmd-filter-command") || {}).value || "";
+  const outcome = (document.getElementById("cmd-filter-outcome") || {}).value || "";
+  if (!command && !outcome) renderCommandAudit(data);
+}
+function startCommandEvents() {
+  const label = document.getElementById("cmd-sse");
+  if (!window.EventSource) {
+    if (label) label.textContent = "eventi del server non supportati: usa Aggiorna";
+    return;
+  }
+  const source = new EventSource("/api/commands/events");
+  window.NOTTRA_COMMAND_EVENTS = source;
+  source.onopen = function () { if (label) label.textContent = "eventi del server collegati"; };
+  source.onerror = function () { if (label) label.textContent = "eventi interrotti, riprovo..."; };
+  source.onmessage = function (message) {
+    try {
+      const was = COMMANDS_PREV;
+      const data = JSON.parse(message.data);
+      applyCommandSnapshot(data);
+      const before = was ? (was.current || was.last) : null;
+      const now = data.current || data.last;
+      if (before && now && before.id === now.id && before.status === "in corso" && now.status !== "in corso") {
+        loadCommands();
+      }
+    } catch (err) { /* a broken event must not stop the next one */ }
+  };
+}
+async function startCommand(name) {
+  const error = document.getElementById("cmd-start-error");
+  if (error) error.textContent = "";
+  try {
+    await postJson("/api/commands/start", {command: name});
+  } catch (err) {
+    if (error) error.textContent = "rifiutato: " + err.message;
+  }
+  await loadCommands();
+}
+try {
+  const savedDelay = sessionStorage.getItem("nottra-cmd-delay");
+  const delayLabel = document.getElementById("cmd-sync");
+  if (savedDelay && delayLabel) delayLabel.textContent = "ultimo ritardo misurato: " + savedDelay + " ms (eventi del server)";
+} catch (err) { /* private mode */ }
+initChartPointer(); refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAvvisi(); loadForward(); loadCommands(); startCommandEvents();
 setInterval(function () { refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadAvvisi(); loadForward(); }, 5000);
 </script>
 </body>
 </html>
 """
-PAGE = PAGE.replace("/*CSS34*/", SHARED_CSS + DASHBOARD_ONLY_CSS)
+COMMANDS_CSS = """
+.cmd-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));margin:8px 0}
+.cmd-grid button{margin:0;text-align:left;padding:10px 12px;min-height:48px;line-height:1.3}
+.cmd-grid button small{display:block;color:var(--muted);font-weight:400;margin-top:3px;font-size:var(--t1)}
+.cmd-grid button[disabled]{opacity:.55;cursor:not-allowed}
+.cmd-panel{background:var(--inset);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;margin:10px 0}
+.cmd-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.cmd-meta{color:var(--txt2);font-size:var(--t2)}
+.cmd-log{max-height:260px;min-height:60px;margin:6px 0 0}
+.cmd-filters{display:flex;gap:12px;flex-wrap:wrap;align-items:end;margin:8px 0}
+.cmd-filters label{font-size:var(--t1);color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.cmd-filters input[type=checkbox]{width:auto;margin:0 4px 0 0}
+.cmd-audit{overflow-x:auto;max-width:100%}
+.cmd-audit table{min-width:980px;table-layout:auto}
+.cmd-audit th,.cmd-audit td{white-space:nowrap}
+.cmd-audit td:last-child{white-space:normal;min-width:260px;overflow-wrap:anywhere}
+@media(max-width:560px){.cmd-audit table{min-width:640px;font-size:var(--t1)}.cmd-grid{grid-template-columns:minmax(0,1fr)}}
+"""
+PAGE = PAGE.replace("/*CSS34*/", SHARED_CSS + DASHBOARD_ONLY_CSS + COMMANDS_CSS)
 
 
 
@@ -3195,6 +3414,46 @@ class DashboardHandler(BaseHTTPRequestHandler):
         if payload:
             return str(payload.get("token", "") or "")
         return ""
+
+    def _command_events(self) -> None:
+        """Block 45: push command state on a dedicated connection.
+
+        The page also refreshes many panels; with plain polling those requests
+        queue behind the heavy ones. One server-sent event stream stays open
+        and sends a new snapshot only when the job state changes.
+        """
+        runner = dashboard_command_runner(self.server)
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        last_signature: tuple[Any, ...] | None = None
+        last_beat = time.monotonic()
+        try:
+            while True:
+                snapshot = runner.snapshot()
+                current = snapshot.get("current") or {}
+                last = snapshot.get("last") or {}
+                signature = (
+                    current.get("id"), current.get("status"),
+                    last.get("id"), last.get("status"),
+                    len(snapshot.get("history") or []),
+                )
+                if signature != last_signature:
+                    payload = json.dumps(snapshot, ensure_ascii=False, default=str)
+                    self.wfile.write(f"data: {payload}\n\n".encode())
+                    self.wfile.flush()
+                    last_signature = signature
+                    last_beat = time.monotonic()
+                elif time.monotonic() - last_beat > 15.0:
+                    self.wfile.write(b": ping\n\n")
+                    self.wfile.flush()
+                    last_beat = time.monotonic()
+                time.sleep(0.25)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return
 
     def do_GET(self) -> None:  # noqa: N802 - http.server API
         if not self._local():
@@ -3411,6 +3670,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 if feed is not None and feed.status().get("available"):
                     current = feed.status().get("price")
                 self._json(200, status_page(price=current, feed=feed))
+            elif path == "/api/commands/events":
+                self._command_events()
+                return
+            elif path == "/api/commands":
+                command_filter = (query.get("command") or [""])[0] or None
+                outcome_filter = (query.get("outcome") or [""])[0] or None
+                self._json(200, dashboard_command_runner(self.server).snapshot(command_filter, outcome_filter))
             elif path == "/api/activity":
                 limit_value = int((query.get("limit") or ["50"])[0])
                 self._json(200, activity_log(limit=max(1, min(50, limit_value))))
@@ -3458,6 +3724,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
             self._json(401, {"error": "unauthorized: local token required for commands"})
             return
         tokenstore.audit("action_allowed", f"route={path} from {self.client_address[0]}")
+        if path == "/api/commands/start":
+            runner = dashboard_command_runner(self.server)
+            actor = f"{getpass.getuser()}@{self.client_address[0]}"
+            code, result = runner.start(
+                str(payload.get("command", "")),
+                actor=actor,
+                confirm_text=str(payload.get("confirm_text", "")),
+            )
+            self._json(code, result)
+            return
         if path == "/api/exchange-probe":
             from .exchange_link import probe_exchange as _probe_ex
             result = _probe_ex(
@@ -3548,12 +3824,14 @@ def make_server(
     token: str | None = None,
     live_ws_url: str = COINBASE_WS_URL,
     start_live_feed: bool = True,
+    command_runner: CommandRunner | None = None,
 ) -> ThreadingHTTPServer:
     if host not in ("127.0.0.1", "localhost"):
         raise ValueError("the dashboard binds 127.0.0.1 only")
     server = ThreadingHTTPServer((host, port), DashboardHandler)
     server.coinbase_url = coinbase_url  # type: ignore[attr-defined]
     server.kraken_url = kraken_url  # type: ignore[attr-defined]
+    server.command_runner = command_runner  # type: ignore[attr-defined]
     server.token = token if token is not None else tokenstore.ensure_token()  # type: ignore[attr-defined]
     if start_live_feed:
         from .livefeed import LiveFeed, log_transition

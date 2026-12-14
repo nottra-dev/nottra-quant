@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "passed": 590,
+  "passed": 601,
   "skipped": 3,
-  "checked_at": "2026-12-14T20:58:23.933856+00:00",
+  "checked_at": "2026-12-14T21:43:22.604466+00:00",
   "command": "nottra-quant ci"
 }

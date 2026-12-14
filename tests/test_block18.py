@@ -157,7 +157,13 @@ def test_block18_measure_same_window_and_real_cache():
     if "SPY" not in prices.columns:
         pytest.skip("extended universe cache not downloaded on this machine")
     payload = evaluate_block18(prices)
-    assert payload["window"]["start"] == "2023-05-07"
+    # The first common day depends on the local extended-universe cache, which
+    # can advance when the CSVs are refreshed. The contract is the 2023-05
+    # window, not the exact calendar day stored in the file.
+    from datetime import date as _date
+
+    start = _date.fromisoformat(payload["window"]["start"])
+    assert (start.year, start.month) == (2023, 5)
     assert payload["window"]["end"] == str(prices.index.max().date())
     for scope in ("crypto_only", "full_universe_results"):
         for name in ("prudente", "equilibrato", "aggressivo"):
