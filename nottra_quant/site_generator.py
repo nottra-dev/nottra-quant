@@ -333,147 +333,8 @@ document.querySelectorAll('th button[data-sort]').forEach(btn=>{
 
 
 
-CHART_WEB_SCRIPT = r"""
-(function(){
-  "use strict";
-  var DATA_URL = "web-data.json";
-  var canvas = document.getElementById("web-chart");
-  var meta = document.getElementById("web-chart-meta");
-  var cross = document.getElementById("web-chart-cross");
-  var ind = document.getElementById("web-ind");
-  var notes = document.getElementById("web-ind-notes");
-  var symSel = document.getElementById("web-sym");
-  var tfSel = document.getElementById("web-tf");
-  var state = {bundle:null, payload:window.WEB_CHART||{}, bundleStale:false, hover:-1};
-  function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
-  function fmt(v){ if(v===null||v===undefined) return "n/d"; return Number(v).toLocaleString("it-IT",{maximumFractionDigits:2}); }
-  function draw(){
-    var p = state.payload||{};
-    var showLevelsConf = !state.bundleStale && !!p.show_levels;
-    var ctx = canvas.getContext("2d");
-    var W = canvas.clientWidth||960, H = 360;
-    var dpr = window.devicePixelRatio||1;
-    canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    ctx.clearRect(0,0,W,H);
-    var candles = p.candles||[];
-    var head = (p.header||((p.symbol||"")+" "+(p.timeframe||"")+" · feed: "+(p.feed_label||"prezzo di mercato")+" · fonte: "+(p.source||"non disponibile")))+" · dato: "+(p.data_at||"n/d")+" · età "+(p.age_label||"n/d")+" · "+(p.volume_note||"");
-    if(p.gap&&p.gap.available){ head += " · scarto: "+(p.gap.gap_points!==null&&p.gap.gap_points!==undefined?p.gap.gap_points:"n/d")+" punti ("+(p.gap.gap_pct_of_market!==null&&p.gap.gap_pct_of_market!==undefined?p.gap.gap_pct_of_market:"n/d")+"%)"; if(p.gap.over_threshold){ head += " — SCARTO OLTRE SOGLIA "+(p.gap.threshold_pct||0.2)+"%: i due mondi non coincidono, risultati non confrontabili"; } }
-    if(!p.available){ meta.textContent = "DATO NON DISPONIBILE: "+(p.reason||"nessuna candela reale")+" — fonte: "+(p.source||"non disponibile"); ctx.fillStyle=cssVar("--muted"); ctx.font="13px system-ui"; ctx.fillText("nessuna candela disponibile", 12, 24); return; }
-    if(state.bundleStale){ head += " · FILE DATI OLTRE 24 ORE: livelli non mostrati"; }
-    else if(p.stale){ head += " · DATO OLTRE "+(p.threshold_minutes||90)+" MIN: livelli non mostrati"; }
-    if(p.gap&&p.gap.over_threshold){ meta.classList.add("gap-alert"); } else { meta.classList.remove("gap-alert"); }
-    meta.textContent = head;
-    canvas.setAttribute("aria-label", "Grafico a candele statico "+(p.symbol||"")+" "+(p.timeframe||"")+" — "+(p.source||""));
-    var padL=8, padR=74, padT=26, padB=30, volH = p.volume_available?44:0;
-    var cw = Math.max(1,W-padL-padR), ch = H-padT-padB-volH;
-    var lo=Infinity, hi=-Infinity;
-    candles.forEach(function(c){ if(c.l<lo)lo=c.l; if(c.h>hi)hi=c.h; });
-    var lv = showLevelsConf ? (p.levels||{}) : {};
-    ["entry","stop","target"].forEach(function(k){ var v=lv[k]; if(typeof v==="number"){ if(v<lo)lo=v; if(v>hi)hi=v; } });
-    if(!isFinite(lo)){ return; }
-    if(hi===lo){ hi+=1; lo-=1; }
-    var step = cw/Math.max(1,candles.length);
-    var bw = Math.max(1, Math.min(9, step*0.7));
-    function Y(v){ return padT + (hi-v)/(hi-lo)*ch; }
-    ctx.font="11px system-ui";
-    ctx.textAlign="left";
-    for(var g=0;g<=4;g++){ var v2=lo+(hi-lo)*g/4; var y=Y(v2);
-      ctx.strokeStyle=cssVar("--line2"); ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+cw,y); ctx.stroke();
-      ctx.fillStyle=cssVar("--muted"); ctx.fillText(fmt(v2), padL+cw+6, y+4); }
-    var vmax=0; candles.forEach(function(c){ if(c.v!==null&&c.v!==undefined&&c.v>vmax)vmax=c.v; });
-    candles.forEach(function(c,i){
-      var x = padL + i*step + step/2;
-      var up = c.c>=c.o;
-      ctx.strokeStyle = cssVar(up?"--pos":"--neg");
-      ctx.beginPath(); ctx.moveTo(x,Y(c.h)); ctx.lineTo(x,Y(c.l)); ctx.stroke();
-      ctx.fillStyle = cssVar(up?"--pos":"--neg");
-      var y1=Y(Math.max(c.o,c.c)), y2=Y(Math.min(c.o,c.c));
-      ctx.fillRect(x-bw/2, y1, bw, Math.max(1,y2-y1));
-      if(p.volume_available && c.v!==null && c.v!==undefined && vmax>0){
-        var vh = c.v/vmax*volH;
-        ctx.globalAlpha=0.55; ctx.fillRect(x-bw/2, padT+ch+volH-vh, bw, vh); ctx.globalAlpha=1;
-      }
-    });
-    ctx.strokeStyle=cssVar("--accent"); ctx.lineWidth=1.5; ctx.beginPath();
-    var started=false;
-    candles.forEach(function(c,i){ if(c.ma200===null||c.ma200===undefined) return;
-      var x=padL+i*step+step/2, y=Y(c.ma200); if(!started){ctx.moveTo(x,y);started=true;} else ctx.lineTo(x,y); });
-    ctx.stroke(); ctx.lineWidth=1;
-    ctx.font="11px system-ui"; ctx.textAlign="center"; ctx.fillStyle=cssVar("--muted");
-    var every=Math.max(1,Math.floor(candles.length/6));
-    candles.forEach(function(c,i){ if(i%every===0){ ctx.fillText(String(c.t).slice(0,16), padL+i*step+step/2, H-8); }});
-    function levelLine(v,label,colorVar){
-      if(typeof v!=="number") return;
-      var y=Y(v);
-      ctx.strokeStyle=cssVar(colorVar); ctx.setLineDash([6,4]);
-      ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+cw,y); ctx.stroke(); ctx.setLineDash([]);
-      ctx.textAlign="left"; ctx.fillStyle=cssVar(colorVar);
-      ctx.fillText(label+" "+fmt(v), padL+8, y-4);
-    }
-    levelLine(lv.entry,"INGRESSO","--accent");
-    levelLine(lv.stop,"INVALIDAZIONE","--neg");
-    levelLine(lv.target,"TARGET","--pos");
-    if(p.stale && !showLevelsConf){
-      ctx.textAlign="left"; ctx.fillStyle=cssVar("--warn");
-      ctx.fillText("DATO OLTRE SOGLIA: livelli non disegnati", padL+8, padT-8);
-    }
-    if(state.hover>=0 && candles[state.hover]){
-      var hc=candles[state.hover]; var hx=padL+state.hover*step+step/2;
-      ctx.strokeStyle=cssVar("--txt2"); ctx.beginPath(); ctx.moveTo(hx,padT); ctx.lineTo(hx,padT+ch); ctx.stroke();
-      cross.textContent = "Mirino: "+hc.t+" · prezzo "+fmt(hc.c)+" (alto "+fmt(hc.h)+", basso "+fmt(hc.l)+")";
-    }
-    var last = candles[candles.length-1]||{};
-    function card(label,value,sub){
-      return '<div class="card"><p class="label">'+label+'</p><p class="value">'+value+'</p><p class="sub">'+sub+'</p></div>';
-    }
-    ind.innerHTML =
-      card("Prezzo (chiusura)", fmt(last.c), String(last.t||"")) +
-      card("Media mobile 200", fmt(last.ma200), "media delle ultime 200 chiusure") +
-      card("Distanza dalla media 200", (last.dist_ma200_pct===null||last.dist_ma200_pct===undefined?"n/d":fmt(last.dist_ma200_pct)+"%"), "(chiusura / media 200 − 1) × 100") +
-      card("ATR 14", fmt(last.atr), "escursione media Wilder, in punti prezzo") +
-      card("RSI 14", fmt(last.rsi), "0–100: forza relativa di Wilder");
-    var n=p.notes||{};
-    notes.textContent = [n.ma200,n.atr,n.rsi,n.ma200_distance,n.volume].filter(Boolean).join(" ");
-  }
-  function applyPayload(p){
-    state.payload=p||{};
-    var sym = symSel.value, tf = tfSel.value;
-    draw();
-  }
-  function loadBundle(){
-    var done=function(bundle){
-      state.bundle=bundle; state.bundleStale=!!bundle.stale;
-      var charts=bundle.charts||{};
-      var syms=Object.keys(charts);
-      symSel.innerHTML = syms.map(function(s){ return '<option value="'+s+'">'+s+"</option>"; }).join("");
-      if(syms.indexOf("BTC/USD")>=0) symSel.value="BTC/USD";
-      function pick(){
-        state.payload = ((charts[symSel.value]||{})[tfSel.value])||{};
-        draw();
-      }
-      symSel.addEventListener("change", pick);
-      tfSel.addEventListener("change", pick);
-      pick();
-    };
-    if(window.fetch){ fetch(DATA_URL).then(function(r){ return r.ok?r.json():null; }).then(done).catch(function(){ done(null); }); }
-    else done(null);
-  }
-  canvas.addEventListener("pointermove", function(e){
-    var rect=canvas.getBoundingClientRect();
-    var p=state.payload||{}; var candles=p.candles||[];
-    if(!candles.length) return;
-    var padL=8, padR=74;
-    var cw=rect.width-padL-padR;
-    var idx=Math.floor((e.clientX-rect.left-padL)/cw*candles.length);
-    state.hover = Math.max(0, Math.min(candles.length-1, idx));
-    draw();
-  });
-  canvas.addEventListener("pointerleave", function(){ state.hover=-1; cross.textContent="Mirino: sposta il mouse sul grafico per prezzo e ora sotto il cursore."; });
-  window.addEventListener("resize", draw);
-  loadBundle();
-})();
-"""
+CHART_CORE_JS = Path(__file__).with_name("chart_core.js").read_text(encoding="utf-8")
+CHART_WEB_SCRIPT = Path(__file__).with_name("chart_web.js").read_text(encoding="utf-8")
 
 SORT_SCRIPT = r"""
 (function(){
@@ -773,33 +634,63 @@ def _web_age_note(web: dict[str, Any] | None, *, now: datetime | None) -> str:
 
 
 def render_grafico(web: dict[str, Any] | None, *, now: datetime | None = None) -> str:
-    """Static chart page. Candles still live in web-data.json: this page
-    only reads it, and on a stale bundle it refuses to show levels."""
+    """Block 44 chart page: real candles, declared feed, declared time zone."""
     stamp = now or datetime.now(UTC)
-    charts = (web or {}).get("charts") or {}
-    default_payload = ((charts.get("BTC/USD") or {}).get("1h")) or {}
-    embedded = json.dumps(strip_secrets(default_payload), ensure_ascii=False)
     body = (
-        "<h1>Grafico (versione web)</h1>"
-        '<p class="lead">Le stesse candele della dashboard locale, lette '
-        "da un file dati statico. La fonte e l'età del dato stanno "
-        "sopra il grafico. Se il file dati ha più di 24 ore, la pagina "
-        "lo dice e non mostra i livelli di ingresso.</p>"
+        "<h1>Grafico</h1>"
+        '<p class="lead">Candele vere dalla catena dichiarata (Binance → Coinbase → '
+        "Kraken → mercato), niente candele inventate. Feed, età del dato e fuso "
+        "orario sono scritti sul grafico: nessuna ora nascosta.</p>"
         f"{_web_age_note(web, now=stamp)}"
-        '<p class="controls"><label>Simbolo '
-        '<select id="web-sym" aria-label="Simbolo"></select></label> '
-        '<label>Periodo <select id="web-tf" aria-label="Periodo">'
-        '<option value="15m">15m</option><option value="1h" selected>1h</option>'
-        '<option value="1d">1D</option><option value="1w">1W</option>'
-        "</select></label></p>"
+        "<style>"
+        ".chart-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}"
+        ".chart-toolbar>label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}"
+        ".chart-toolbar select,.chart-toolbar button{min-height:40px;background:var(--panel2);"
+        "color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit}"
+        ".chart-toolbar button{cursor:pointer}"
+        ".chart-ind{border:1px solid var(--line);border-radius:8px;padding:4px 10px;display:flex;"
+        "gap:12px;flex-wrap:wrap;margin:0}"
+        ".chart-ind legend{font-size:12px;color:var(--muted);padding:0 4px}"
+        ".chart-ind label{font-size:13px;display:flex;gap:6px;align-items:center;min-height:32px}"
+        ".chart-wrap{position:relative;margin:8px 0 0}"
+        "#web-chart{display:block;width:100%;height:520px;background:var(--inset);"
+        "border:1px solid var(--line);border-radius:8px;touch-action:none;cursor:crosshair}"
+        ".chart-tip{position:absolute;display:none;background:var(--panel2);border:1px solid var(--line);"
+        "border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.45;max-width:260px;"
+        "pointer-events:none;z-index:5;color:var(--txt)}"
+        ".chart-legend{margin-top:8px}"
+        ".chip{display:inline-flex;align-items:center;gap:6px;margin:0 10px 6px 0;"
+        "font-size:12px;color:var(--txt2)}"
+        ".chip i{width:10px;height:10px;border-radius:2px;display:inline-block}"
+        "#web-chart-meta{font-size:13px;color:var(--txt2)}"
+        "@media(max-width:768px){#web-chart{height:440px}}"
+        "@media(max-width:420px){#web-chart{height:360px}.chart-toolbar{gap:8px}"
+        ".chart-toolbar>label{flex:1 1 45%}.chart-toolbar select{width:100%}"
+        "#web-reset{min-height:44px;flex:1 1 100%}.chart-ind{flex:1 1 100%}}"
+        "</style>"
+        '<div class="chart-toolbar">'
+        '<label>Strumento<select id="web-sym" aria-label="Strumento"></select></label>'
+        '<label>Periodo<select id="web-tf" aria-label="Periodo"></select></label>'
+        '<label>Fuso orario<select id="web-tz" aria-label="Fuso orario"></select></label>'
+        '<fieldset class="chart-ind"><legend>Indicatori</legend>'
+        '<label><input type="checkbox" id="web-sma20"> SMA 20</label>'
+        '<label><input type="checkbox" id="web-sma50" checked> SMA 50</label>'
+        '<label><input type="checkbox" id="web-sma200"> SMA 200</label>'
+        '<label><input type="checkbox" id="web-rsi"> RSI 14</label>'
+        "</fieldset>"
+        '<button id="web-reset" type="button">Vista iniziale</button>'
+        "</div>"
         '<p id="web-chart-meta" aria-live="polite">Caricamento…</p>'
-        '<canvas id="web-chart" width="960" height="360" role="img" '
-        'aria-label="Grafico a candele statico BTC/USD 1h"></canvas>'
+        '<div id="web-chart-wrap" class="chart-wrap">'
+        '<canvas id="web-chart" role="img" tabindex="0" '
+        'aria-label="Grafico a candele con prezzi, feed e fuso dichiarati"></canvas>'
+        '<div id="web-chart-tip" class="chart-tip" style="display:none"></div>'
+        "</div>"
         '<p id="web-chart-cross" class="muted" aria-live="polite">'
-        "Mirino: sposta il mouse sul grafico per prezzo e ora sotto il cursore.</p>"
-        '<div id="web-ind" class="cards"></div>'
-        '<p id="web-ind-notes" class="muted"></p>'
-        f"<script>const WEB_CHART={embedded};</script>"
+        "Mirino: passa il mouse sul grafico per prezzo e ora sotto il cursore. "
+        "Trascina per spostare, rotella o pinch per lo zoom, doppio clic per la vista iniziale.</p>"
+        '<div id="web-chart-legend" class="chart-legend"></div>'
+        f"<script>{CHART_CORE_JS}</script>"
         f"<script>{CHART_WEB_SCRIPT}</script>"
     )
     return _page("Grafico", body)

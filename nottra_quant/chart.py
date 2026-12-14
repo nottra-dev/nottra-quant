@@ -180,10 +180,12 @@ def _yahoo_candles(symbol: str, timeframe: str) -> tuple[pd.DataFrame, str]:
     ticker = YAHOO_SYMBOLS.get(symbol)
     if not ticker:
         raise ValueError(f"symbol not declared: {symbol}")
-    intervals = {"15m": "15m", "1h": "60m", "1d": "1d", "1w": "1wk"}
+    intervals = {"1m": "1m", "5m": "5m", "15m": "15m", "1h": "60m",
+                 "4h": "60m", "1d": "1d", "1w": "1wk"}
     interval = intervals.get(timeframe, "1d")
     end = datetime.now(UTC)
-    days = {"15m": 60, "1h": 180, "1d": 3650, "1w": 3650}.get(timeframe, 365)
+    days = {"1m": 7, "5m": 60, "15m": 60, "1h": 730,
+            "4h": 730, "1d": 3650, "1w": 3650}.get(timeframe, 365)
     start = end - timedelta(days=days)
     url = (
         "https://query1.finance.yahoo.com/v8/finance/chart/"
@@ -283,7 +285,7 @@ def chart_payload(symbol: str = "BTC/USD", timeframe: str = "1h", *,
     # Daily/weekly bars are sessions: they are never "stale" by the 90 min
     # rule (Block 35), but the chart says so in words. Intraday bars older
     # than the threshold carry the stale flag and levels are not drawn.
-    intraday = timeframe in ("15m", "1h")
+    intraday = timeframe in ("1m", "5m", "15m", "1h", "4h")
     over = bool(intraday and age_minutes is not None and age_minutes > threshold)
     session_label = ""
     if timeframe in ("1d", "1w"):

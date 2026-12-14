@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 WEB_STALE_HOURS = 24.0
@@ -32,9 +33,14 @@ WEB_READONLY_TEXT = (
     "tramite tunnel privato, mai mettendo chiavi nel cloud."
 )
 
-REQUIRED_SYMBOLS = ("EUR/USD", "GBP/USD", "USD/JPY", "XAU/USD", "BTC/USD")
-WEB_TIMEFRAMES = ("15m", "1h", "1d", "1w")
-WEB_CHART_LIMIT = 300
+REQUIRED_SYMBOLS = ("EUR/USD", "GBP/USD", "USD/JPY", "XAU/USD", "BTC/USD", "TLT")
+WEB_TIMEFRAMES = ("1m", "5m", "15m", "1h", "4h", "1d")
+WEB_CHART_LIMIT = 1200
+# Block 44: the chart must hold 5.000 candles; BTC/USD 1m carries that
+# real series for the measured frame-rate proof. Other series stay smaller.
+TF_LIMITS = {"1m": 5000, "5m": 1500, "15m": 2000, "1h": 1500,
+             "4h": 600, "1d": 900}
+OTHER_SYMBOL_LIMIT = 400
 
 _SECRET_KEY_HINTS = ("api_key", "apikey", "api-key", "secret", "token",
                      "password", "passwd", "private_key")
@@ -233,6 +239,7 @@ def collect_web_payloads(*, now: datetime | None = None,
         "portfolio41": portfolio41,
         "block42_feed": _block42_payload(ref),
         "block43_feeds": _block43_payload(),
+        "open_positions": _open_positions_payload(),
         "declaration": declaration_payload(),
         "declaration39": {},
         "transparency": transparency_rows(),
@@ -302,7 +309,7 @@ def _payload_from_frame(symbol: str, timeframe: str, frame: Any, source_raw: str
     # measured clock skew is already documented in this project):
     # clamp the sign, keep the number honest.
     age_minutes = round(max(0.0, raw_age), 1)
-    intraday = timeframe in ("15m", "1h")
+    intraday = timeframe in ("1m", "5m", "15m", "1h", "4h")
     over = bool(intraday and age_minutes > threshold)
     session_label = "ultima seduta" if timeframe in ("1d", "1w") else ""
     vol_ok = False
@@ -409,89 +416,160 @@ def _declared_unavailable(symbol: str, tf: str, reason: str) -> dict[str, Any]:
     }
 
 
+def _open_positions_payload() -> list[dict[str, Any]]:
+    """Block 44: the open paper position, with stop, target and euro risk.
+
+    Reads the local paper broker state only (paper/agent_state.json).
+    It is a simulation: no real order and no key. With no position the
+    list is empty and the chart writes "nessuna operazione aperta".
+    """
+    import json as _json
+
+    from .agent import AGENT_STATE
+
+    try:
+        raw = _json.loads(Path(AGENT_STATE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    pos = raw.get("position") if isinstance(raw, dict) else None
+    if not isinstance(pos, dict):
+        return []
+    try:
+        entry = float(pos["entry_price"])
+        stop = float(pos["stop_price"])
+        target = float(pos["take_price"])
+        stake = float(pos.get("stake") or 0.0)
+    except (KeyError, TypeError, ValueError):
+        return []
+    if entry <= 0:
+        return []
+    return [{
+        "symbol": str(pos.get("pair") or ""),
+        "entry": entry, "stop": stop, "target": target, "stake": stake,
+        "entry_at": pos.get("entry_ts"),
+        "euro_risk": round(stake * abs(entry - stop) / entry, 2),
+        "euro_reward": round(stake * abs(target - entry) / entry, 2),
+        "feed_id": pos.get("feed_id") or "non dichiarata",
+        "feed_label": pos.get("feed_label") or "feed non dichiarata",
+        "source": "paper/agent_state.json: posizione paper aperta, nessun ordine reale",
+    }]
+
+
+def _norm_or_empty(frame: Any) -> Any:
+    from . import chart as chart_mod
+
+    return chart_mod._norm_frame(frame) if frame is not None and len(frame) else frame
+
+
+def _crypto_frames(symbol: str, timeframes: tuple[str, ...],
+                   ref: datetime) -> dict[str, Any]:
+    """Real Coinbase candles for the six periods, resampled only upward.
+
+    1m and 15m come from their own live fetch; 5m is the real 1m series
+    aggregated; 4h is the real 1h series aggregated. No candle exists
+    here that the source did not give.
+    """
+    from . import chart as chart_mod
+    from .data import coinbase_ohlc
+
+    pair = chart_mod.CRYPTO_SYMBOLS[symbol]
+    out: dict[str, Any] = {}
+    m1 = chart_mod._resample(_norm_or_empty(coinbase_ohlc(
+        pair, "1m", ref - timedelta(days=4), ref, pause=0.05)), "1m")
+    out["1m"] = (m1, "candele 1m reali da Coinbase")
+    out["5m"] = (chart_mod._resample(m1, "5m"), "5m aggregati dalle candele 1m reali")
+    if "15m" in timeframes:
+        f15 = _norm_or_empty(coinbase_ohlc(pair, "15m",
+                                            ref - timedelta(days=30), ref, pause=0.05))
+        out["15m"] = (f15, "candele 15m reali da Coinbase")
+    if "1h" in timeframes or "4h" in timeframes:
+        h1 = _norm_or_empty(coinbase_ohlc(pair, "1h",
+                                           ref - timedelta(days=70), ref, pause=0.05))
+        out["1h"] = (h1, "candele 1h reali da Coinbase")
+        out["4h"] = (chart_mod._resample(h1, "4h"), "4h aggregati dalle candele 1h reali")
+    if "1d" in timeframes:
+        d1 = _norm_or_empty(coinbase_ohlc(pair, "1d",
+                                           ref - timedelta(days=1000), ref, pause=0.05))
+        out["1d"] = (d1, "candele giornaliere reali da Coinbase")
+    return out
+
+
+def _yahoo_frames(symbol: str, timeframes: tuple[str, ...]) -> dict[str, Any]:
+    """Yahoo candles for the requested periods; 4h is aggregated from 1h."""
+    from . import chart as chart_mod
+
+    out: dict[str, Any] = {}
+    hourly: Any = None
+    for tf in timeframes:
+        if tf == "4h":
+            continue
+        try:
+            frame, _source = chart_mod._yahoo_candles(symbol, tf)
+        except Exception as exc:  # noqa: BLE001 - declared, never invented
+            out[tf] = f"Yahoo {tf} non disponibile ora ({type(exc).__name__})"
+            continue
+        out[tf] = (frame, f"candele Yahoo {tf} reali")
+        if tf == "1h":
+            hourly = frame
+    if "4h" in timeframes:
+        if hourly is None or len(hourly) == 0:
+            out["4h"] = "4h non disponibile: candele 1h Yahoo assenti"
+        else:
+            out["4h"] = (chart_mod._resample(hourly, "4h"),
+                         "4h aggregati dalle candele 1h Yahoo")
+    return out
+
+
+def _limit_for(symbol: str, tf: str, limit: int) -> int:
+    if symbol == "BTC/USD":
+        return max(limit, TF_LIMITS.get(tf, limit))
+    return min(limit, OTHER_SYMBOL_LIMIT)
+
+
 def _collect_symbol(symbol: str, timeframes: tuple[str, ...], ref: datetime,
                     *, limit: int, levels: dict[str, Any]) -> dict[str, Any]:
-    """One base fetch per symbol, then resample. Reason in words on failure.
+    """All six periods per symbol, with a declared reason on failure.
 
-    BTC/USD: one live Coinbase 1h fetch of the last 40 days (960 real
-    candles). 15m cannot be derived from 1h bars, so it comes from its
-    own live 15m fetch of the last 4 days; 1d and 1w are resamples of
-    the 1h base. Non-crypto: Yahoo daily and weekly fetches from the
-    existing fetcher; 15m/1h are declared unavailable in this bundle
-    (Yahoo intraday here is slow and can fail) - the local dashboard
-    still shows them live.
+    Crypto: real Coinbase 1m/15m/1h/1d; 5m and 4h are measured
+    aggregates of those, never invented. Yahoo symbols use Yahoo
+    intervals; a period Yahoo does not give stays unavailable in words.
     """
     from . import chart as chart_mod
 
     out: dict[str, Any] = {}
     try:
         if symbol in chart_mod.CRYPTO_SYMBOLS:
-            from .data import coinbase_ohlc
-
-            end = ref
-            start_hourly = end - timedelta(days=40)
-            base = coinbase_ohlc(chart_mod.CRYPTO_SYMBOLS[symbol], "1h",
-                                 start_hourly, end, pause=0.05)
-            base = chart_mod._norm_frame(base) if len(base) else base
-            daily = base
-            if "1d" in timeframes or "1w" in timeframes:
-                # Long daily base so the 200-day mean is measured, not
-                # invented: 900 daily bars, Coinbase pages of 300.
-                raw_d = coinbase_ohlc(chart_mod.CRYPTO_SYMBOLS[symbol], "1d",
-                                      end - timedelta(days=910), end, pause=0.05)
-                if len(raw_d):
-                    daily = chart_mod._norm_frame(raw_d)
-            frame_15m = None
-            if "15m" in timeframes:
-                raw15 = coinbase_ohlc(chart_mod.CRYPTO_SYMBOLS[symbol], "15m",
-                                      end - timedelta(days=4), end, pause=0.05)
-                frame_15m = chart_mod._norm_frame(raw15) if len(raw15) else None
-            for tf in timeframes:
-                if tf == "1h":
-                    frame = base
-                elif tf == "15m":
-                    frame = frame_15m
-                elif tf == "1d":
-                    frame = daily
-                elif tf == "1w":
-                    frame = chart_mod._resample(daily, tf) if len(daily) else daily
-                else:
-                    frame = base
-                if frame is None or len(frame) == 0:
-                    out[tf] = _declared_unavailable(
-                        symbol, tf,
-                        "Coinbase non ha dato candele reali in questa raccolta; "
-                        "nessun numero inventato")
-                    continue
-                entry = _payload_from_frame(symbol, tf, frame, "coinbase",
-                                            now=ref, limit=limit)
-                if entry.get("show_levels"):
-                    entry = {**entry, "levels": levels}
-                out[tf] = entry
+            frames = _crypto_frames(symbol, timeframes, ref)
+            source_raw = "coinbase"
         elif symbol in chart_mod.YAHOO_SYMBOLS:
-            for tf in timeframes:
-                if tf in ("1d", "1w"):
-                    try:
-                        frame, source_raw = chart_mod._yahoo_candles(symbol, tf)
-                    except Exception as exc:  # noqa: BLE001 - declared, not hidden
-                        out[tf] = _declared_unavailable(
-                            symbol, tf,
-                            f"Yahoo non disponibile ora: {exc.__class__.__name__}")
-                        continue
-                    entry = _payload_from_frame(symbol, tf, frame, source_raw,
-                                                now=ref, limit=limit)
-                    if entry.get("show_levels"):
-                        entry = {**entry, "levels": levels}
-                    out[tf] = entry
-                else:
-                    out[tf] = _declared_unavailable(
-                        symbol, tf,
-                        "non raccolto nel file web: il grafico locale mostra "
-                        "questo periodo in diretta; il file web pubblica 1D e 1W")
+            frames = _yahoo_frames(symbol, timeframes)
+            source_raw = "yahoo"
         else:
             for tf in timeframes:
                 out[tf] = _declared_unavailable(
                     symbol, tf, "simbolo non dichiarato nella lista del progetto")
+            return out
+        for tf in timeframes:
+            item = frames.get(tf)
+            if isinstance(item, str):
+                out[tf] = _declared_unavailable(symbol, tf, item)
+                continue
+            if not item:
+                out[tf] = _declared_unavailable(symbol, tf, "periodo non raccolto")
+                continue
+            frame, note = item
+            if frame is None or len(frame) == 0:
+                out[tf] = _declared_unavailable(
+                    symbol, tf,
+                    f"{note or 'fonte'}: nessuna candela reale; nessun numero inventato")
+                continue
+            entry = _payload_from_frame(symbol, tf, frame, source_raw,
+                                        now=ref,
+                                        limit=_limit_for(symbol, tf, limit))
+            entry["series_note"] = note
+            if entry.get("show_levels"):
+                entry = {**entry, "levels": levels}
+            out[tf] = entry
     except Exception as exc:  # noqa: BLE001 - one symbol must not kill the bundle
         for tf in timeframes:
             out.setdefault(tf, _declared_unavailable(

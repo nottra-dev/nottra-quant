@@ -104,7 +104,8 @@ def test_web_json_schema_has_expected_keys(monkeypatch):
     assert web["stale_after_hours"] == 24.0
     assert "SOLA LETTURA" in web["notice"]
     assert set(web["charts"]) == {"BTC/USD"}
-    assert set(web["charts"]["BTC/USD"]) == {"15m", "1h", "1d", "1w"}
+    # Block 44: the chart offers six periods, declared in web_export.
+    assert set(web["charts"]["BTC/USD"]) == {"1m", "5m", "15m", "1h", "4h", "1d"}
     assert "results" in web and "total" in web["results"]
     assert "transparency" in web
 
@@ -148,10 +149,11 @@ def test_stale_page_declares_age_and_hides_levels():
     assert "oltre 24 ore" in page
     assert "non mostra" in page or "non vengono mostrati" in page
     assert "DATO TROPPO VECCHIO" in page
-    # Fresh bundle: levels from the payload may be drawn.
+    # Fresh bundle: the page loads the data and can draw the level labels.
     fresh = render_grafico(_web(NOW.isoformat()), now=NOW)
-    assert "Coinbase" in fresh
-    assert "INGRESSO" in fresh
+    assert "web-data.json" in fresh
+    assert "ENTRATA" in fresh
+    assert "DATO TROPPO VECCHIO" not in fresh
 
 
 def test_results_and_transparency_pages_declare_generation():
