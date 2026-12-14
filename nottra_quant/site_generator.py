@@ -15,12 +15,20 @@ from __future__ import annotations
 
 import html
 import json
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from .design_css import SHARED_CSS, SITE_ONLY_CSS
 from .transparency import age_label, source_label, transparency_rows
+from .web_export import (
+    WEB_READONLY_TEXT,
+    collect_web_payloads,
+    scan_for_secrets,
+    strip_secrets,
+    web_json_stale,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SCAN = ROOT / "reports" / "block31.json"
@@ -324,6 +332,171 @@ document.querySelectorAll('th button[data-sort]').forEach(btn=>{
 """
 
 
+
+CHART_WEB_SCRIPT = r"""
+(function(){
+  "use strict";
+  var DATA_URL = "web-data.json";
+  var canvas = document.getElementById("web-chart");
+  var meta = document.getElementById("web-chart-meta");
+  var cross = document.getElementById("web-chart-cross");
+  var ind = document.getElementById("web-ind");
+  var notes = document.getElementById("web-ind-notes");
+  var symSel = document.getElementById("web-sym");
+  var tfSel = document.getElementById("web-tf");
+  var state = {bundle:null, payload:window.WEB_CHART||{}, bundleStale:false, hover:-1};
+  function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+  function fmt(v){ if(v===null||v===undefined) return "n/d"; return Number(v).toLocaleString("it-IT",{maximumFractionDigits:2}); }
+  function draw(){
+    var p = state.payload||{};
+    var showLevelsConf = !state.bundleStale && !!p.show_levels;
+    var ctx = canvas.getContext("2d");
+    var W = canvas.clientWidth||960, H = 360;
+    var dpr = window.devicePixelRatio||1;
+    canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,W,H);
+    var candles = p.candles||[];
+    var head = (p.symbol||"")+" "+(p.timeframe||"")+" · fonte: "+(p.source||"non disponibile")+" · dato: "+(p.data_at||"n/d")+" · età "+(p.age_label||"n/d")+" · "+(p.volume_note||"");
+    if(!p.available){ meta.textContent = "DATO NON DISPONIBILE: "+(p.reason||"nessuna candela reale")+" — fonte: "+(p.source||"non disponibile"); ctx.fillStyle=cssVar("--muted"); ctx.font="13px system-ui"; ctx.fillText("nessuna candela disponibile", 12, 24); return; }
+    if(state.bundleStale){ head += " · FILE DATI OLTRE 24 ORE: livelli non mostrati"; }
+    else if(p.stale){ head += " · DATO OLTRE "+(p.threshold_minutes||90)+" MIN: livelli non mostrati"; }
+    meta.textContent = head;
+    canvas.setAttribute("aria-label", "Grafico a candele statico "+(p.symbol||"")+" "+(p.timeframe||"")+" — "+(p.source||""));
+    var padL=8, padR=74, padT=26, padB=30, volH = p.volume_available?44:0;
+    var cw = Math.max(1,W-padL-padR), ch = H-padT-padB-volH;
+    var lo=Infinity, hi=-Infinity;
+    candles.forEach(function(c){ if(c.l<lo)lo=c.l; if(c.h>hi)hi=c.h; });
+    var lv = showLevelsConf ? (p.levels||{}) : {};
+    ["entry","stop","target"].forEach(function(k){ var v=lv[k]; if(typeof v==="number"){ if(v<lo)lo=v; if(v>hi)hi=v; } });
+    if(!isFinite(lo)){ return; }
+    if(hi===lo){ hi+=1; lo-=1; }
+    var step = cw/Math.max(1,candles.length);
+    var bw = Math.max(1, Math.min(9, step*0.7));
+    function Y(v){ return padT + (hi-v)/(hi-lo)*ch; }
+    ctx.font="11px system-ui";
+    ctx.textAlign="left";
+    for(var g=0;g<=4;g++){ var v2=lo+(hi-lo)*g/4; var y=Y(v2);
+      ctx.strokeStyle=cssVar("--line2"); ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+cw,y); ctx.stroke();
+      ctx.fillStyle=cssVar("--muted"); ctx.fillText(fmt(v2), padL+cw+6, y+4); }
+    var vmax=0; candles.forEach(function(c){ if(c.v!==null&&c.v!==undefined&&c.v>vmax)vmax=c.v; });
+    candles.forEach(function(c,i){
+      var x = padL + i*step + step/2;
+      var up = c.c>=c.o;
+      ctx.strokeStyle = cssVar(up?"--pos":"--neg");
+      ctx.beginPath(); ctx.moveTo(x,Y(c.h)); ctx.lineTo(x,Y(c.l)); ctx.stroke();
+      ctx.fillStyle = cssVar(up?"--pos":"--neg");
+      var y1=Y(Math.max(c.o,c.c)), y2=Y(Math.min(c.o,c.c));
+      ctx.fillRect(x-bw/2, y1, bw, Math.max(1,y2-y1));
+      if(p.volume_available && c.v!==null && c.v!==undefined && vmax>0){
+        var vh = c.v/vmax*volH;
+        ctx.globalAlpha=0.55; ctx.fillRect(x-bw/2, padT+ch+volH-vh, bw, vh); ctx.globalAlpha=1;
+      }
+    });
+    ctx.strokeStyle=cssVar("--accent"); ctx.lineWidth=1.5; ctx.beginPath();
+    var started=false;
+    candles.forEach(function(c,i){ if(c.ma200===null||c.ma200===undefined) return;
+      var x=padL+i*step+step/2, y=Y(c.ma200); if(!started){ctx.moveTo(x,y);started=true;} else ctx.lineTo(x,y); });
+    ctx.stroke(); ctx.lineWidth=1;
+    ctx.font="11px system-ui"; ctx.textAlign="center"; ctx.fillStyle=cssVar("--muted");
+    var every=Math.max(1,Math.floor(candles.length/6));
+    candles.forEach(function(c,i){ if(i%every===0){ ctx.fillText(String(c.t).slice(0,16), padL+i*step+step/2, H-8); }});
+    function levelLine(v,label,colorVar){
+      if(typeof v!=="number") return;
+      var y=Y(v);
+      ctx.strokeStyle=cssVar(colorVar); ctx.setLineDash([6,4]);
+      ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+cw,y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.textAlign="left"; ctx.fillStyle=cssVar(colorVar);
+      ctx.fillText(label+" "+fmt(v), padL+8, y-4);
+    }
+    levelLine(lv.entry,"INGRESSO","--accent");
+    levelLine(lv.stop,"INVALIDAZIONE","--neg");
+    levelLine(lv.target,"TARGET","--pos");
+    if(p.stale && !showLevelsConf){
+      ctx.textAlign="left"; ctx.fillStyle=cssVar("--warn");
+      ctx.fillText("DATO OLTRE SOGLIA: livelli non disegnati", padL+8, padT-8);
+    }
+    if(state.hover>=0 && candles[state.hover]){
+      var hc=candles[state.hover]; var hx=padL+state.hover*step+step/2;
+      ctx.strokeStyle=cssVar("--txt2"); ctx.beginPath(); ctx.moveTo(hx,padT); ctx.lineTo(hx,padT+ch); ctx.stroke();
+      cross.textContent = "Mirino: "+hc.t+" · prezzo "+fmt(hc.c)+" (alto "+fmt(hc.h)+", basso "+fmt(hc.l)+")";
+    }
+    var last = candles[candles.length-1]||{};
+    function card(label,value,sub){
+      return '<div class="card"><p class="label">'+label+'</p><p class="value">'+value+'</p><p class="sub">'+sub+'</p></div>';
+    }
+    ind.innerHTML =
+      card("Prezzo (chiusura)", fmt(last.c), String(last.t||"")) +
+      card("Media mobile 200", fmt(last.ma200), "media delle ultime 200 chiusure") +
+      card("Distanza dalla media 200", (last.dist_ma200_pct===null||last.dist_ma200_pct===undefined?"n/d":fmt(last.dist_ma200_pct)+"%"), "(chiusura / media 200 − 1) × 100") +
+      card("ATR 14", fmt(last.atr), "escursione media Wilder, in punti prezzo") +
+      card("RSI 14", fmt(last.rsi), "0–100: forza relativa di Wilder");
+    var n=p.notes||{};
+    notes.textContent = [n.ma200,n.atr,n.rsi,n.ma200_distance,n.volume].filter(Boolean).join(" ");
+  }
+  function applyPayload(p){
+    state.payload=p||{};
+    var sym = symSel.value, tf = tfSel.value;
+    draw();
+  }
+  function loadBundle(){
+    var done=function(bundle){
+      state.bundle=bundle; state.bundleStale=!!bundle.stale;
+      var charts=bundle.charts||{};
+      var syms=Object.keys(charts);
+      symSel.innerHTML = syms.map(function(s){ return '<option value="'+s+'">'+s+"</option>"; }).join("");
+      if(syms.indexOf("BTC/USD")>=0) symSel.value="BTC/USD";
+      function pick(){
+        state.payload = ((charts[symSel.value]||{})[tfSel.value])||{};
+        draw();
+      }
+      symSel.addEventListener("change", pick);
+      tfSel.addEventListener("change", pick);
+      pick();
+    };
+    if(window.fetch){ fetch(DATA_URL).then(function(r){ return r.ok?r.json():null; }).then(done).catch(function(){ done(null); }); }
+    else done(null);
+  }
+  canvas.addEventListener("pointermove", function(e){
+    var rect=canvas.getBoundingClientRect();
+    var p=state.payload||{}; var candles=p.candles||[];
+    if(!candles.length) return;
+    var padL=8, padR=74;
+    var cw=rect.width-padL-padR;
+    var idx=Math.floor((e.clientX-rect.left-padL)/cw*candles.length);
+    state.hover = Math.max(0, Math.min(candles.length-1, idx));
+    draw();
+  });
+  canvas.addEventListener("pointerleave", function(){ state.hover=-1; cross.textContent="Mirino: sposta il mouse sul grafico per prezzo e ora sotto il cursore."; });
+  window.addEventListener("resize", draw);
+  loadBundle();
+})();
+"""
+
+SORT_SCRIPT = r"""
+(function(){
+  "use strict";
+  var sortKey=null, sortDir=1;
+  var tbody=document.querySelector("tbody"); if(!tbody) return;
+  function rows(){ return Array.from(tbody.querySelectorAll("tr")); }
+  document.querySelectorAll("th button[data-sort]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var key=btn.getAttribute("data-sort");
+      if(sortKey===key){ sortDir=-sortDir; } else { sortKey=key; sortDir=1; }
+      var list=rows().map(function(tr){ return {tr:tr, v:tr.getAttribute("data-"+key)||""}; });
+      list.sort(function(a,b){
+        var an=parseFloat(a.v), bn=parseFloat(b.v); var c;
+        if(!isNaN(an)&&!isNaN(bn)) c=an-bn; else c=String(a.v).localeCompare(String(b.v));
+        return c*sortDir;
+      });
+      list.forEach(function(it){ tbody.appendChild(it.tr); });
+      document.querySelectorAll("th button[data-sort]").forEach(function(b){ b.setAttribute("aria-sort","none"); });
+      btn.setAttribute("aria-sort", sortDir>0?"ascending":"descending");
+    });
+  });
+})();
+"""
+
 def _transparency_section() -> str:
     rows = transparency_rows()
     if not rows:
@@ -346,6 +519,12 @@ def _legal_block() -> str:
     return f'<aside class="legal"><p>{LEGAL_TEXT}</p></aside>'
 
 
+WEB_RULE_HTML = (
+    '<div class="state" role="note"><strong>SOLA LETTURA.</strong> '
+    + f"{WEB_READONLY_TEXT}</div>"
+)
+
+
 def _page(title: str, body: str) -> str:
     return (
         "<!doctype html>\n"
@@ -356,10 +535,13 @@ def _page(title: str, body: str) -> str:
         "<header><h1>nottra-quant — scanner pubblico</h1><a href=\"#contenuto\">Salta al contenuto</a>"
         '<nav class="topnav" aria-label="sezioni">'
         '<a href="index.html">Scanner</a>'
+        '<a href="grafico.html">Grafico</a>'
+        '<a href="risultati.html">Risultati</a>'
+        '<a href="trasparenza.html">Trasparenza</a>'
         '<a href="come-funziona.html">Come funziona</a>'
         '<a href="limiti.html">Limiti</a>'
         "</nav></header>\n"
-        f"{body}\n{_legal_block()}\n</main>\n</body>\n</html>\n"
+        f"{body}\n{WEB_RULE_HTML}\n{_legal_block()}\n</main>\n</body>\n</html>\n"
     )
 
 
@@ -513,10 +695,182 @@ def render_limiti() -> str:
 <li>Se la scansione è troppo vecchia, la pagina mostra lo stato di dato non aggiornato.</li>
 <li>Il volume arriva dalle fonti che rispondono. Se una fonte non dà volume per un mercato, quel mercato lo dichiara da solo.</li>
 <li>Le notizie non sono usate per decidere. Servono solo come contesto quando sono presenti.</li>
+<li>La versione web è in sola lettura: nessun ordine, nessuna chiave, nessuna modifica di configurazione, nessun endpoint che scrive.</li>
+<li>Le chiavi dell'exchange e l'esecuzione restano solo sul PC dell'utente. Controllare da remoto significa tunnel privato al PC acceso, mai chiavi nel cloud.</li>
+<li>Se il file dati web ha più di 24 ore, le pagine lo scrivono in cima e non mostrano i livelli di ingresso.</li>
 </ul>
 <p>{LEGAL_TEXT}</p>
 """
     return _page("Limiti", body)
+
+
+def _web_header(web: dict[str, Any] | None, *, now: datetime | None) -> str:
+    """Generation stamp on top of every web page; stale is loud."""
+    if not web:
+        return (
+            '<p class="state"><strong>DATO NON AGGIORNATO.</strong> '
+            "Il file dati web non esiste o non è leggibile. "
+            "Nessun numero viene mostrato.</p>"
+        )
+    generated = str(web.get("generated_at") or "non disponibile")
+    if web_json_stale(web.get("generated_at"), now=now):
+        return (
+            '<p class="state"><strong>DATO TROPPO VECCHIO (oltre 24 ore).</strong> '
+            f"Generato il {html.escape(generated)}. I livelli di ingresso "
+            "non vengono mostrati finché i dati non sono rigenerati.</p>"
+        )
+    return f'<p class="muted">Generato il {html.escape(generated)} (file dati web).</p>'
+
+
+def _web_age_note(web: dict[str, Any] | None, *, now: datetime | None) -> str:
+    return _web_header(web, now=now)
+
+
+def render_grafico(web: dict[str, Any] | None, *, now: datetime | None = None) -> str:
+    """Static chart page. Candles still live in web-data.json: this page
+    only reads it, and on a stale bundle it refuses to show levels."""
+    stamp = now or datetime.now(UTC)
+    charts = (web or {}).get("charts") or {}
+    default_payload = ((charts.get("BTC/USD") or {}).get("1h")) or {}
+    embedded = json.dumps(strip_secrets(default_payload), ensure_ascii=False)
+    body = (
+        "<h1>Grafico (versione web)</h1>"
+        '<p class="lead">Le stesse candele della dashboard locale, lette '
+        "da un file dati statico. La fonte e l'età del dato stanno "
+        "sopra il grafico. Se il file dati ha più di 24 ore, la pagina "
+        "lo dice e non mostra i livelli di ingresso.</p>"
+        f"{_web_age_note(web, now=stamp)}"
+        '<p class="controls"><label>Simbolo '
+        '<select id="web-sym" aria-label="Simbolo"></select></label> '
+        '<label>Periodo <select id="web-tf" aria-label="Periodo">'
+        '<option value="15m">15m</option><option value="1h" selected>1h</option>'
+        '<option value="1d">1D</option><option value="1w">1W</option>'
+        "</select></label></p>"
+        '<p id="web-chart-meta" aria-live="polite">Caricamento…</p>'
+        '<canvas id="web-chart" width="960" height="360" role="img" '
+        'aria-label="Grafico a candele statico BTC/USD 1h"></canvas>'
+        '<p id="web-chart-cross" class="muted" aria-live="polite">'
+        "Mirino: sposta il mouse sul grafico per prezzo e ora sotto il cursore.</p>"
+        '<div id="web-ind" class="cards"></div>'
+        '<p id="web-ind-notes" class="muted"></p>'
+        f"<script>const WEB_CHART={embedded};</script>"
+        f"<script>{CHART_WEB_SCRIPT}</script>"
+    )
+    return _page("Grafico", body)
+
+
+def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None) -> str:
+    stamp = now or datetime.now(UTC)
+    res = (web or {}).get("results") or {}
+    body = ["<h1>Risultati (versione web)</h1>"]
+    body.append(
+        '<p class="lead">Registro paper onesto: il denominatore è TUTTE le '
+        "operazioni. Invalidazioni contate come perdite, le perdite restano "
+        "in vista. I risultati passati di simulazione non promettono "
+        "rendimenti futuri.</p>"
+    )
+    body.append(_web_age_note(web, now=stamp))
+    if not res.get("available"):
+        body.append(
+            '<p class="state"><strong>DATO NON AGGIORNATO.</strong> '
+            "Nessun registro disponibile nel file dati web. "
+            "Nessun numero viene mostrato.</p>"
+        )
+        return _page("Risultati", "".join(body))
+    cards = [
+        ("Operazioni (tutte)", res.get("total")),
+        ("Chiuse", res.get("closed")),
+        ("In attivo, % su tutte", _pct(res.get("win_pct_all"))),
+        ("In perdita, % su tutte", _pct(res.get("loss_pct_all"))),
+        ("Invalidazioni", res.get("invalidations")),
+        ("Ignote / scadute", res.get("unknown")),
+        ("Guadagno medio", _num(res.get("avg_gain"))),
+        ("Perdita media", _num(res.get("avg_loss"))),
+        ("Rapporto guadagno/perdita medi", res.get("gain_loss_ratio")),
+        ("P&L netto simulato", _num(res.get("net_pnl"))),
+    ]
+    body.append('<div class="cards">' + "".join(
+        f'<div class="card"><p class="label">{html.escape(k)}</p>'
+        f'<p class="value">{html.escape(str(v))}</p></div>' for k, v in cards
+    ) + "</div>")
+    body.append(f'<p class="muted">{html.escape(str(res.get("label") or ""))} '
+                f"{html.escape(str(res.get("source") or ""))} · "
+                f"{html.escape(str(res.get("note") or ""))}</p>")
+    rows = res.get("rows") or []
+    head = "".join(
+        f'<th><button type="button" aria-sort="none" aria-label="Ordina per {label}" '
+        f'data-sort="{key}"> {label}</button></th>'
+        for key, label in (
+            ("id", "id"), ("symbol", "Simbolo"), ("outcome", "Esito"),
+            ("pnl_abs", "P&L"), ("exit_reason", "Motivo uscita"),
+            ("close_date", "Chiusura"),
+        )
+    )
+    body_rows = []
+    for row in rows:
+        klass = "pos" if (row.get("pnl_abs") or 0) > 0 else ("neg" if (row.get("pnl_abs") or 0) < 0 else "")
+        body_rows.append(
+            f'<tr data-id="{html.escape(str(row.get("id")))}" '
+            f'data-symbol="{html.escape(str(row.get("symbol") or ""))}" '
+            f'data-outcome="{html.escape(str(row.get("outcome") or ""))}" '
+            f'data-pnl_abs="{html.escape(str(row.get("pnl_abs")))}" '
+            f'data-exit_reason="{html.escape(str(row.get("exit_reason") or ""))}" '
+            f'data-close_date="{html.escape(str(row.get("close_date") or ""))}">'
+            f"<td>{html.escape(str(row.get('id')))}</td>"
+            f"<td>{html.escape(str(row.get('symbol') or ''))}</td>"
+            f'<td class="{klass}">{html.escape(str(row.get("outcome") or ""))}</td>'
+            f'<td class="n {klass}">{html.escape(_num(row.get("pnl_abs")))}</td>'
+            f"<td>{html.escape(str(row.get('exit_reason') or ''))}</td>"
+            f"<td>{html.escape(str(row.get('close_date') or ''))}</td></tr>"
+        )
+    body.append(
+        '<div class="table-wrap"><table class="site-scan"><thead><tr>'
+        + head
+        + "</tr></thead><tbody>"
+        + "".join(body_rows)
+        + "</tbody></table></div>"
+        + f"<script>{SORT_SCRIPT}</script>"
+    )
+    return _page("Risultati", "".join(body))
+
+
+def _pct(value: Any) -> str:
+    return "n/d" if value is None else f"{float(value):.2f}%".replace(".", ",")
+
+
+def _num(value: Any) -> str:
+    if value is None:
+        return "n/d"
+    return f"{float(value):.4f}".replace(".", ",")
+
+
+def render_trasparenza(web: dict[str, Any] | None, *, now: datetime | None = None) -> str:
+    stamp = now or datetime.now(UTC)
+    rows = (web or {}).get("transparency") or []
+    body = [
+        "<h1>Trasparenza (versione web)</h1>",
+        '<p class="lead">Cosa dichiariamo e come lo dimostriamo, dagli '
+        "stessi dati della dashboard locale. Se una prova non esiste, "
+        "la riga non viene scritta.</p>",
+        _web_age_note(web, now=stamp),
+    ]
+    if rows:
+        items = "".join(
+            f"<tr><td>{html.escape(str(r.get('claim') or ''))}</td>"
+            f"<td><code>{html.escape(str(r.get('proof') or ''))}</code></td></tr>"
+            for r in rows
+        )
+        body.append(
+            "<table><thead><tr><th>Cosa dichiariamo</th>"
+            "<th>Come lo dimostriamo</th></tr></thead>"
+            f"<tbody>{items}</tbody></table>"
+        )
+    else:
+        body.append(
+            '<p class="state"><strong>DATO NON AGGIORNATO.</strong> '
+            "Nessuna riga di trasparenza nel file dati web.</p>"
+        )
+    return _page("Trasparenza", "".join(body))
 
 
 def load_payload(scan_path: Path | None = None) -> dict[str, Any] | None:
@@ -540,11 +894,26 @@ def build_site(
     out = Path(out_dir) if out_dir is not None else DEFAULT_OUT
     out.mkdir(parents=True, exist_ok=True)
     payload = load_payload(scan_path)
+    stamp = now or datetime.now(UTC)
+    started = time.perf_counter()
+    web = strip_secrets(collect_web_payloads(now=stamp))
+    web["collected_in_s"] = round(time.perf_counter() - started, 3)
+    web["stale"] = web_json_stale(web.get("generated_at"), now=stamp)
     pages = {
         "index.html": render_index(payload, now=now),
+        "grafico.html": render_grafico(web, now=stamp),
+        "risultati.html": render_risultati(web, now=stamp),
+        "trasparenza.html": render_trasparenza(web, now=stamp),
         "come-funziona.html": render_come_funziona(),
         "limiti.html": render_limiti(),
     }
+    bundle_text = json.dumps(web, ensure_ascii=False, indent=1, default=str)
+    pages["web-data.json"] = bundle_text
+    # Automatic key check: refuse a build that would publish a secret.
+    for name, text in pages.items():
+        findings = scan_for_secrets(text)
+        if findings:
+            raise ValueError(f"refused build: {name}: {'; '.join(findings)}")
     written = []
     for name, text in pages.items():
         target = out / name
@@ -553,10 +922,13 @@ def build_site(
     total = sum(item["bytes"] for item in written)
     return {
         "available": payload is not None,
-        "stale": payload is None or _is_stale_payload(payload, now or datetime.now(UTC)),
+        "stale": (payload is None or _is_stale_payload(payload, stamp)) or bool(web.get("stale")),
+        "web_stale": bool(web.get("stale")),
         "out_dir": str(out),
         "files": written,
         "total_bytes": total,
         "index_bytes": next((i["bytes"] for i in written if i["file"] == "index.html"), 0),
+        "web_bytes": next((i["bytes"] for i in written if i["file"] == "web-data.json"), 0),
         "generated_at": (payload or {}).get("generated_at"),
+        "web_generated_at": web.get("generated_at"),
     }

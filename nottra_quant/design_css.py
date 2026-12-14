@@ -79,6 +79,9 @@ tr.reason-row td{background:var(--inset);color:var(--txt);font-size:var(--t2);li
 .controls{display:flex;gap:var(--s3);flex-wrap:wrap;margin:10px 0}
 .controls input[type=search]{width:100%;max-width:280px}
 .table-wrap{overflow-x:hidden;max-width:100%}
+main table{width:100%;table-layout:fixed}
+main th,main td{overflow-wrap:anywhere;min-width:0}
+main td code{overflow-wrap:anywhere;word-break:break-word}
 @media(max-width:640px){.table-wrap{overflow-x:hidden}table.site-scan{font-size:var(--t1);table-layout:fixed}table.site-scan td,table.site-scan th{overflow-wrap:anywhere}table.site-scan td.n{white-space:normal}h1{font-size:var(--t4)}main.site-main{padding:var(--s3)}header{padding:var(--s3) var(--s3) var(--s2)}td,th{padding:4px 4px}}
 """
 

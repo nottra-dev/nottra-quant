@@ -261,3 +261,24 @@ complete, comandi, modi paper/live e la sezione “Prima di usare soldi
 veri”. Vedi anche [CONTRIBUTING.md](CONTRIBUTING.md),
 [SECURITY.md](SECURITY.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) e
 [NOTICE](NOTICE) per licenze e regole.
+
+
+## Versione web: sola lettura, per regola (Blocco 37)
+
+Il sito pubblico è servito da `site/` (un solo progetto Vercel, una
+sola casa). È in **sola lettura**: grafico, risultati, trasparenza e
+stato del sistema. Nessun ordine, nessuna chiave, nessuna modifica
+di configurazione, nessun endpoint che scrive.
+
+Le chiavi dell'exchange e l'esecuzione restano solo sul PC
+dell'utente. Motivo: una chiave su un server la può leggere chiunque
+entri nel server, e chi la legge può muovere i soldi. Se servirà
+controllare da remoto si farà col PC acceso tramite tunnel privato,
+mai mettendo chiavi nel cloud.
+
+Aggiornamento dati: ogni pagina web mostra in cima data e ora di
+generazione di `web-data.json`. Se il file ha più di 24 ore, la
+pagina lo dice in evidenza e non mostra i livelli di ingresso. I
+dati si rigenerano con `scripts/rebuild_site.ps1` (scansione vera,
+poi `site-build`); se la scansione fallisce, il sito vecchio resta
+con la sua data vecchia in vista.

@@ -75,12 +75,15 @@ tr.reason-row td{background:var(--inset);color:var(--txt);font-size:var(--t2);li
 .controls{display:flex;gap:var(--s3);flex-wrap:wrap;margin:10px 0}
 .controls input[type=search]{width:100%;max-width:280px}
 .table-wrap{overflow-x:hidden;max-width:100%}
+main table{width:100%;table-layout:fixed}
+main th,main td{overflow-wrap:anywhere;min-width:0}
+main td code{overflow-wrap:anywhere;word-break:break-word}
 @media(max-width:640px){.table-wrap{overflow-x:hidden}table.site-scan{font-size:var(--t1);table-layout:fixed}table.site-scan td,table.site-scan th{overflow-wrap:anywhere}table.site-scan td.n{white-space:normal}h1{font-size:var(--t4)}main.site-main{padding:var(--s3)}header{padding:var(--s3) var(--s3) var(--s2)}td,th{padding:4px 4px}}
 </style>
 </head>
 <body>
 <main class="site-main" id="contenuto">
-<header><h1>nottra-quant — scanner pubblico</h1><a href="#contenuto">Salta al contenuto</a><nav class="topnav" aria-label="sezioni"><a href="index.html">Scanner</a><a href="come-funziona.html">Come funziona</a><a href="limiti.html">Limiti</a></nav></header>
+<header><h1>nottra-quant — scanner pubblico</h1><a href="#contenuto">Salta al contenuto</a><nav class="topnav" aria-label="sezioni"><a href="index.html">Scanner</a><a href="grafico.html">Grafico</a><a href="risultati.html">Risultati</a><a href="trasparenza.html">Trasparenza</a><a href="come-funziona.html">Come funziona</a><a href="limiti.html">Limiti</a></nav></header>
 
 <h1>Limiti</h1>
 <p class="lead">Cosa questo software non sa fare. Leggilo prima di credere ai numeri.</p>
@@ -95,9 +98,13 @@ tr.reason-row td{background:var(--inset);color:var(--txt);font-size:var(--t2);li
 <li>Se la scansione è troppo vecchia, la pagina mostra lo stato di dato non aggiornato.</li>
 <li>Il volume arriva dalle fonti che rispondono. Se una fonte non dà volume per un mercato, quel mercato lo dichiara da solo.</li>
 <li>Le notizie non sono usate per decidere. Servono solo come contesto quando sono presenti.</li>
+<li>La versione web è in sola lettura: nessun ordine, nessuna chiave, nessuna modifica di configurazione, nessun endpoint che scrive.</li>
+<li>Le chiavi dell'exchange e l'esecuzione restano solo sul PC dell'utente. Controllare da remoto significa tunnel privato al PC acceso, mai chiavi nel cloud.</li>
+<li>Se il file dati web ha più di 24 ore, le pagine lo scrivono in cima e non mostrano i livelli di ingresso.</li>
 </ul>
 <p>nottra-quant è un software di analisi e di simulazione. Non fornisce consulenza finanziaria e non esegue ordini. Tutti i risultati sono calcolati su dati storici in paper trading. I rendimenti passati non dicono nulla sul futuro. L'uso è a proprio rischio.</p>
 
+<div class="state" role="note"><strong>SOLA LETTURA.</strong> Versione web in SOLA LETTURA: grafico, risultati, trasparenza e stato del sistema. Nessun ordine, nessuna chiave, nessuna modifica di configurazione, nessun endpoint che scrive. Le chiavi dell'exchange e l'esecuzione restano solo sul PC dell'utente: una chiave su un server la può leggere chiunque entri nel server, e chi la legge può muovere i soldi. Se servirà controllare da remoto si farà col PC acceso tramite tunnel privato, mai mettendo chiavi nel cloud.</div>
 <aside class="legal"><p>nottra-quant è un software di analisi e di simulazione. Non fornisce consulenza finanziaria e non esegue ordini. Tutti i risultati sono calcolati su dati storici in paper trading. I rendimenti passati non dicono nulla sul futuro. L'uso è a proprio rischio.</p></aside>
 </main>
 </body>

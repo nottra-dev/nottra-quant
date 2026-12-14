@@ -1,0 +1,329 @@
+"""Block 37: collect the local dashboard data as public JSON.
+
+Read-only by construction: this module only reads the existing payload
+builders (chart candles, honest results register, transparency rows)
+and strips anything that looks like a secret before anything is
+written. It never reads the exchange key files, never opens a write
+endpoint, and never copies a config file: only the named payload
+fields below leave the machine.
+
+Security rule, non-negotiable: the web version is read-only. Exchange
+keys and order execution stay on the user's PC only, because anyone
+who can read a key stored on a server can move the money. Remote
+control, if ever needed, goes through a private tunnel to the PC
+switched on - never keys in the cloud.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+WEB_STALE_HOURS = 24.0
+
+WEB_READONLY_TEXT = (
+    "Versione web in SOLA LETTURA: grafico, risultati, trasparenza e stato "
+    "del sistema. Nessun ordine, nessuna chiave, nessuna modifica di "
+    "configurazione, nessun endpoint che scrive. Le chiavi dell'exchange e "
+    "l'esecuzione restano solo sul PC dell'utente: una chiave su un server "
+    "la può leggere chiunque entri nel server, e chi la legge può muovere "
+    "i soldi. Se servirà controllare da remoto si farà col PC acceso "
+    "tramite tunnel privato, mai mettendo chiavi nel cloud."
+)
+
+REQUIRED_SYMBOLS = ("EUR/USD", "GBP/USD", "USD/JPY", "XAU/USD", "BTC/USD")
+WEB_TIMEFRAMES = ("15m", "1h", "1d", "1w")
+WEB_CHART_LIMIT = 300
+
+_SECRET_KEY_HINTS = ("api_key", "apikey", "api-key", "secret", "token",
+                     "password", "passwd", "private_key")
+_SECRET_WORD = r"(api[_-]?key|apikey|secret|token|password|passwd|private[_-]?key)"
+# JSON / JS forms: "api_key": "value", 'api_key': "value", api_key = "value",
+# api_key: "value" and escaped-quote variants inside a JSON string value.
+_SECRET_QUOTED = re.compile(
+    r"(?i)\"?" + _SECRET_WORD + r"\"?\s*[:=]\s*\\?'?\"?([^\"'\s,<}\]]{8,})"
+)
+_SECRET_ASSIGN = re.compile(
+    r"(?i)" + _SECRET_WORD + r"\s*[:=]\s*['\"]([^'\"]{8,})['\"]"
+)
+_BEARER = re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-]{12,}")
+
+
+def strip_secrets(value: Any) -> Any:
+    """Drop secret-looking keys recursively. Values in prose are left
+    alone here; scan_for_secrets catches those and the build refuses."""
+    if isinstance(value, dict):
+        out: dict[str, Any] = {}
+        for key, item in value.items():
+            lowered = str(key).lower()
+            if any(hint in lowered for hint in _SECRET_KEY_HINTS):
+                continue
+            out[key] = strip_secrets(item)
+        return out
+    if isinstance(value, list):
+        return [strip_secrets(item) for item in value]
+    return value
+
+
+def scan_for_secrets(text: str, *, extra_secrets: tuple[str, ...] = ()) -> list[str]:
+    """Findings in one file's text: empty list means clean."""
+    findings: list[str] = []
+
+    def _report(match: Any) -> None:
+        name = match.group(1)
+        val = match.group(2).strip().strip(",")
+        if val.lower() in ("", "vuota", "vuote", "empty", "...", "xxxxxxxx"):
+            return
+        findings.append(f"chiave in chiaro ({name.lower()})")
+
+    for match in _SECRET_QUOTED.finditer(text):
+        _report(match)
+    if not findings:
+        for match in _SECRET_ASSIGN.finditer(text):
+            _report(match)
+    if _BEARER.search(text):
+        findings.append("token bearer in chiaro")
+    for secret in extra_secrets:
+        if secret and len(secret) >= 8 and secret in text:
+            findings.append("valore da file di configurazione locale presente nei file pubblici")
+    return findings
+
+
+def web_json_stale(generated_at: Any, *, now: datetime | None = None) -> bool:
+    """True when the JSON bundle is older than the declared 24 hours."""
+    ref = now or datetime.now(UTC)
+    try:
+        stamp = datetime.fromisoformat(str(generated_at).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return True
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=UTC)
+    return (ref - stamp).total_seconds() > WEB_STALE_HOURS * 3600.0
+
+
+def collect_web_payloads(*, now: datetime | None = None,
+                         symbols: tuple[str, ...] = REQUIRED_SYMBOLS,
+                         timeframes: tuple[str, ...] = WEB_TIMEFRAMES,
+                         limit: int = WEB_CHART_LIMIT) -> dict[str, Any]:
+    """Same data as the local dashboard, for the static web pages.
+
+    Chart failures stay honest: chart_payload already returns
+    available=False with the reason, and that is what gets published.
+    """
+    from .chart import load_levels
+    from .transparency import transparency_rows
+
+    ref = now or datetime.now(UTC)
+    levels_all = load_levels()
+    charts: dict[str, Any] = {}
+    for symbol in symbols:
+        charts[symbol] = _collect_symbol(
+            symbol, timeframes, ref, limit=limit,
+            levels=levels_all.get(symbol) or {})
+
+    from .chart import results_register
+
+    return {
+        "generated_at": ref.isoformat(),
+        "readonly": True,
+        "stale_after_hours": WEB_STALE_HOURS,
+        "notice": WEB_READONLY_TEXT,
+        "charts": charts,
+        "results": results_register(now=ref),
+        "transparency": transparency_rows(),
+        "collected_in_s": None,
+    }
+
+
+def _payload_from_frame(symbol: str, timeframe: str, frame: Any, source_raw: str,
+                        *, now: datetime, limit: int) -> dict[str, Any]:
+    """Same payload shape as chart_payload, from an already loaded frame."""
+    import math as _math
+
+    import pandas as pd
+
+    from .indicators import atr_series, rsi_series, sma_series
+    from .transparency import age_label, max_data_age_minutes, source_label
+
+    work = frame.tail(max(2, int(limit))).reset_index(drop=True)
+    ma200 = sma_series(work["close"], 200)
+    atr = atr_series(work, 14)
+    rsi = rsi_series(work["close"], 14)
+    threshold = max_data_age_minutes()
+    last_at = pd.Timestamp(work["date"].iloc[-1]).to_pydatetime()
+    raw_age = (now - last_at).total_seconds() / 60.0
+    # A bar can be stamped a few minutes ahead of this PC's clock (the
+    # measured clock skew is already documented in this project):
+    # clamp the sign, keep the number honest.
+    age_minutes = round(max(0.0, raw_age), 1)
+    intraday = timeframe in ("15m", "1h")
+    over = bool(intraday and age_minutes > threshold)
+    session_label = "ultima seduta" if timeframe in ("1d", "1w") else ""
+    vol_ok = False
+    if "volume" in work.columns and len(work):
+        vals = pd.to_numeric(work["volume"], errors="coerce").dropna()
+        vol_ok = bool(len(vals) and (vals > 0).any())
+    candles: list[dict[str, Any]] = []
+    for pos in range(len(work)):
+        row = work.iloc[pos]
+        m200 = ma200.iloc[pos]
+        vol = row["volume"] if "volume" in work.columns else float("nan")
+        candles.append({
+            "t": str(row["date"]),
+            "o": float(row["open"]), "h": float(row["high"]),
+            "l": float(row["low"]), "c": float(row["close"]),
+            "v": (float(vol) if vol_ok and vol is not None
+                  and not (isinstance(vol, float) and _math.isnan(vol)) else None),
+            "ma200": (None if pd.isna(m200) else round(float(m200), 6)),
+            "atr": (None if pd.isna(atr.iloc[pos]) else round(float(atr.iloc[pos]), 6)),
+            "rsi": (None if pd.isna(rsi.iloc[pos]) else round(float(rsi.iloc[pos]), 2)),
+            "dist_ma200_pct": (None if pd.isna(m200) else round(
+                (float(row["close"]) / float(m200) - 1.0) * 100.0, 4)),
+        })
+    source = source_label(source_raw)
+    return {
+        "available": True,
+        "symbol": symbol,
+        "timeframe": timeframe,
+        "source": source,
+        "source_raw": source_raw,
+        "data_at": str(last_at),
+        "generated_at": now.isoformat(),
+        "age_minutes": age_minutes,
+        "age_label": age_label(age_minutes),
+        "threshold_minutes": threshold,
+        "stale": over,
+        "show_levels": not over,
+        "state": (f"dato oltre la soglia di {threshold:.0f} min: livelli non disegnati"
+                  if over else session_label or "dato dentro la soglia"),
+        "session_label": session_label,
+        "volume_available": vol_ok,
+        "volume_note": ("volume misurato da " + source if vol_ok
+                        else f"non disponibile (fonte: {source})"),
+        "candles": candles,
+        "notes": chart_mod_notes(),
+    }
+
+
+def chart_mod_notes() -> dict[str, Any]:
+    from .chart import INDICATOR_NOTES
+
+    return dict(INDICATOR_NOTES)
+
+
+def _crypto_frame(symbol: str, tf: str, ref: datetime):
+    """Real public candles from the same cache the local chart uses.
+
+    15m has no cache file of its own in this project, so the 1h base is
+    resampled honestly (declared resample, never invented minutes).
+    """
+    from . import chart as chart_mod
+
+    frame = chart_mod._coinbase_cache(symbol, tf)
+    if len(frame) == 0 and tf == "15m":
+        hourly = chart_mod._coinbase_cache(symbol, "1h")
+        if len(hourly):
+            frame = chart_mod._resample(hourly, "15m") if hasattr(chart_mod, "_resample") else hourly
+    return frame
+
+
+def _declared_unavailable(symbol: str, tf: str, reason: str) -> dict[str, Any]:
+    from .chart import INDICATOR_NOTES
+
+    return {
+        "available": False, "reason": reason, "symbol": symbol, "timeframe": tf,
+        "source": "non disponibile", "stale": True, "show_levels": False,
+        "candles": [], "notes": dict(INDICATOR_NOTES),
+    }
+
+
+def _collect_symbol(symbol: str, timeframes: tuple[str, ...], ref: datetime,
+                    *, limit: int, levels: dict[str, Any]) -> dict[str, Any]:
+    """One base fetch per symbol, then resample. Reason in words on failure.
+
+    BTC/USD: one live Coinbase 1h fetch of the last 40 days (960 real
+    candles). 15m cannot be derived from 1h bars, so it comes from its
+    own live 15m fetch of the last 4 days; 1d and 1w are resamples of
+    the 1h base. Non-crypto: Yahoo daily and weekly fetches from the
+    existing fetcher; 15m/1h are declared unavailable in this bundle
+    (Yahoo intraday here is slow and can fail) - the local dashboard
+    still shows them live.
+    """
+    from . import chart as chart_mod
+
+    out: dict[str, Any] = {}
+    try:
+        if symbol in chart_mod.CRYPTO_SYMBOLS:
+            from .data import coinbase_ohlc
+
+            end = ref
+            start_hourly = end - timedelta(days=40)
+            base = coinbase_ohlc(chart_mod.CRYPTO_SYMBOLS[symbol], "1h",
+                                 start_hourly, end, pause=0.05)
+            base = chart_mod._norm_frame(base) if len(base) else base
+            daily = base
+            if "1d" in timeframes or "1w" in timeframes:
+                # Long daily base so the 200-day mean is measured, not
+                # invented: 900 daily bars, Coinbase pages of 300.
+                raw_d = coinbase_ohlc(chart_mod.CRYPTO_SYMBOLS[symbol], "1d",
+                                      end - timedelta(days=910), end, pause=0.05)
+                if len(raw_d):
+                    daily = chart_mod._norm_frame(raw_d)
+            frame_15m = None
+            if "15m" in timeframes:
+                raw15 = coinbase_ohlc(chart_mod.CRYPTO_SYMBOLS[symbol], "15m",
+                                      end - timedelta(days=4), end, pause=0.05)
+                frame_15m = chart_mod._norm_frame(raw15) if len(raw15) else None
+            for tf in timeframes:
+                if tf == "1h":
+                    frame = base
+                elif tf == "15m":
+                    frame = frame_15m
+                elif tf == "1d":
+                    frame = daily
+                elif tf == "1w":
+                    frame = chart_mod._resample(daily, tf) if len(daily) else daily
+                else:
+                    frame = base
+                if frame is None or len(frame) == 0:
+                    out[tf] = _declared_unavailable(
+                        symbol, tf,
+                        "Coinbase non ha dato candele reali in questa raccolta; "
+                        "nessun numero inventato")
+                    continue
+                entry = _payload_from_frame(symbol, tf, frame, "coinbase",
+                                            now=ref, limit=limit)
+                if entry.get("show_levels"):
+                    entry = {**entry, "levels": levels}
+                out[tf] = entry
+        elif symbol in chart_mod.YAHOO_SYMBOLS:
+            for tf in timeframes:
+                if tf in ("1d", "1w"):
+                    try:
+                        frame, source_raw = chart_mod._yahoo_candles(symbol, tf)
+                    except Exception as exc:  # noqa: BLE001 - declared, not hidden
+                        out[tf] = _declared_unavailable(
+                            symbol, tf,
+                            f"Yahoo non disponibile ora: {exc.__class__.__name__}")
+                        continue
+                    entry = _payload_from_frame(symbol, tf, frame, source_raw,
+                                                now=ref, limit=limit)
+                    if entry.get("show_levels"):
+                        entry = {**entry, "levels": levels}
+                    out[tf] = entry
+                else:
+                    out[tf] = _declared_unavailable(
+                        symbol, tf,
+                        "non raccolto nel file web: il grafico locale mostra "
+                        "questo periodo in diretta; il file web pubblica 1D e 1W")
+        else:
+            for tf in timeframes:
+                out[tf] = _declared_unavailable(
+                    symbol, tf, "simbolo non dichiarato nella lista del progetto")
+    except Exception as exc:  # noqa: BLE001 - one symbol must not kill the bundle
+        for tf in timeframes:
+            out.setdefault(tf, _declared_unavailable(
+                symbol, tf,
+                f"raccolta non riuscita: {exc.__class__.__name__}: {exc}"[:300]))
+    return out

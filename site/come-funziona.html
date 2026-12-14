@@ -75,12 +75,15 @@ tr.reason-row td{background:var(--inset);color:var(--txt);font-size:var(--t2);li
 .controls{display:flex;gap:var(--s3);flex-wrap:wrap;margin:10px 0}
 .controls input[type=search]{width:100%;max-width:280px}
 .table-wrap{overflow-x:hidden;max-width:100%}
+main table{width:100%;table-layout:fixed}
+main th,main td{overflow-wrap:anywhere;min-width:0}
+main td code{overflow-wrap:anywhere;word-break:break-word}
 @media(max-width:640px){.table-wrap{overflow-x:hidden}table.site-scan{font-size:var(--t1);table-layout:fixed}table.site-scan td,table.site-scan th{overflow-wrap:anywhere}table.site-scan td.n{white-space:normal}h1{font-size:var(--t4)}main.site-main{padding:var(--s3)}header{padding:var(--s3) var(--s3) var(--s2)}td,th{padding:4px 4px}}
 </style>
 </head>
 <body>
 <main class="site-main" id="contenuto">
-<header><h1>nottra-quant — scanner pubblico</h1><a href="#contenuto">Salta al contenuto</a><nav class="topnav" aria-label="sezioni"><a href="index.html">Scanner</a><a href="come-funziona.html">Come funziona</a><a href="limiti.html">Limiti</a></nav></header>
+<header><h1>nottra-quant — scanner pubblico</h1><a href="#contenuto">Salta al contenuto</a><nav class="topnav" aria-label="sezioni"><a href="index.html">Scanner</a><a href="grafico.html">Grafico</a><a href="risultati.html">Risultati</a><a href="trasparenza.html">Trasparenza</a><a href="come-funziona.html">Come funziona</a><a href="limiti.html">Limiti</a></nav></header>
 
 <h1>Come funziona</h1>
 <p class="lead">Ogni colonna in parole semplici: cosa è, come si calcola, quando sbaglia.</p>
@@ -125,6 +128,7 @@ tr.reason-row td{background:var(--inset);color:var(--txt);font-size:var(--t2);li
 <p><strong>Come si calcola:</strong> trend e giorni, forza a 3 mesi, volatilità con banda bassa, normale o alta.</p>
 <p><strong>Quando sbaglia:</strong> il motivo descrive il passato. Non è una promessa.</p>
 
+<div class="state" role="note"><strong>SOLA LETTURA.</strong> Versione web in SOLA LETTURA: grafico, risultati, trasparenza e stato del sistema. Nessun ordine, nessuna chiave, nessuna modifica di configurazione, nessun endpoint che scrive. Le chiavi dell'exchange e l'esecuzione restano solo sul PC dell'utente: una chiave su un server la può leggere chiunque entri nel server, e chi la legge può muovere i soldi. Se servirà controllare da remoto si farà col PC acceso tramite tunnel privato, mai mettendo chiavi nel cloud.</div>
 <aside class="legal"><p>nottra-quant è un software di analisi e di simulazione. Non fornisce consulenza finanziaria e non esegue ordini. Tutti i risultati sono calcolati su dati storici in paper trading. I rendimenti passati non dicono nulla sul futuro. L'uso è a proprio rischio.</p></aside>
 </main>
 </body>
