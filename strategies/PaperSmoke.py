@@ -7,9 +7,9 @@ are not part of the walk-forward study and say nothing about edge.
 
 from __future__ import annotations
 
-import talib.abstract as ta
 from pandas import DataFrame
 
+from nottra_quant.indicators import ema_series
 from nottra_quant.strategy_base import PROTECTIONS, NottraStrategy
 
 
@@ -33,8 +33,8 @@ class PaperSmoke(NottraStrategy):
     }
 
     def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        dataframe["ema_fast"] = ta.EMA(dataframe, timeperiod=3)
-        dataframe["ema_slow"] = ta.EMA(dataframe, timeperiod=10)
+        dataframe["ema_fast"] = ema_series(dataframe["close"], 3)
+        dataframe["ema_slow"] = ema_series(dataframe["close"], 10)
         return dataframe
 
     def populate_entry_trend(self, dataframe: DataFrame, metadata: dict) -> DataFrame:

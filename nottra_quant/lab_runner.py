@@ -221,9 +221,9 @@ def simulate_pair(
         entry_mask = (pick == pair) & (work["volume"] > 0)
         # Trend filter: price above the long exponential average.
         ema_period = int(params.get("ema_trend", 168) or 168)
-        import talib.abstract as ta
+        from .indicators import ema_series as _ema
 
-        ema = ta.EMA(work["close"], timeperiod=ema_period)
+        ema = _ema(work["close"], ema_period)
         entry_mask = entry_mask & (work["close"] > ema)
         exit_mask = (pick != pair)
     else:

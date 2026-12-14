@@ -34,6 +34,8 @@ from typing import Any
 
 import pandas as pd
 
+from .indicators import adx_series, atr_series
+
 REGIMES = ("trend_up", "trend_down", "range", "fragile")
 KIND = "unknown"
 
@@ -78,14 +80,12 @@ LIMITS = RegimeLimits()
 
 
 def regime_indicators(dataframe: pd.DataFrame, limits: RegimeLimits | None = None) -> pd.DataFrame:
-    import talib.abstract as ta
-
     lim = limits or LIMITS
     lim.validate()
     df = dataframe.copy()
-    df["atr"] = ta.ATR(df, timeperiod=lim.atr_window)
+    df["atr"] = atr_series(df, lim.atr_window)
     df["atr_pct"] = df["atr"] / df["close"] * 100.0
-    df["adx"] = ta.ADX(df, timeperiod=14)
+    df["adx"] = adx_series(df, 14)
     df["range_pct"] = (df["high"] - df["low"]) / df["close"] * 100.0
     return df
 

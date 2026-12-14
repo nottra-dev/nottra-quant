@@ -11,6 +11,8 @@ from typing import Any
 
 import pandas as pd
 
+from .indicators import adx_series, atr_series, bbands_series, ema_series, rsi_series
+
 TREND_DEFAULTS: dict[str, Any] = {
     "ema_fast": 50,
     "ema_slow": 200,
@@ -30,14 +32,12 @@ MEANREV_DEFAULTS: dict[str, Any] = {
 
 
 def trend_indicators(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.DataFrame:
-    import talib.abstract as ta
-
     df = dataframe.copy()
-    df["ema_fast"] = ta.EMA(df, timeperiod=int(params["ema_fast"]))
-    df["ema_slow"] = ta.EMA(df, timeperiod=int(params["ema_slow"]))
-    df["atr"] = ta.ATR(df, timeperiod=14)
+    df["ema_fast"] = ema_series(df["close"], int(params["ema_fast"]))
+    df["ema_slow"] = ema_series(df["close"], int(params["ema_slow"]))
+    df["atr"] = atr_series(df, 14)
     df["atr_pct"] = df["atr"] / df["close"] * 100.0
-    df["rsi"] = ta.RSI(df, timeperiod=14)
+    df["rsi"] = rsi_series(df["close"], 14)
     return df
 
 
@@ -64,18 +64,14 @@ def trend_exit(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.Series:
 
 
 def meanrev_indicators(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.DataFrame:
-    import talib.abstract as ta
-
     df = dataframe.copy()
-    bands = ta.BBANDS(
-        df, timeperiod=20, nbdevup=float(params["bb_std"]), nbdevdn=float(params["bb_std"])
-    )
+    bands = bbands_series(df["close"], 20, float(params["bb_std"]), float(params["bb_std"]))
     df["bb_upper"] = bands["upperband"]
     df["bb_middle"] = bands["middleband"]
     df["bb_lower"] = bands["lowerband"]
-    df["rsi"] = ta.RSI(df, timeperiod=14)
-    df["adx"] = ta.ADX(df, timeperiod=14)
-    df["trend_ema"] = ta.EMA(df, timeperiod=int(params["trend_ema"]))
+    df["rsi"] = rsi_series(df["close"], 14)
+    df["adx"] = adx_series(df, 14)
+    df["trend_ema"] = ema_series(df["close"], int(params["trend_ema"]))
     return df
 
 

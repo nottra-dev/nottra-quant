@@ -30,11 +30,11 @@ class TrendFreqAI(NottraStrategy):
     def feature_engineering_expand_all(
         self, dataframe: DataFrame, period: int, metadata: dict, **kwargs
     ) -> DataFrame:
-        import talib.abstract as ta
+        from nottra_quant.indicators import atr_series, ema_series, rsi_series
 
-        dataframe[f"%-rsi_{period}"] = ta.RSI(dataframe, timeperiod=period)
-        dataframe[f"%-atr_{period}"] = ta.ATR(dataframe, timeperiod=period) / dataframe["close"]
-        dataframe[f"%-ema_{period}"] = ta.EMA(dataframe, timeperiod=period) / dataframe["close"]
+        dataframe[f"%-rsi_{period}"] = rsi_series(dataframe["close"], period)
+        dataframe[f"%-atr_{period}"] = atr_series(dataframe, period) / dataframe["close"]
+        dataframe[f"%-ema_{period}"] = ema_series(dataframe["close"], period) / dataframe["close"]
         return dataframe
 
     def feature_engineering_expand_basic(
@@ -59,9 +59,9 @@ class TrendFreqAI(NottraStrategy):
         return dataframe
 
     def populate_indicators(self, dataframe: DataFrame, metadata: dict) -> DataFrame:
-        import talib.abstract as ta
+        from nottra_quant.indicators import ema_series
 
-        dataframe["ema_slow"] = ta.EMA(dataframe, timeperiod=int(self.ema_period))
+        dataframe["ema_slow"] = ema_series(dataframe["close"], int(self.ema_period))
         dataframe = self.freqai.start(dataframe, metadata, self)
         return dataframe
 

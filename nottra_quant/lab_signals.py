@@ -19,33 +19,17 @@ import numpy as np
 import pandas as pd
 
 from .data import timeframe_delta
-
-
-class _LazyTalib:
-    """Defers ``talib.abstract`` until a lab function actually runs, so
-    importing this module (e.g. ``nottra-quant ci``) does not need the
-    TA-Lib C library."""
-
-    _mod: Any = None
-
-    def __getattr__(self, name: str) -> Any:
-        if _LazyTalib._mod is None:
-            import talib.abstract as _ta
-
-            _LazyTalib._mod = _ta
-        return getattr(_LazyTalib._mod, name)
-
-
-ta = _LazyTalib()  # type: ignore[assignment]
+from .indicators import adx_series, atr_series, bbands_series, rsi_series
+from .indicators import ema_series as _ema_series
 
 
 def lab_trend_indicators(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.DataFrame:
     df = dataframe.copy()
-    df["ema_fast"] = ta.EMA(df, timeperiod=int(params["ema_fast"]))
-    df["ema_slow"] = ta.EMA(df, timeperiod=int(params["ema_slow"]))
-    df["adx"] = ta.ADX(df, timeperiod=14)
-    df["rsi"] = ta.RSI(df, timeperiod=14)
-    df["atr"] = ta.ATR(df, timeperiod=14)
+    df["ema_fast"] = _ema_series(df["close"], int(params["ema_fast"]))
+    df["ema_slow"] = _ema_series(df["close"], int(params["ema_slow"]))
+    df["adx"] = adx_series(df, 14)
+    df["rsi"] = rsi_series(df["close"], 14)
+    df["atr"] = atr_series(df, 14)
     df["atr_pct"] = df["atr"] / df["close"] * 100.0
     return df
 
@@ -75,17 +59,14 @@ def lab_trend_exit(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.Series
 
 def meanrev_time_indicators(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.DataFrame:
     df = dataframe.copy()
-    bands = ta.BBANDS(
-        df,
-        timeperiod=int(params["bb_period"]),
-        nbdevup=float(params["bb_std"]),
-        nbdevdn=float(params["bb_std"]),
+    bands = bbands_series(
+        df["close"], int(params["bb_period"]), float(params["bb_std"]), float(params["bb_std"])
     )
     df["bb_upper"] = bands["upperband"]
     df["bb_middle"] = bands["middleband"]
     df["bb_lower"] = bands["lowerband"]
-    df["rsi"] = ta.RSI(df, timeperiod=14)
-    df["trend_ema"] = ta.EMA(df, timeperiod=int(params["trend_ema"]))
+    df["rsi"] = rsi_series(df["close"], 14)
+    df["trend_ema"] = _ema_series(df["close"], int(params["trend_ema"]))
     return df
 
 
@@ -122,7 +103,7 @@ def breakout_indicators(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.D
     df["exit_high"] = prev_high.rolling(exit_lookback).max()
     returns = np.log(df["close"] / df["close"].shift(1))
     df["realised_vol_pct"] = returns.rolling(int(params["vol_window"])).std() * 100.0
-    df["trend_ema"] = ta.EMA(df, timeperiod=int(params["ema_slow"]))
+    df["trend_ema"] = _ema_series(df["close"], int(params["ema_slow"]))
     return df
 
 
@@ -217,7 +198,7 @@ def momentum_frames(
 
 
 def ema_series(close: pd.Series, period: int) -> pd.Series:
-    return ta.EMA(close, timeperiod=int(period))
+    return _ema_series(close, int(period))
 
 
 def context_veto_series(
@@ -302,7 +283,7 @@ def warmup_candles(params: dict[str, Any]) -> int:
 # ---------------------------------------------------------------------------
 
 def _atr_pct(df: pd.DataFrame, period: int) -> pd.Series:
-    atr = ta.ATR(df, timeperiod=max(2, int(period)))
+    atr = atr_series(df, max(2, int(period)))
     return atr / df["close"] * 100.0
 
 
@@ -351,7 +332,7 @@ def meanrev_range_entry(dataframe: pd.DataFrame, params: dict[str, Any]) -> pd.S
     the long average is flat (slope near zero) and ADX is low (no trend).
     Tight stop and max hold time are enforced by the simulator."""
     df = meanrev_time_indicators(dataframe, params)
-    df["adx"] = ta.ADX(df, timeperiod=int(params.get("adx_period", 14) or 14))
+    df["adx"] = adx_series(df, int(params.get("adx_period", 14) or 14))
     slope = df["trend_ema"].pct_change(int(params.get("slope_lookback", 24) or 24)) * 100.0
     flat = slope.abs() <= float(params.get("flat_slope_max_pct", 1.0))
     condition = (

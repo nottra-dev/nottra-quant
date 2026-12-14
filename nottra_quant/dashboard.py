@@ -51,6 +51,7 @@ from .files import atomic_write_json
 from .lab_config import load_lab_config
 from .net import fetch_with_retry, http_json, http_text
 from .protection import ProtectionGuard, load_limits
+from .sentiment import current_sentiment
 from .supervisor import Supervisor
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -59,9 +60,8 @@ _agent_mod: Any = None
 
 
 class _LazyAgentModule:
-    """Defers the ``agent`` import (and its ``regime``/``talib`` chain)
-    until a dashboard handler actually uses it. News parsing and the
-    Block 35 transparency endpoints must not need TA-Lib."""
+    """Defers the ``agent`` import until a dashboard handler actually
+    uses it, so news parsing and the Block 35 endpoints stay light."""
 
     def __getattr__(self, name: str) -> Any:
         global _agent_mod
@@ -276,12 +276,12 @@ def trends(data_dir: Path | None = None) -> dict[str, Any]:
     try:
         from .trends import trend_report
     except ImportError as exc:
-        return unavailable(f"trend report unavailable: {exc.__class__.__name__} (TA-Lib)")
+        return unavailable(f"trend report unavailable: {exc.__class__.__name__}: {exc}")
 
     try:
         return trend_report(data_dir=data_dir)
     except ImportError as exc:
-        return unavailable(f"trend report unavailable: {exc.__class__.__name__} (TA-Lib)")
+        return unavailable(f"trend report unavailable: {exc.__class__.__name__}: {exc}")
 
 
 def comparison_note(path: Path | None = None) -> dict[str, Any]:
@@ -872,12 +872,7 @@ def market_regime(pair: str = "BTC/USDT", data_dir: Path | None = None) -> dict[
     path = base / f"{pair.replace('/', '_')}-{TIMEFRAME}.feather"
     if not path.exists():
         return unavailable(f"no cached candles at {path.name}")
-    try:
-        from .regime import RegimeLimits, current_regime, regime_indicators, unstable_mask
-    except ImportError as exc:
-        # TA-Lib present on the CI machine, blocked/absent here: declare it,
-        # do not crash the endpoint with a 500.
-        return unavailable(f"regime indicators unavailable: {exc.__class__.__name__} (TA-Lib)")
+    from .regime import RegimeLimits, current_regime, regime_indicators, unstable_mask
 
     limits = RegimeLimits()
     dataframe = load_cached_ohlcv(path).tail(400)
@@ -886,8 +881,8 @@ def market_regime(pair: str = "BTC/USDT", data_dir: Path | None = None) -> dict[
     try:
         frame = regime_indicators(dataframe)
         blocked = unstable_mask(dataframe, limits)
-    except ImportError as exc:
-        return unavailable(f"regime indicators unavailable: {exc.__class__.__name__} (TA-Lib)")
+    except Exception as exc:  # noqa: BLE001 - declare it, do not 500
+        return unavailable(f"regime indicators unavailable: {exc.__class__.__name__}: {exc}")
     row = frame.iloc[-1]
     current = current_regime(dataframe, limits, timeframe=TIMEFRAME)
     return {
@@ -932,8 +927,6 @@ def market_events() -> dict[str, Any]:
 
 def market_sentiment() -> dict[str, Any]:
     """Declared sentiment score with its sources and fetch times."""
-    from .sentiment import current_sentiment
-
     return current_sentiment()
 
 
@@ -1282,6 +1275,7 @@ PAGE = """<!doctype html>
   <a href="#avvisi-work">5. Avvisi</a>
   <a href="#collegamento-exchange">6. Collegamento exchange</a>
   <a href="#aiuto">7. Aiuto</a>
+  <a href="#grafico">Grafico (Block 36)</a>
   <a href="#costi-tasse">8. Costi e tasse</a>
   <a href="#trasparenza">9. Trasparenza</a>
 </nav>
@@ -1575,6 +1569,42 @@ PAGE = """<!doctype html>
     <h2>Historical market events (measured)</h2>
     <p class=\"lead\">Eventi storici di mercato misurati sui dati, per confronto.</p>
     <div id="market-events">...</div>
+  </section>
+<section id="grafico">
+    <h2>Grafico nostro — candele, livelli trascinabili, replay (Block 36)</h2>
+    <p class="lead">Disegnato a mano su canvas, nessun motore esterno. Sopra al grafico stanno sempre fonte ed età del dato: se il dato intraday supera i 90 minuti, il grafico lo scrive in cima e NON disegna i livelli di ingresso. Le perdite restano in vista, nel registro qui sotto.</p>
+    <div class="controls">
+      <label>Simbolo
+        <select id="chart-symbol"><option>BTC/USD</option><option>ETH/USD</option><option>EUR/USD</option><option>GBP/USD</option><option>USD/JPY</option><option>XAU/USD</option><option>SOL/USD</option><option>BNB/USD</option><option>XRP/USD</option><option>GOLD</option><option>SILVER</option><option>OIL</option><option>SP500</option><option>SPY</option><option>QQQ</option><option>AAPL</option><option>MSFT</option><option>IWM</option><option>EFA</option><option>GLD</option><option>TLT</option></select>
+      </label>
+      <span id="chart-tf-buttons">
+        <button type="button" data-tf="15m">15m</button><button type="button" data-tf="1h">1h</button><button type="button" data-tf="1d">1D</button><button type="button" data-tf="1w">1W</button>
+      </span>
+      <button type="button" id="chart-zoom-out">Zoom −</button>
+      <button type="button" id="chart-zoom-in">Zoom +</button>
+      <button type="button" id="chart-reset-view">Vista intera</button>
+    </div>
+    <p id="chart-head" class="muted" role="status" aria-live="polite">caricamento grafico…</p>
+    <canvas id="main-chart" width="1100" height="520" aria-label="Grafico a candele"></canvas>
+    <p id="chart-cross" class="muted">Mirino: muovi il mouse sul grafico per prezzo e ora sotto il cursore. Trascina per spostare la vista. Rotella: zoom.</p>
+    <div class="cards" id="chart-indicators"></div>
+    <p id="chart-notes" class="muted"></p>
+    <h3>Pannello opportunità (radar)</h3>
+    <p class="lead">Simbolo, direzione dichiarata dai livelli trascinati, livello di invalidazione, distanza in pip dal prezzo ora, età del segnale. Nessun punteggio di acquisto o vendita, nessuna freccia.</p>
+    <button type="button" id="radar-refresh">Aggiorna radar</button>
+    <div id="radar-host" role="status" aria-live="polite">…</div>
+    <h3>Replay di una giornata</h3>
+    <p class="lead">Fa scorrere le candele vere di un giorno e mostra quando ogni livello salvato sarebbe scattato, col prezzo vero candela per candela.</p>
+    <label class="field">Giorno (YYYY-MM-DD, vuoto = oggi)
+      <input type="date" id="replay-day">
+    </label>
+    <button type="button" id="replay-run">Avvia replay</button>
+    <button type="button" id="replay-step" disabled>Passo avanti</button>
+    <button type="button" id="replay-stop" disabled>Ferma</button>
+    <div id="replay-host" role="status" aria-live="polite">…</div>
+    <h3>Registro risultati onesto</h3>
+    <p class="lead">Conta tutte le operazioni, perdite incluse: invalidazioni come perdite, scadute e ignote dichiarate. La percentuale è su TUTTE le operazioni.</p>
+    <div id="results-host" role="status" aria-live="polite">…</div>
   </section>
 <section id="costi-tasse">
     <h2>Costi, tasse e prezzo netto (Block 35)</h2>
@@ -2148,6 +2178,455 @@ async function loadStrategies2() {
     });
   } catch (err) { host.textContent = NA + ": " + err; }
 }
+const chartState = {symbol: "BTC/USD", tf: "1h", candles: [], viewStart: 0, viewCount: 120, cross: null, drag: null, levels: {}, payload: null, drawMs: null, replay: null, replayPos: 0};
+function chartEsc(s) { return esc(s); }
+function fmtPrice(v) {
+  if (v == null) return NA;
+  const a = Math.abs(Number(v));
+  if (a >= 1000) return Number(v).toFixed(2);
+  if (a >= 10) return Number(v).toFixed(3);
+  if (a >= 1) return Number(v).toFixed(4);
+  return Number(v).toFixed(5);
+}
+async function loadChart() {
+  const sym = document.getElementById("chart-symbol");
+  if (sym) chartState.symbol = sym.value;
+  const host = document.getElementById("chart-head");
+  try {
+    const rep = (await getJson("/api/chart?symbol=" + encodeURIComponent(chartState.symbol) + "&tf=" + encodeURIComponent(chartState.tf))).body;
+    chartState.payload = rep;
+    if (!rep.available) {
+      if (host) host.textContent = "Grafico " + NA + ": " + (rep.reason || "");
+      loadRadar(); loadResults();
+      return;
+    }
+    chartState.candles = rep.candles || [];
+    chartState.levels = rep.levels || {};
+    const n = chartState.candles.length;
+    chartState.viewCount = Math.min(n, Math.max(30, chartState.viewCount || 120));
+    chartState.viewStart = Math.max(0, n - chartState.viewCount);
+    if (host) {
+      host.textContent = rep.symbol + " " + rep.timeframe + " · fonte: " + rep.source + " · dato: " + rep.data_at +
+        " · età " + rep.age_label + " (" + rep.age_minutes + " min)" +
+        (rep.session_label ? " · " + rep.session_label : "") +
+        (rep.stale ? " · " + rep.state : "") +
+        " · volume: " + rep.volume_note;
+    }
+    renderIndicators(rep);
+    drawMainChart();
+    loadRadar(); loadResults();
+  } catch (err) {
+    if (host) host.textContent = "Grafico " + NA + ": " + err;
+  }
+}
+function renderIndicators(rep) {
+  const host = document.getElementById("chart-indicators");
+  const notesHost = document.getElementById("chart-notes");
+  if (!host) return;
+  const candles = rep.candles || [];
+  const last = candles.length ? candles[candles.length - 1] : {};
+  const card = function (label, value, sub) {
+    return "<div class='card'><div class='label'>" + esc(label) + "</div><div class='value'>" + esc(value) +
+      "</div><div class='sub'>" + esc(sub) + "</div></div>";
+  };
+  host.innerHTML =
+    card("Prezzo (chiusura)", fmtPrice(last.c), rep.data_at || "") +
+    card("Media mobile 200", fmtPrice(last.ma200), last.ma200 == null ? "servono 200 chiusure" : "media delle ultime 200 chiusure") +
+    card("Distanza dalla media 200", last.dist_ma200_pct == null ? NA : Number(last.dist_ma200_pct).toFixed(2) + "%", "(chiusura / media 200 − 1) × 100") +
+    card("ATR 14", fmtPrice(last.atr), "escursione media Wilder, in punti prezzo") +
+    card("RSI 14", last.rsi == null ? NA : Number(last.rsi).toFixed(1), "0-100: forza relativa di Wilder");
+  if (notesHost) {
+    const n = rep.notes || {};
+    notesHost.textContent = [n.ma200, n.atr, n.rsi, n.ma200_distance, n.volume].filter(Boolean).join(" ");
+  }
+}
+function chartColors() {
+  const cs = getComputedStyle(document.documentElement);
+  const get = function (name, fb) { const v = cs.getPropertyValue(name).trim(); return v || fb; };
+  return {
+    pos: get("--pos", "#3fb950"), neg: get("--neg", "#ff7b72"), line: get("--line", "#30363d"),
+    txt: get("--txt", "#e6edf3"), muted: get("--muted", "#a7b3c0"), warn: get("--warn", "#e3b341"),
+    accent: get("--accent", "#58a6ff"), inset: get("--inset", "#0b0f14"), panel2: get("--panel2", "#1c232e")
+  };
+}
+function drawMainChart() {
+  const canvas = document.getElementById("main-chart");
+  if (!canvas) return;
+  const t0 = performance.now();
+  const ctx = canvas.getContext("2d");
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const W = Math.max(320, Math.round(rect.width || canvas.width));
+  const H = Math.max(260, Math.round(rect.height || canvas.height));
+  if (canvas.width !== W * dpr || canvas.height !== H * dpr) { canvas.width = W * dpr; canvas.height = H * dpr; }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const C = chartColors();
+  ctx.fillStyle = C.inset; ctx.fillRect(0, 0, W, H);
+  const candles = chartState.candles;
+  const rep = chartState.payload || {};
+  const start = Math.max(0, Math.min(chartState.viewStart, Math.max(0, candles.length - 1)));
+  const count = Math.max(5, Math.min(chartState.viewCount, candles.length - start || 5));
+  const view = candles.slice(start, start + count);
+  const padR = 74, padB = 26, padT = 30, padL = 8;
+  const plotW = Math.max(40, W - padL - padR), plotH = Math.max(60, H - padT - padB);
+  const volH = rep.volume_available ? Math.round(plotH * 0.16) : 0;
+  const priceH = plotH - volH - 6;
+  let hi = -Infinity, lo = Infinity, vmax = 0;
+  view.forEach(function (c) { hi = Math.max(hi, c.h); lo = Math.min(lo, c.l); if (c.v != null) vmax = Math.max(vmax, c.v); });
+  const span = (hi - lo) || Math.abs(hi || 1) * 0.01 || 1;
+  hi += span * 0.06; lo -= span * 0.06;
+  const xFor = function (i) { return padL + plotW * (i + 0.5) / Math.max(1, view.length); };
+  const yFor = function (p) { return padT + priceH * (1 - (p - lo) / (hi - lo)); };
+  const step = plotW / Math.max(1, view.length);
+  const bodyW = Math.max(1, Math.min(14, step * 0.62));
+  // grid + price axis (5 lines)
+  ctx.font = "11px system-ui, sans-serif"; ctx.textBaseline = "middle";
+  for (let g = 0; g <= 4; g++) {
+    const p = lo + (hi - lo) * g / 4;
+    const y = yFor(p);
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+    ctx.fillStyle = C.muted; ctx.textAlign = "left";
+    ctx.fillText(fmtPrice(p), padL + plotW + 6, y);
+  }
+  // MA200 line
+  ctx.strokeStyle = C.accent; ctx.lineWidth = 1.5; ctx.beginPath();
+  let started = false;
+  view.forEach(function (c, i) {
+    if (c.ma200 == null) { started = false; return; }
+    const x = xFor(i), y = yFor(c.ma200);
+    if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  // candles + volume
+  const volTop = padT + priceH + 6;
+  view.forEach(function (c, i) {
+    const x = xFor(i);
+    const up = c.c >= c.o;
+    ctx.strokeStyle = up ? C.pos : C.neg; ctx.fillStyle = up ? C.pos : C.neg;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, yFor(c.h)); ctx.lineTo(x, yFor(c.l)); ctx.stroke();
+    const y1 = yFor(c.o), y2 = yFor(c.c);
+    ctx.fillRect(x - bodyW / 2, Math.min(y1, y2), bodyW, Math.max(1, Math.abs(y2 - y1)));
+    if (volH > 0 && c.v != null && vmax > 0) {
+      const vh = Math.max(1, volH * c.v / vmax);
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(x - bodyW / 2, volTop + volH - vh, bodyW, vh);
+      ctx.globalAlpha = 1;
+    }
+  });
+  // time labels (about 6)
+  ctx.fillStyle = C.muted; ctx.textAlign = "center";
+  const every = Math.max(1, Math.floor(view.length / 6));
+  for (let i = 0; i < view.length; i += every) {
+    const label = String(view[i].t || "").slice(5, 16).replace("T", " ");
+    ctx.fillText(label, xFor(i), padT + plotH + 12);
+  }
+  // header inside canvas: source + age, stale warning on top
+  ctx.textAlign = "left"; ctx.font = "600 13px system-ui, sans-serif";
+  ctx.fillStyle = rep.stale ? C.warn : C.txt;
+  const headText = (rep.symbol || "") + " " + (rep.timeframe || "") + " · " + (rep.source || NA) + " · " +
+    (rep.age_label || NA) + (rep.session_label ? ", " + rep.session_label : "");
+  ctx.fillText(headText, padL, 14);
+  if (rep.stale) {
+    ctx.fillStyle = C.warn;
+    ctx.fillText(rep.state || "dato non aggiornato: livelli nascosti", padL, 27);
+  }
+  // draggable levels: only when fresh (Block 36 honesty rule)
+  const levels = chartState.levels || {};
+  if (!rep.stale) {
+    const drawLevel = function (key, color, label) {
+      const v = levels[key];
+      if (v == null) return;
+      const y = yFor(Number(v));
+      ctx.strokeStyle = color; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = color; ctx.font = "600 11px system-ui, sans-serif";
+      ctx.fillText(label + " " + fmtPrice(v), padL + 4, Math.max(8, y - 8));
+      // handle
+      ctx.fillRect(padL + plotW - 10, y - 5, 8, 10);
+    };
+    drawLevel("entry", C.accent, "INGRESSO");
+    drawLevel("stop", C.neg, "INVALIDAZIONE");
+    drawLevel("target", C.pos, "TARGET");
+  }
+  // crosshair
+  if (chartState.cross && chartState.cross.inside) {
+    const cx = chartState.cross.x, cy = chartState.cross.y;
+    ctx.strokeStyle = C.muted; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + plotH);
+    ctx.moveTo(padL, cy); ctx.lineTo(padL + plotW, cy); ctx.stroke(); ctx.setLineDash([]);
+    if (chartState.cross.price != null) {
+      ctx.fillStyle = C.panel2; ctx.fillRect(padL + plotW + 2, cy - 9, padR - 4, 18);
+      ctx.fillStyle = C.txt; ctx.font = "11px system-ui, sans-serif";
+      ctx.fillText(fmtPrice(chartState.cross.price), padL + plotW + 6, cy);
+    }
+  }
+  // save the geometry for pointer handlers
+  chartState.geom = {padL: padL, padT: padT, plotW: plotW, plotH: plotH, priceH: priceH, lo: lo, hi: hi, start: start, count: count, W: W, H: H};
+  chartState.drawMs = Math.round((performance.now() - t0) * 10) / 10;
+  const crossHost = document.getElementById("chart-cross");
+  if (crossHost && chartState.drawMs != null) {
+    crossHost.textContent = "Disegno: " + chartState.drawMs + " ms con " + count + " candele in vista (" + candles.length + " caricate). Mirino: muovi il mouse sul grafico per prezzo e ora sotto il cursore. Trascina per spostare la vista. Rotella: zoom.";
+  }
+}
+function priceAtY(y) {
+  const g = chartState.geom; if (!g) return null;
+  if (y < g.padT || y > g.padT + g.priceH) return null;
+  return g.lo + (g.hi - g.lo) * (1 - (y - g.padT) / g.priceH);
+}
+async function saveChartLevels() {
+  const lv = chartState.levels || {};
+  try {
+    await postJson("/api/chart-levels", {symbol: chartState.symbol, entry: lv.entry ?? null, stop: lv.stop ?? null, target: lv.target ?? null});
+  } catch (err) { /* declared below by radar */ }
+  loadRadar();
+}
+function initChartPointer() {
+  const canvas = document.getElementById("main-chart");
+  if (!canvas) return;
+  const canvasPos = function (ev) {
+    const r = canvas.getBoundingClientRect();
+    return {x: ev.clientX - r.left, y: ev.clientY - r.top, rect: r};
+  };
+  const indexAtX = function (x) {
+    const g = chartState.geom; if (!g) return null;
+    const rel = (x - g.padL) / Math.max(1, g.plotW);
+    if (rel < 0 || rel > 1) return null;
+    return g.start + Math.floor(rel * g.count);
+  };
+  const levelAtY = function (y) {
+    const g = chartState.geom; const rep = chartState.payload || {};
+    if (!g || rep.stale) return null;
+    const lv = chartState.levels || {};
+    let best = null;
+    ["entry", "stop", "target"].forEach(function (k) {
+      if (lv[k] == null) return;
+      const ly = g.padT + g.priceH * (1 - (Number(lv[k]) - g.lo) / (g.hi - g.lo));
+      const d = Math.abs(y - ly);
+      if (d < 9 && (best == null || d < best.d)) best = {key: k, d: d};
+    });
+    return best ? best.key : null;
+  };
+  canvas.addEventListener("pointermove", function (ev) {
+    const pos = canvasPos(ev);
+    const g = chartState.geom;
+    const idx = indexAtX(pos.x);
+    const price = priceAtY(pos.y);
+    const candle = idx != null && chartState.candles[idx] ? chartState.candles[idx] : null;
+    chartState.cross = {x: pos.x, y: pos.y, price: price, inside: true};
+    const host = document.getElementById("chart-cross");
+    if (host) {
+      const tail = "Mirino: " + (candle ? esc(candle.t) + " · O " + fmtPrice(candle.o) + " H " + fmtPrice(candle.h) + " L " + fmtPrice(candle.l) + " C " + fmtPrice(candle.c) : NA) +
+        " · prezzo sotto il cursore: " + fmtPrice(price) + ". Trascina una linea (ingresso/invalidazione/target) per spostarla; i numeri si aggiornano mentre trascini.";
+      host.dataset.tail = tail.replace(/&[^;]+;/g, "");
+      host.innerHTML = tail;
+    }
+    if (chartState.drag && chartState.drag.kind === "level") {
+      const p = priceAtY(pos.y);
+      if (p != null) {
+        chartState.levels[chartState.drag.key] = Math.round(p * 1e6) / 1e6;
+        drawMainChart();
+      }
+      return;
+    }
+    if (chartState.drag && chartState.drag.kind === "pan") {
+      const g2 = chartState.geom;
+      const dx = pos.x - chartState.drag.x0;
+      const per = g2 ? g2.plotW / Math.max(1, g2.count) : 10;
+      const shift = Math.round(dx / Math.max(1, per));
+      const n = chartState.candles.length;
+      chartState.viewStart = Math.max(0, Math.min(n - chartState.viewCount, chartState.drag.start0 - shift));
+      drawMainChart();
+      return;
+    }
+    drawMainChart();
+  });
+  canvas.addEventListener("pointerdown", function (ev) {
+    const pos = canvasPos(ev);
+    const key = levelAtY(pos.y);
+    if (key) {
+      chartState.drag = {kind: "level", key: key};
+      canvas.setPointerCapture(ev.pointerId);
+      return;
+    }
+    chartState.drag = {kind: "pan", x0: pos.x, start0: chartState.viewStart};
+    canvas.setPointerCapture(ev.pointerId);
+  });
+  const endDrag = function () {
+    if (chartState.drag && chartState.drag.kind === "level") saveChartLevels();
+    chartState.drag = null;
+  };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("pointerleave", function () {
+    chartState.cross = null;
+    drawMainChart();
+  });
+  canvas.addEventListener("wheel", function (ev) {
+    ev.preventDefault();
+    const factor = ev.deltaY < 0 ? 0.8 : 1.25;
+    const n = chartState.candles.length;
+    chartState.viewCount = Math.max(20, Math.min(n || 900, Math.round(chartState.viewCount * factor)));
+    chartState.viewStart = Math.max(0, Math.min(n - chartState.viewCount, chartState.viewStart));
+    drawMainChart();
+  }, {passive: false});
+  const sym = document.getElementById("chart-symbol");
+  if (sym) sym.addEventListener("change", function () { chartState.viewCount = 120; loadChart(); });
+  document.querySelectorAll("#chart-tf-buttons button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      chartState.tf = b.dataset.tf; chartState.viewCount = 120; loadChart();
+    });
+  });
+  const out = document.getElementById("chart-zoom-out");
+  if (out) out.addEventListener("click", function () {
+    const n = chartState.candles.length;
+    chartState.viewCount = Math.min(n || 900, Math.round(chartState.viewCount * 1.4));
+    chartState.viewStart = Math.max(0, n - chartState.viewCount);
+    drawMainChart();
+  });
+  const inn = document.getElementById("chart-zoom-in");
+  if (inn) inn.addEventListener("click", function () {
+    chartState.viewCount = Math.max(20, Math.round(chartState.viewCount / 1.4));
+    const n = chartState.candles.length;
+    chartState.viewStart = Math.max(0, Math.min(n - chartState.viewCount, chartState.viewStart));
+    drawMainChart();
+  });
+  const reset = document.getElementById("chart-reset-view");
+  if (reset) reset.addEventListener("click", function () {
+    chartState.viewCount = Math.min(chartState.candles.length || 120, 120);
+    chartState.viewStart = Math.max(0, chartState.candles.length - chartState.viewCount);
+    drawMainChart();
+  });
+  const rr = document.getElementById("radar-refresh");
+  if (rr) rr.addEventListener("click", loadRadar);
+  const run = document.getElementById("replay-run");
+  if (run) run.addEventListener("click", loadReplay);
+  const stepBtn = document.getElementById("replay-step");
+  if (stepBtn) stepBtn.addEventListener("click", stepReplay);
+  const stopBtn = document.getElementById("replay-stop");
+  if (stopBtn) stopBtn.addEventListener("click", stopReplay);
+}
+async function loadRadar() {
+  const host = document.getElementById("radar-host");
+  if (!host) return;
+  try {
+    const rep = (await getJson("/api/radar")).body;
+    if (!rep.rows || !rep.rows.length) {
+      host.innerHTML = "<p class='muted'>Nessun livello salvato: trascina ingresso, invalidazione e target sul grafico e si salvano da soli per simbolo.</p>";
+      return;
+    }
+    let html = "<table><thead><tr><th>Simbolo</th><th>Direzione (dai livelli)</th><th>Invalidazione</th><th>Distanza dal prezzo</th><th>Rischio</th><th>Età del segnale</th><th>Stato</th></tr></thead><tbody>";
+    html += rep.rows.map(function (r) {
+      if (!r.available) return "<tr><td>" + esc(r.symbol) + "</td><td colspan='6'>" + esc(r.state || NA) + "</td></tr>";
+      const dist = (r.distance_pips != null ? r.distance_pips + " pip" : (r.distance_units != null ? r.distance_units + " " + (r.unit || "") : NA));
+      const risk = (r.risk_pips != null ? r.risk_pips + " pip" : (r.risk_units != null ? r.risk_units + " " + (r.unit || "") : NA));
+      return "<tr><td><strong>" + esc(r.symbol) + "</strong></td><td>" + esc(r.direction) +
+        "</td><td class='num'>" + fmtPrice(r.invalidation) + "</td><td class='num'>" + esc(dist) +
+        "</td><td class='num'>" + esc(risk) + "</td><td>" + esc(r.signal_age_label) +
+        "</td><td>" + esc(r.state) + "</td></tr>";
+    }).join("");
+    html += "</tbody></table><p class='muted'>" + esc(rep.label || "") + "</p>";
+    host.innerHTML = html;
+  } catch (err) { host.textContent = "Radar " + NA + ": " + err; }
+}
+async function loadReplay() {
+  const host = document.getElementById("replay-host");
+  const day = (document.getElementById("replay-day") || {}).value || "";
+  try {
+    const rep = (await getJson("/api/replay?symbol=" + encodeURIComponent(chartState.symbol) + (day ? "&day=" + encodeURIComponent(day) : ""))).body;
+    if (!rep.available) { host.textContent = rep.reason || NA; return; }
+    chartState.replay = rep;
+    chartState.replayPos = 0;
+    document.getElementById("replay-step").disabled = false;
+    document.getElementById("replay-stop").disabled = false;
+    renderReplay();
+  } catch (err) { host.textContent = "Replay " + NA + ": " + err; }
+}
+function renderReplay() {
+  const host = document.getElementById("replay-host");
+  const rep = chartState.replay;
+  if (!host || !rep) return;
+  const steps = rep.candles || [];
+  const pos = Math.min(chartState.replayPos, steps.length);
+  const shown = steps.slice(0, pos);
+  const last = shown.length ? shown[shown.length - 1] : null;
+  const evs = (rep.events || []).filter(function (e) { return shown.some(function (s) { return s.t === e.candle_at; }); });
+  let html = "<p class='muted'>Replay " + esc(rep.symbol) + " · " + esc(rep.day) + " · fonte: " + esc(rep.source) +
+    " · passo " + pos + "/" + steps.length +
+    (last ? " · ultima candela " + esc(last.t) + " C " + fmtPrice(last.c) : "") + "</p>";
+  html += "<canvas id='replay-chart' width='1100' height='220'></canvas>";
+  html += evs.length
+    ? "<ul>" + evs.map(function (e) { return "<li>" + esc(e.level) + " a " + fmtPrice(e.price_level) + " · " + esc(e.candle_at) + " · " + esc(e.note) + "</li>"; }).join("") + "</ul>"
+    : "<p class='muted'>Nessun livello salvato è scattato fin qui in questo giorno.</p>";
+  host.innerHTML = html;
+  const cv = document.getElementById("replay-chart");
+  if (cv && shown.length) {
+    const ctx = cv.getContext("2d");
+    const C = chartColors();
+    ctx.fillStyle = C.inset; ctx.fillRect(0, 0, cv.width, cv.height);
+    let hi = -Infinity, lo = Infinity;
+    shown.forEach(function (c) { hi = Math.max(hi, c.h); lo = Math.min(lo, c.l); });
+    const span = (hi - lo) || 1; hi += span * 0.05; lo -= span * 0.05;
+    const step = (cv.width - 90) / Math.max(1, shown.length);
+    shown.forEach(function (c, i) {
+      const x = 6 + step * (i + 0.5);
+      const y = function (p) { return 10 + (cv.height - 30) * (1 - (p - lo) / (hi - lo)); };
+      const up = c.c >= c.o;
+      ctx.strokeStyle = up ? C.pos : C.neg; ctx.fillStyle = up ? C.pos : C.neg;
+      ctx.beginPath(); ctx.moveTo(x, y(c.h)); ctx.lineTo(x, y(c.l)); ctx.stroke();
+      ctx.fillRect(x - Math.max(1, step * 0.3), Math.min(y(c.o), y(c.c)), Math.max(1, step * 0.6), Math.max(1, Math.abs(y(c.c) - y(c.o))));
+    });
+    ctx.fillStyle = C.muted; ctx.font = "11px system-ui, sans-serif"; ctx.textAlign = "left";
+    ctx.fillText(fmtPrice(hi), cv.width - 80, 14);
+    ctx.fillText(fmtPrice(lo), cv.width - 80, cv.height - 12);
+  }
+}
+function stepReplay() {
+  const rep = chartState.replay;
+  if (!rep) return;
+  chartState.replayPos = Math.min((rep.candles || []).length, chartState.replayPos + 1);
+  renderReplay();
+  if (chartState.replayPos >= (rep.candles || []).length) {
+    document.getElementById("replay-step").disabled = true;
+  }
+}
+function stopReplay() {
+  chartState.replayPos = (chartState.replay ? (chartState.replay.candles || []).length : 0);
+  renderReplay();
+  document.getElementById("replay-step").disabled = true;
+}
+async function loadResults() {
+  const host = document.getElementById("results-host");
+  if (!host) return;
+  try {
+    const rep = (await getJson("/api/results-register")).body;
+    if (!rep.available) { host.textContent = rep.label || NA; return; }
+    const row = function (label, value) {
+      return "<div class='card'><div class='label'>" + esc(label) + "</div><div class='value'>" + esc(value) + "</div></div>";
+    };
+    let html = "<div class='cards'>" +
+      row("Operazioni (tutte)", rep.total) +
+      row("In attivo, % su tutte", rep.win_pct_all == null ? NA : rep.win_pct_all + "%") +
+      row("In perdita + invalidazioni, % su tutte", rep.loss_pct_all == null ? NA : rep.loss_pct_all + "%") +
+      row("Invalidazioni", rep.invalidations) +
+      row("Ignote / scadute", rep.unknown) +
+      row("Guadagno medio", rep.avg_gain == null ? NA : num(rep.avg_gain)) +
+      row("Perdita media", rep.avg_loss == null ? NA : num(rep.avg_loss)) +
+      row("Rapporto guadagno/perdita medi", rep.gain_loss_ratio == null ? NA : rep.gain_loss_ratio) +
+      "</div>";
+    html += "<p class='muted'>" + esc(rep.label) + " " + esc(rep.note || "") + " Fonte: " + esc(rep.source || "") + "</p>";
+    const rows = (rep.rows || []).slice().reverse().slice(0, 30);
+    html += "<table><thead><tr><th>id</th><th>Simbolo</th><th>Esito</th><th>P&amp;L</th><th>Motivo uscita</th><th>Chiusura</th></tr></thead><tbody>" +
+      rows.map(function (r) {
+        return "<tr><td>" + esc(r.id) + "</td><td>" + esc(r.symbol) + "</td><td>" + esc(r.outcome) +
+          "</td><td class='num'>" + (r.pnl_abs == null ? NA : num(r.pnl_abs)) + "</td><td>" + esc(r.exit_reason) +
+          "</td><td>" + esc(r.close_date || NA) + "</td></tr>";
+      }).join("") + "</tbody></table>";
+    host.innerHTML = html;
+  } catch (err) { host.textContent = "Registro " + NA + ": " + err; }
+}
 async function loadCosts(event) {
   if (event) event.preventDefault();
   const host = document.getElementById("costs-host"); if (!host) return false;
@@ -2199,7 +2678,8 @@ async function loadTransparency() {
   } catch (err) { host.textContent = "Trasparenza non disponibile: " + err; }
 }
 async function refresh() {
-  loadStrategies2(); loadLab26(); loadEngine29(); loadScanner(); loadDataSources(); loadExchanges(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView(); loadCosts(); loadNewsContext(); loadTransparency();
+  initChartPointer();
+  loadStrategies2(); loadLab26(); loadEngine29(); loadScanner(); loadDataSources(); loadExchanges(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView(); loadCosts(); loadNewsContext(); loadTransparency(); loadChart();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -2589,7 +3069,7 @@ async function loadStatoChart() {
       (live.stale_note ? " - " + live.stale_note : "") + (live.price && live.price.source ? " - fonte prezzo: " + live.price.source : "");
   } catch (err) { /* chart stays empty rather than inventing a curve */ }
 }
-refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAvvisi(); loadForward();
+initChartPointer(); refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAvvisi(); loadForward();
 setInterval(function () { refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadAvvisi(); loadForward(); }, 5000);
 </script>
 </body>
@@ -2598,6 +3078,13 @@ setInterval(function () { refresh(); loadMode(); loadStato(); loadStatoCards(); 
 PAGE = PAGE.replace("/*CSS34*/", SHARED_CSS + DASHBOARD_ONLY_CSS)
 
 
+
+
+def _chart_levels() -> dict[str, Any]:
+    """Saved draggable levels per symbol (Block 36), local paper file only."""
+    from .chart import load_levels as _load_levels
+
+    return _load_levels()
 
 class DashboardHandler(BaseHTTPRequestHandler):
     server_version = "NottraDashboard/0.1"
@@ -2721,6 +3208,24 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 from .health import health_report as _hr
                 feed = getattr(self.server, "live_feed", None)
                 self._json(200, _hr(feed))
+            elif path == "/api/chart":
+                from .chart import chart_payload as _chart
+                _sym = (query.get("symbol") or ["BTC/USD"])[0]
+                _tf = (query.get("tf") or ["1h"])[0]
+                _payload = _chart(_sym, _tf)
+                _payload["levels"] = _chart_levels().get(_sym) or {}
+                self._json(200, _payload)
+            elif path == "/api/radar":
+                from .chart import radar_payload as _radar
+                self._json(200, _radar())
+            elif path == "/api/replay":
+                from .chart import replay_payload as _replay
+                _sym = (query.get("symbol") or ["BTC/USD"])[0]
+                _day = (query.get("day") or [None])[0]
+                self._json(200, _replay(_sym, day=_day))
+            elif path == "/api/results-register":
+                from .chart import results_register as _reg
+                self._json(200, _reg())
             elif path == "/api/costs":
                 from .transparency import portfolio_costs as _costs
 
@@ -2869,6 +3374,17 @@ class DashboardHandler(BaseHTTPRequestHandler):
             on = bool(payload.get("on"))
             result = set_protection_switch(name, on)
             self._json(200 if result.get("ok") else 400, result)
+            return
+        if path == "/api/chart-levels":
+            from .chart import save_levels as _save_levels
+
+            result = _save_levels(
+                str(payload.get("symbol") or ""),
+                _to_float(payload.get("entry")),
+                _to_float(payload.get("stop")),
+                _to_float(payload.get("target")),
+            )
+            self._json(200, result)
             return
         if path == "/api/limits":
             result = update_limits(
