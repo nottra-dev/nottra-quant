@@ -46,6 +46,8 @@ class Trade:
     exit_reason: str
     enter_tag: str = ""
     leverage: float = 1.0
+    feed_id: str = ""
+    feed_label: str = ""
 
     @property
     def duration(self) -> timedelta:
@@ -70,6 +72,8 @@ class Trade:
             exit_reason=str(raw.get("exit_reason") or ""),
             enter_tag=str(raw.get("enter_tag") or ""),
             leverage=float(raw.get("leverage") or 1.0),
+            feed_id=str(raw.get("feed_id") or raw.get("entry_feed_id") or ""),
+            feed_label=str(raw.get("feed_label") or raw.get("entry_feed_label") or ""),
         )
 
 
@@ -92,6 +96,8 @@ class Metrics:
     exposure_pct: float
     avg_trade_duration_hours: float
     buy_hold_return_pct: float | None = None
+    feed_id: str = ""
+    feed_label: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -112,6 +118,8 @@ class Metrics:
             "exposure_pct": self.exposure_pct,
             "avg_trade_duration_hours": self.avg_trade_duration_hours,
             "buy_hold_return_pct": self.buy_hold_return_pct,
+            "feed_id": self.feed_id,
+            "feed_label": self.feed_label,
         }
 
 
@@ -233,6 +241,8 @@ def compute_metrics(
     start: datetime,
     end: datetime,
     buy_hold_return: float | None = None,
+    feed_id: str = "",
+    feed_label: str = "",
 ) -> Metrics:
     """Compute the full metric set for a closed-trade list."""
     ordered = sorted(trades, key=lambda t: t.close_date)
@@ -269,6 +279,8 @@ def compute_metrics(
         exposure_pct=exposure(ordered, start, end) * 100,
         avg_trade_duration_hours=avg_hours,
         buy_hold_return_pct=buy_hold_return * 100.0 if buy_hold_return is not None else None,
+        feed_id=feed_id,
+        feed_label=feed_label,
     )
 
 

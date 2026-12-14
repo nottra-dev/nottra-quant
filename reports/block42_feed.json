@@ -1,0 +1,97 @@
+{
+ "generated_at": "2026-12-14T16:49:13.958015+00:00",
+ "real_exchange_measured": false,
+ "real_exchange_note": "non misurato con exchange reale: nessun collegamento reale su questo PC oggi; prova con feed broker simulato dichiarato",
+ "connected_exchange": {
+  "connected": false,
+  "exchange": "",
+  "note": "nessun exchange collegato: prezzi di mercato"
+ },
+ "threshold_pct": 0.2,
+ "simulated_feed": {
+  "symbol": "XAU/USD",
+  "price": 2750.0,
+  "available": true,
+  "feed_id": "simulated:broker simulato",
+  "feed_kind": "simulated",
+  "feed_label": "feed simulato: broker simulato",
+  "source": "broker simulato",
+  "quoted_at": "2026-12-14T16:49:09.958015+00:00",
+  "age_s": 4.0
+ },
+ "market": {
+  "price": 2640.0,
+  "source": "mercato simulato",
+  "label": "prezzo di mercato \u00b7 mercato simulato",
+  "at": "2026-12-14T16:49:09.958015+00:00"
+ },
+ "real_market_control": {
+  "price": 3696.699951171875,
+  "source": "Yahoo GC=F (serie storica locale)",
+  "label": "prezzo di mercato \u00b7 Yahoo GC=F (serie storica locale)",
+  "at": "2026-12-14 05:00:00+00:00",
+  "gap": {
+   "available": true,
+   "broker_price": 2750.0,
+   "market_price": 3696.699951171875,
+   "broker_source": "broker simulato",
+   "market_source": "Yahoo GC=F (serie storica locale)",
+   "threshold_pct": 0.2,
+   "gap_points": -946.699951,
+   "gap_pct_of_market": -25.6093,
+   "gap_pips": -94670.0,
+   "pip_size": 0.01,
+   "unit": "pip",
+   "over_threshold": true,
+   "state": "scarto oltre soglia: i due mondi non coincidono, i risultati non sono confrontabili",
+   "comparable": false
+  },
+  "gap_line": "feed 2750.0 (broker simulato) \u2212 mercato 3696.699951171875 (Yahoo GC=F (serie storica locale)) = scarto -94670.0 pip (-25.6093%) \u2014 oltre la soglia 0,2%: i due mondi non coincidono"
+ },
+ "gap": {
+  "available": true,
+  "broker_price": 2750.0,
+  "market_price": 2640.0,
+  "broker_source": "broker simulato",
+  "market_source": "mercato simulato",
+  "threshold_pct": 0.2,
+  "gap_points": 110.0,
+  "gap_pct_of_market": 4.1667,
+  "gap_pips": 11000.0,
+  "pip_size": 0.01,
+  "unit": "pip",
+  "over_threshold": true,
+  "state": "scarto oltre soglia: i due mondi non coincidono, i risultati non sono confrontabili",
+  "comparable": false
+ },
+ "gap_line": "feed 2750.0 (broker simulato) \u2212 mercato 2640.0 (mercato simulato) = scarto +11000.0 pip (+4.1667%) \u2014 oltre la soglia 0,2%: i due mondi non coincidono",
+ "header": {
+  "symbol": "XAU/USD",
+  "feed_id": "simulated:broker simulato",
+  "feed_kind": "simulated",
+  "feed_label": "feed simulato: broker simulato",
+  "feed_price": 2750.0,
+  "feed_age_s": 4.0,
+  "feed_age_label": "4 s",
+  "market_price": 2640.0,
+  "market_label": "prezzo di mercato \u00b7 mercato simulato",
+  "gap": {
+   "available": true,
+   "broker_price": 2750.0,
+   "market_price": 2640.0,
+   "broker_source": "broker simulato",
+   "market_source": "mercato simulato",
+   "threshold_pct": 0.2,
+   "gap_points": 110.0,
+   "gap_pct_of_market": 4.1667,
+   "gap_pips": 11000.0,
+   "pip_size": 0.01,
+   "unit": "pip",
+   "over_threshold": true,
+   "state": "scarto oltre soglia: i due mondi non coincidono, i risultati non sono confrontabili",
+   "comparable": false
+  },
+  "header": "XAU/USD \u00b7 feed simulato: broker simulato \u00b7 4 s \u00b7 feed 2750.0 (broker simulato) \u2212 mercato 2640.0 (mercato simulato) = scarto +11000.0 pip (+4.1667%) \u2014 oltre la soglia 0,2%: i due mondi non coincidono"
+ },
+ "note": "Esempio simulato dichiarato, non un exchange reale. Su questo feed simulato i conti tornano; sul mercato no: lo scarto \u00e8 scritto sopra, mai nascosto."
+}

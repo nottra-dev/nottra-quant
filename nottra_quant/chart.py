@@ -307,6 +307,19 @@ def chart_payload(symbol: str = "BTC/USD", timeframe: str = "1h", *,
             "dist_ma200_pct": rel,
         })
     source = source_label(source_raw)
+    from .feed_labels import broker_ticker, connected_exchange, feed_label, price_header
+
+    last_close = float(work["close"].iloc[-1]) if len(work) else None
+    conn = connected_exchange()
+    if conn["connected"]:
+        tick = broker_ticker(symbol, conn["exchange"], now=ref)
+        broker_price = tick.get("price") if tick.get("available") else None
+        hdr = price_header(symbol, feed_price=broker_price, feed_source=conn["exchange"], feed_kind="broker", market_price=last_close, market_source=source_raw, quoted_at=tick.get("quoted_at"), now=ref)
+        feed_info = {"feed_id": hdr["feed_id"], "feed_kind": "broker", "feed_label": hdr["feed_label"], "feed_price": broker_price, "market_price": last_close, "market_label": hdr["market_label"], "gap": hdr["gap"], "header": hdr["header"], "feed_age_s": hdr["feed_age_s"], "connected_exchange": conn, "broker_quote": {"available": bool(tick.get("available")), "reason": tick.get("reason", "")}}
+    else:
+        lbl = feed_label(source_raw, kind="market")
+        hdr = price_header(symbol, feed_price=last_close, feed_source=source_raw, feed_kind="market", quoted_at=last_at, now=ref)
+        feed_info = {"feed_id": lbl["feed_id"], "feed_kind": "market", "feed_label": lbl["feed_label"], "feed_price": last_close, "market_price": last_close, "market_label": lbl["feed_label"], "gap": hdr["gap"], "header": hdr["header"], "feed_age_s": hdr["feed_age_s"], "connected_exchange": conn}
     state = (
         f"dato oltre la soglia di {threshold:.0f} min: livelli non disegnati"
         if over else session_label or "dato dentro la soglia"
@@ -317,6 +330,7 @@ def chart_payload(symbol: str = "BTC/USD", timeframe: str = "1h", *,
         "timeframe": timeframe,
         "source": source,
         "source_raw": source_raw,
+        **feed_info,
         "data_at": str(last_at),
         "generated_at": ref.isoformat(),
         "age_minutes": age_minutes,
@@ -667,9 +681,11 @@ def _trade_rows(db_path: Path | None = None) -> list[dict[str, Any]]:
     con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
+        cols = {r[1] for r in con.execute("PRAGMA table_info(trades)").fetchall()}
+        feed_cols = ", feed_id, feed_label" if {"feed_id", "feed_label"} <= cols else ""
         rows = con.execute(
             "SELECT id, pair, is_open, open_rate, close_rate, close_profit_abs, "
-            "stake_amount, exit_reason, open_date, close_date, enter_tag FROM trades ORDER BY id"
+            f"stake_amount, exit_reason, open_date, close_date, enter_tag{feed_cols} FROM trades ORDER BY id"
         ).fetchall()
     except sqlite3.Error:
         return []
@@ -699,6 +715,7 @@ def _trade_rows(db_path: Path | None = None) -> list[dict[str, Any]]:
             "close_rate": d.get("close_rate"), "pnl_abs": label_pnl,
             "stake": d.get("stake_amount"), "exit_reason": reason or "non dichiarata",
             "enter_tag": d.get("enter_tag"), "outcome": outcome,
+            "feed_id": d.get("feed_id") or "", "feed_label": d.get("feed_label") or "",
         })
     return out
 
@@ -716,6 +733,17 @@ def _expectancy(n_wins: int, avg_win: float | None, n_losses: int,
     if total == 0 or avg_win is None or avg_loss is None:
         return None
     return round((n_wins * avg_win + n_losses * avg_loss) / total, 4)
+
+
+def _feed_split(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Block 42: trades grouped by the feed they were opened on.
+
+    Old rows without a stored feed stay 'non dichiarata'. More than
+    one feed is declared as mixed, never summed in silence.
+    """
+    from .feed_labels import feed_split
+
+    return feed_split(rows)
 
 
 def register_diagnosis(db_path: Path | None = None) -> dict[str, Any]:
@@ -970,6 +998,7 @@ def results_register(db_path: Path | None = None, *, expired_days: int = 30,
         "expectancy": _expectancy(len(wins), avg_win, len(losses), avg_loss),
         "net_pnl": round(sum(float(r["pnl_abs"]) for r in closed), 4) if closed else None,
         "rows": rows,
+        "feed_split": _feed_split(rows),
         "label": "Registro onesto: il denominatore è TUTTE le operazioni. Invalidazioni contate come perdite, scadute e ignote non nascoste.",
         "note": "Paper trading: risultati passati di simulazione, nessuna promessa di rendimento.",
     }

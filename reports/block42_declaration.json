@@ -1,0 +1,25 @@
+{
+  "block": 42,
+  "written_before": "any feed label, gap calculation, register change or site change for Block 42",
+  "problem": "A competitor signal of 11 November matched its broker feed but not the market: about 110 points difference on gold. A target hit on a broker feed is valid on that account, not on the market. Every price must say which feed it came from.",
+  "feed_policy": {
+    "connected_exchange_readonly": "When a read-only exchange connection exists (the Block 28 saved-keys file), prices used by the chart and by the agent come from that feed, fetched read-only (ticker only, no order, no balance write). Above the chart the site/dashboard shows: exact instrument name, feed name, age of the quote in seconds.",
+    "no_exchange_connected": "Prices come from the market sources (Yahoo, Twelve Data, Finnhub, CoinGecko, Coinbase public) and are labelled 'prezzo di mercato' with the exact source name. No price without a label.",
+    "real_exchange_measured": "non misurato con exchange reale: no live.local.json key file exists on this PC today, so the connected path is proved with a declared simulated broker feed (offline fake, clearly labelled 'feed simulato'), never presented as a real exchange."
+  },
+  "gap": {
+    "definition": "gap = broker-feed price minus market price, shown in price points and in percent of the market price; for FX/gold symbols also in pips with the pip size already declared in chart.PIP_SIZES. Both prices and both sources are always shown next to it.",
+    "threshold_pct_declared": 0.2,
+    "above_threshold": "The gap is highlighted as a warning state: the two worlds do not coincide, results on the two feeds are not comparable, and the dashboard/web page say so in words next to the price."
+  },
+  "no_mixing": {
+    "paper_register": "Every paper trade record stores the feed label it was opened on (feed_id and feed kind). Old rows without the column are read as feed 'non dichiarata', never silently assigned.",
+    "statistics": "A statistic over trades of different feeds is declared as mixed with the count per feed; the honest gain/loss statistics are computed per feed. The site results page shows the per-feed split when more than one feed is present."
+  },
+  "proof_plan": {
+    "simulated_feed": "Deterministic simulated broker feed for XAU/USD: market 2640.00, broker 2750.00, gap +110.00 points = +4.1667% (the 11 November shape), age 4 s. Declared simulated, offline, no key, no network.",
+    "also_measured": "The same gap function run on one real Yahoo gold close against the same simulated broker quote, labelled as simulated-broker vs real-market.",
+    "pages": "Section 'Perché il feed conta' in /limiti with the 110-point example in plain Italian. Chart header on the web chart page shows instrument, feed, market price, gap and age."
+  },
+  "note": "Read-only throughout: no key in the repo, no order ever sent, paper only. Exchange keys, if the user ever saves them locally, stay in the git-ignored local file and are never shown."
+}

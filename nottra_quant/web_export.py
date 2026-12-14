@@ -231,11 +231,28 @@ def collect_web_payloads(*, now: datetime | None = None,
         "scaling_study": scaling_study,
         "walkforward40": walkforward40,
         "portfolio41": portfolio41,
+        "block42_feed": _block42_payload(ref),
         "declaration": declaration_payload(),
         "declaration39": {},
         "transparency": transparency_rows(),
         "collected_in_s": None,
     }
+
+
+def _block42_payload(ref: datetime) -> dict[str, Any]:
+    from .feed_labels import REPORT_JSON as B42_JSON
+    from .feed_labels import connected_exchange
+
+    out: dict[str, Any] = {"available": False, "connected_exchange": connected_exchange(), "note": "non misurato con exchange reale: prova con feed simulato dichiarato"}
+    if B42_JSON.exists():
+        try:
+            import json as _json42
+
+            raw = _json42.loads(B42_JSON.read_text(encoding="utf-8"))
+            out.update({"available": True, "real_exchange_measured": raw.get("real_exchange_measured"), "real_exchange_note": raw.get("real_exchange_note"), "threshold_pct": raw.get("threshold_pct"), "simulated_feed": raw.get("simulated_feed"), "market": raw.get("market"), "gap": raw.get("gap"), "gap_line": raw.get("gap_line"), "header": raw.get("header"), "note": raw.get("note")})
+        except (OSError, ValueError):
+            out["reason"] = "report Blocco 42 illeggibile"
+    return out
 
 
 def _payload_from_frame(symbol: str, timeframe: str, frame: Any, source_raw: str,
@@ -284,12 +301,26 @@ def _payload_from_frame(symbol: str, timeframe: str, frame: Any, source_raw: str
                 (float(row["close"]) / float(m200) - 1.0) * 100.0, 4)),
         })
     source = source_label(source_raw)
+    from .feed_labels import broker_ticker, connected_exchange, feed_label, price_header
+
+    last_close = float(work["close"].iloc[-1]) if len(work) else None
+    conn = connected_exchange()
+    if conn["connected"]:
+        tick = broker_ticker(symbol, conn["exchange"], now=now)
+        broker_price = tick.get("price") if tick.get("available") else None
+        hdr = price_header(symbol, feed_price=broker_price, feed_source=conn["exchange"], feed_kind="broker", market_price=last_close, market_source=source_raw, quoted_at=tick.get("quoted_at"), now=now)
+        feed_info = {"feed_id": hdr["feed_id"], "feed_kind": "broker", "feed_label": hdr["feed_label"], "feed_price": broker_price, "market_price": last_close, "market_label": hdr["market_label"], "gap": hdr["gap"], "header": hdr["header"], "feed_age_s": hdr["feed_age_s"], "connected_exchange": conn, "broker_quote": {"available": bool(tick.get("available")), "reason": tick.get("reason", "")}}
+    else:
+        lbl = feed_label(source_raw, kind="market")
+        hdr = price_header(symbol, feed_price=last_close, feed_source=source_raw, feed_kind="market", quoted_at=last_at, now=now)
+        feed_info = {"feed_id": lbl["feed_id"], "feed_kind": "market", "feed_label": lbl["feed_label"], "feed_price": last_close, "market_price": last_close, "market_label": lbl["feed_label"], "gap": hdr["gap"], "header": hdr["header"], "feed_age_s": hdr["feed_age_s"], "connected_exchange": conn}
     return {
         "available": True,
         "symbol": symbol,
         "timeframe": timeframe,
         "source": source,
         "source_raw": source_raw,
+        **feed_info,
         "data_at": str(last_at),
         "generated_at": now.isoformat(),
         "age_minutes": age_minutes,
@@ -332,10 +363,17 @@ def _crypto_frame(symbol: str, tf: str, ref: datetime):
 
 def _declared_unavailable(symbol: str, tf: str, reason: str) -> dict[str, Any]:
     from .chart import INDICATOR_NOTES
+    from .feed_labels import UNKNOWN_FEED, feed_label
 
+    lbl = feed_label("", kind="market")
     return {
         "available": False, "reason": reason, "symbol": symbol, "timeframe": tf,
         "source": "non disponibile", "stale": True, "show_levels": False,
+        "feed_id": lbl["feed_id"], "feed_kind": "market", "feed_label": lbl["feed_label"],
+        "feed_price": None, "market_price": None, "market_label": lbl["feed_label"],
+        "gap": {"available": False, "state": "non misurato: manca un prezzo", "threshold_pct": 0.2}, "header": f"{symbol} \u00b7 prezzo di mercato \u00b7 non disponibile",
+        "feed_age_s": None, "connected_exchange": {"connected": False, "exchange": "", "note": "nessun exchange collegato: prezzi di mercato"},
+        "unknown_feed_marker": UNKNOWN_FEED,
         "candles": [], "notes": dict(INDICATOR_NOTES),
     }
 

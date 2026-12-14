@@ -30,6 +30,8 @@ class PaperPosition:
     stop_price: float
     take_price: float
     tag: str | None = None
+    feed_id: str = ""
+    feed_label: str = ""
 
 
 @dataclass
@@ -45,6 +47,10 @@ class PaperTrade:
     fee_paid: float
     pnl_abs: float
     pnl_pct: float
+    feed_id: str = ""
+    feed_label: str = ""
+    entry_feed_id: str = ""
+    entry_feed_label: str = ""
 
 
 @dataclass
@@ -208,6 +214,10 @@ class PaperBroker:
             fee_paid=pos.entry_fee + exit_fee,
             pnl_abs=pnl,
             pnl_pct=pnl / pos.stake if pos.stake else 0.0,
+            feed_id=pos.feed_id,
+            feed_label=pos.feed_label,
+            entry_feed_id=pos.feed_id,
+            entry_feed_label=pos.feed_label,
         )
         self.state.cash += proceeds
         self.state.trades.append(trade)
@@ -221,7 +231,7 @@ class PaperBroker:
         return trade
 
     def open(self, price: float, ts: datetime | str, pair: str,
-             tag: str | None = None) -> PaperPosition | None:
+             tag: str | None = None, feed_id: str = "", feed_label: str = "") -> PaperPosition | None:
         ts = parse_ts(ts)
         if self.state.position is not None:
             return None
@@ -249,6 +259,8 @@ class PaperBroker:
             stop_price=stop_price(fill, self.limits),
             take_price=take_profit_price(fill, self.limits),
             tag=tag,
+            feed_id=feed_id,
+            feed_label=feed_label,
         )
         self.state.cash -= stake
         self.state.position = pos
@@ -292,7 +304,9 @@ class PaperBroker:
             nxt = candle.get("_next_open")
             fill_price = float(nxt) if nxt is not None else close
             if self.open(fill_price, ts, str(candle.get("pair", "UNKNOWN")),
-                         tag=str(candle.get("tag") or "") or None) is not None:
+                         tag=str(candle.get("tag") or "") or None,
+                         feed_id=str(candle.get("feed_id") or ""),
+                         feed_label=str(candle.get("feed_label") or "")) is not None:
                 events.append("entry")
             else:
                 events.append("entry_blocked")

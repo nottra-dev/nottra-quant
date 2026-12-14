@@ -357,10 +357,12 @@ CHART_WEB_SCRIPT = r"""
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,W,H);
     var candles = p.candles||[];
-    var head = (p.symbol||"")+" "+(p.timeframe||"")+" · fonte: "+(p.source||"non disponibile")+" · dato: "+(p.data_at||"n/d")+" · età "+(p.age_label||"n/d")+" · "+(p.volume_note||"");
+    var head = (p.header||((p.symbol||"")+" "+(p.timeframe||"")+" · feed: "+(p.feed_label||"prezzo di mercato")+" · fonte: "+(p.source||"non disponibile")))+" · dato: "+(p.data_at||"n/d")+" · età "+(p.age_label||"n/d")+" · "+(p.volume_note||"");
+    if(p.gap&&p.gap.available){ head += " · scarto: "+(p.gap.gap_points!==null&&p.gap.gap_points!==undefined?p.gap.gap_points:"n/d")+" punti ("+(p.gap.gap_pct_of_market!==null&&p.gap.gap_pct_of_market!==undefined?p.gap.gap_pct_of_market:"n/d")+"%)"; if(p.gap.over_threshold){ head += " — SCARTO OLTRE SOGLIA "+(p.gap.threshold_pct||0.2)+"%: i due mondi non coincidono, risultati non confrontabili"; } }
     if(!p.available){ meta.textContent = "DATO NON DISPONIBILE: "+(p.reason||"nessuna candela reale")+" — fonte: "+(p.source||"non disponibile"); ctx.fillStyle=cssVar("--muted"); ctx.font="13px system-ui"; ctx.fillText("nessuna candela disponibile", 12, 24); return; }
     if(state.bundleStale){ head += " · FILE DATI OLTRE 24 ORE: livelli non mostrati"; }
     else if(p.stale){ head += " · DATO OLTRE "+(p.threshold_minutes||90)+" MIN: livelli non mostrati"; }
+    if(p.gap&&p.gap.over_threshold){ meta.classList.add("gap-alert"); } else { meta.classList.remove("gap-alert"); }
     meta.textContent = head;
     canvas.setAttribute("aria-label", "Grafico a candele statico "+(p.symbol||"")+" "+(p.timeframe||"")+" — "+(p.source||""));
     var padL=8, padR=74, padT=26, padB=30, volH = p.volume_available?44:0;
@@ -700,6 +702,10 @@ def render_limiti() -> str:
 <li>Le chiavi dell'exchange e l'esecuzione restano solo sul PC dell'utente. Controllare da remoto significa tunnel privato al PC acceso, mai chiavi nel cloud.</li>
 <li>Se il file dati web ha più di 24 ore, le pagine lo scrivono in cima e non mostrano i livelli di ingresso.</li>
 </ul>
+<h2 id="perche-il-feed-conta">Perché il feed conta</h2>
+<p class="lead">Un target preso sul feed del broker è valido su quel conto e non sul mercato. Il prezzo che vedi dice sempre da dove viene: «prezzo di mercato» quando non c'è nessun exchange collegato, oppure il nome del feed collegato, con l'età del dato.</p>
+<p>Esempio vero, dichiarato come prova simulata del Blocco 42: sul segnale dell'11 novembre lo scarto tra feed broker e mercato era di circa 110 punti sull'oro. Nella nostra prova con feed simulato dichiarato: XAU/USD mercato simulato 2640, feed broker simulato 2750, scarto +110 punti (+4,1667%). La soglia dichiarata è 0,2%: oltre quella soglia la pagina lo evidenzia e dice che i due mondi non coincidono e i risultati non sono confrontabili. Non misurato con exchange reale: nessun collegamento reale è stato misurato in questo blocco.</p>
+<p>Se colleghi un exchange in sola lettura, i prezzi del grafico e dell'agente vengono da lì, non da Yahoo. Accanto al prezzo del feed vedi sempre il prezzo di mercato, lo scarto in punti o pip e la fonte di entrambi. Ogni operazione paper salva il feed usato: statistiche su feed diversi sono dichiarate come miste, mai sommate in silenzio.</p>
 <p>{LEGAL_TEXT}</p>
 """
     return _page("Limiti", body)
@@ -1124,12 +1130,23 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
             "</section>"
         )
     rows = res.get("rows") or []
+    split42 = res.get("feed_split") or {}
+    if split42.get("feeds"):
+        fd_rows = "".join(f"<tr><td>{html.escape(str(g.get('feed_id')))}</td><td class='n'>{html.escape(str(g.get('trades')))}</td><td class='n'>{html.escape(str(g.get('closed')))}</td><td class='n'>{html.escape(str(g.get('wins')))}</td><td class='n'>{html.escape(str(g.get('losses')))}</td><td class='n'>{html.escape(str(g.get('pnl_abs_sum')))}</td></tr>" for g in split42.get("feeds") or [])
+        mix_note = ""
+        if split42.get("mixed"):
+            comb = split42.get("combined") or {}
+            mix_note = f"<p class='state'>Statistica su più feed insieme, dichiarata come tale: {html.escape(str(comb.get('note') or ''))} Composizione: {html.escape(str(comb.get('composition') or ''))}. Chiuse insieme dichiarate: {html.escape(str(comb.get('closed')))}.</p>"
+        else:
+            mix_note = "<p class='muted'>Un solo feed nel registro: nessuna mescolanza.</p>"
+        body.append(f"<section><h2>Feed delle operazioni (Blocco 42)</h2><p class='lead'>Ogni operazione paper salva il feed usato. Le righe vecchie senza feed restano «non dichiarata», mai assegnate in silenzio.</p><table><thead><tr><th>Feed</th><th>Operazioni</th><th>Chiuse</th><th>In attivo</th><th>In perdita</th><th>P&amp;L somma</th></tr></thead><tbody>{fd_rows}</tbody></table>{mix_note}</section>")
     head = "".join(
         f'<th><button type="button" aria-sort="none" aria-label="Ordina per {label}" '
         f'data-sort="{key}"> {label}</button></th>'
         for key, label in (
             ("id", "id"), ("symbol", "Simbolo"), ("outcome", "Esito"),
-            ("pnl_abs", "P&L"), ("exit_reason", "Motivo uscita"),
+            ("pnl_abs", "P&L"), ("feed_label", "Feed usato"),
+            ("exit_reason", "Motivo uscita"),
             ("close_date", "Chiusura"),
         )
     )
@@ -1142,11 +1159,13 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
             f'data-outcome="{html.escape(str(row.get("outcome") or ""))}" '
             f'data-pnl_abs="{html.escape(str(row.get("pnl_abs")))}" '
             f'data-exit_reason="{html.escape(str(row.get("exit_reason") or ""))}" '
+            f'data-feed_label="{html.escape(str(row.get("feed_label") or "non dichiarata"))}" '
             f'data-close_date="{html.escape(str(row.get("close_date") or ""))}">'
             f"<td>{html.escape(str(row.get('id')))}</td>"
             f"<td>{html.escape(str(row.get('symbol') or ''))}</td>"
             f'<td class="{klass}">{html.escape(str(row.get("outcome") or ""))}</td>'
             f'<td class="n {klass}">{html.escape(_num(row.get("pnl_abs")))}</td>'
+            f"<td>{html.escape(str(row.get('feed_label') or row.get('feed_id') or 'non dichiarata'))}</td>"
             f"<td>{html.escape(str(row.get('exit_reason') or ''))}</td>"
             f"<td>{html.escape(str(row.get('close_date') or ''))}</td></tr>"
         )
