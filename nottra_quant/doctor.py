@@ -12,8 +12,10 @@ state except creating the data folders it checks.
 from __future__ import annotations
 
 import importlib
+import os
 import shutil
 import socket
+import subprocess
 import sys
 import urllib.request
 from collections.abc import Callable
@@ -22,6 +24,8 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
+
+from .sqlite_health import check_sqlite
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "user_data" / "data" / "coinbase"
@@ -137,20 +141,100 @@ def check_data_folder(path: Path = DATA_DIR) -> Check:
     return Check("Data folder write", "ok", f"{path} is writable")
 
 
+def port_owner(port: int, host: str = "127.0.0.1") -> dict[str, Any]:
+    """Who listens on this port: pid and process name, or a clear unknown.
+
+    Windows uses netstat plus tasklist; other systems use lsof. The function
+    never kills anything; it only reports what the OS says.
+    """
+    owner: dict[str, Any] = {"port": port, "host": host, "pid": None, "process": ""}
+    if os.name == "nt":
+        try:
+            listing = subprocess.run(
+                ["netstat", "-ano", "-p", "tcp"],
+                capture_output=True, text=True, timeout=10, check=False,
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            return owner
+        for line in listing.splitlines():
+            parts = line.split()
+            if len(parts) < 5 or parts[3].upper() != "LISTENING":
+                continue
+            if not parts[1].endswith(f":{port}"):
+                continue
+            try:
+                owner["pid"] = int(parts[4])
+            except ValueError:
+                continue
+            try:
+                tasks = subprocess.run(
+                    ["tasklist", "/FI", f"PID eq {owner['pid']}", "/FO", "CSV", "/NH"],
+                    capture_output=True, text=True, timeout=10, check=False,
+                ).stdout.strip()
+                if tasks.startswith('"'):
+                    owner["process"] = tasks.split('"')[1]
+            except (OSError, subprocess.SubprocessError):
+                pass
+            return owner
+        return owner
+    try:
+        listing = subprocess.run(
+            ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-Fpc"],
+            capture_output=True, text=True, timeout=10, check=False,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return owner
+    for line in listing.splitlines():
+        if line.startswith("p"):
+            owner["pid"] = int(line[1:]) if line[1:].isdigit() else None
+        elif line.startswith("c"):
+            owner["process"] = line[1:]
+    return owner
+
+
+def port_busy_note(port: int, host: str = "127.0.0.1") -> str:
+    owner = port_owner(port, host)
+    pid = owner.get("pid")
+    process = owner.get("process") or "processo non identificato"
+    position = f"{host}:{port}"
+    if pid:
+        return f"{position} e' occupata da {process} (PID {pid})"
+    return f"{position} e' occupata, ma il sistema non dice quale processo"
+
+
 def check_port(port: int = PORT_DEFAULT, host: str = "127.0.0.1") -> Check:
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         probe.bind((host, port))
     except OSError:
+        owner = port_owner(port, host)
+        pid = owner.get("pid")
+        stop = f"Ferma il processo PID {pid}" if pid else "Ferma il processo che la usa"
         return Check(
             "Dashboard port",
             "warn",
-            f"{host}:{port} is already in use",
-            f"Use another port: nottra-quant dashboard --port {port + 100}",
+            port_busy_note(port, host),
+            f"{stop}, oppure usa un'altra porta: nottra-quant dashboard --port {port + 100}",
         )
     finally:
         probe.close()
     return Check("Dashboard port", "ok", f"{host}:{port} is free")
+
+
+def check_database(name: str, path: Path) -> Check:
+    """Detect a damaged SQLite file before a command crashes with a traceback."""
+    if not path.exists():
+        return Check(name, "ok", f"{path} non ancora creato (normale al primo avvio)")
+    health = check_sqlite(path)
+    if health["ok"]:
+        return Check(name, "ok", f"{path} leggibile, integrity_check ok")
+    return Check(
+        name,
+        "fail",
+        f"{path} danneggiato: {health['reason']}",
+        "Ferma dashboard e Freqtrade, copia il file da parte, ripristina un backup. "
+        "Il controllo non modifica il file.",
+    )
 
 
 def check_reachable(
@@ -254,6 +338,8 @@ def run_checks(
         check_dependencies(modules),
         check_disk(data_dir),
         check_data_folder(data_dir),
+        check_database("Decision log", PAPER_DIR / "decisions.sqlite"),
+        check_database("Trades database", PAPER_DIR / "trades.sqlite"),
         check_port(port),
         check_clock(),
     ]

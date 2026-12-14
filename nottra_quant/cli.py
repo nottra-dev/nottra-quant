@@ -145,8 +145,12 @@ def weekly(args: argparse.Namespace) -> None:
         print(f"weekly report: {path}")
         print(path.read_text(encoding="utf-8"))
         return
+    from .sqlite_health import check_sqlite, corrupt_message
     from .weekly import build_weekly
 
+    health = check_sqlite(Path(args.db))
+    if Path(args.db).exists() and not health["ok"]:
+        raise SystemExit(corrupt_message(Path(args.db), health["reason"]))
     path = build_weekly(
         db_path=Path(args.db),
         learning_path=Path(args.learning),
@@ -608,9 +612,17 @@ def report(args: argparse.Namespace) -> None:
 
 def paper_trades(db_path: str) -> None:
     """Print the trades Freqtrade recorded during the dry run."""
+    from .sqlite_health import check_sqlite, corrupt_message
+
     path = Path(db_path)
-    if not path.exists():
-        raise SystemExit(f"no dry-run database at {path}. Start the dry run first.")
+    health = check_sqlite(path)
+    if not health["ok"]:
+        if not path.exists():
+            raise SystemExit(
+                f"FILE NON TROVATO: {path}. Avvia prima il dry run, oppure indica "
+                "il database giusto con --db."
+            )
+        raise SystemExit(corrupt_message(path, health["reason"]))
     connection = sqlite3.connect(path)
     rows = connection.execute(
         "select pair, open_date, close_date, open_rate, close_rate, stake_amount, "

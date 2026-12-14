@@ -85,6 +85,20 @@ main td code{overflow-wrap:anywhere;word-break:break-word}
 @media(max-width:640px){.table-wrap{overflow-x:hidden}table.site-scan{font-size:var(--t1);table-layout:fixed}table.site-scan td,table.site-scan th{overflow-wrap:anywhere}table.site-scan td.n{white-space:normal}h1{font-size:var(--t4)}main.site-main{padding:var(--s3)}header{padding:var(--s3) var(--s3) var(--s2)}td,th{padding:4px 4px}}
 """
 
+SITE_ONLY_CSS += """
+.audit-summary{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));margin:12px 0}
+.audit-table td{vertical-align:top}
+.audit-table .audit-proof{max-width:620px;font-size:var(--t2)}
+.audit-table details summary{cursor:pointer;color:var(--accent)}
+.audit-table ul{margin:6px 0 0;padding-left:18px}
+.audit-table li{margin:2px 0;color:var(--txt2);overflow-wrap:anywhere}
+.audit-score{display:inline-block;min-width:20px;text-align:center;font-weight:700;margin-right:2px}
+.audit-score.s5{color:var(--pos)}
+.audit-score.s4{color:var(--warn)}
+.audit-score.s3,.audit-score.s2,.audit-score.s1{color:var(--neg)}
+@media(max-width:640px){.audit-table{font-size:var(--t1)}.audit-table .audit-proof{max-width:none}}
+"""
+
 DASHBOARD_ONLY_CSS = """
 body.dash{overflow-wrap:anywhere}
 body.dash,body.dash section{overflow-wrap: anywhere}

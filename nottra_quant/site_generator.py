@@ -404,6 +404,7 @@ def _page(title: str, body: str) -> str:
         '<a href="trasparenza.html">Trasparenza</a>'
         '<a href="come-funziona.html">Come funziona</a>'
         '<a href="limiti.html">Limiti</a>'
+        '<a href="qualita.html">Qualità</a>'
         "</nav></header>\n"
         f"{body}\n{WEB_RULE_HTML}\n{_legal_block()}\n</main>\n</body>\n</html>\n"
     )
@@ -1110,6 +1111,70 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
     return _page("Risultati", "".join(body))
 
 
+def render_qualita() -> str:
+    """Block 46: the audit table in plain Italian, with a proof per vote."""
+    from .quality_audit import build_audit
+
+    audit = build_audit()
+
+    def score_badge(value: int) -> str:
+        return f'<span class="audit-score s{value}">{value}</span>'
+
+    cards = (
+        '<div class="audit-summary">'
+        f'<div class="card"><div class="label">Funzioni elencate</div><div class="value">{audit["count"]}</div></div>'
+        f'<div class="card"><div class="label">Tutti e quattro i criteri a 5</div><div class="value">{len(audit["all_five"])}</div></div>'
+        f'<div class="card"><div class="label">Media totale (massimo 20)</div><div class="value">{audit["mean_total"]}</div></div>'
+        '</div>'
+    )
+    weakest = "".join(
+        f"<li><strong>{html.escape(row['name'])}</strong> (totale {row['total']}): "
+        f"{html.escape(row['what'])}</li>"
+        for row in audit["worst"][:5]
+    )
+    sections = []
+    for area, rows in audit["by_area"].items():
+        body = []
+        for row in rows:
+            proofs = "".join(
+                f"<li><strong>{key}:</strong> {html.escape(row['proofs'][key])}</li>"
+                for key in CRITERIA_KEYS
+            )
+            body.append(
+                "<tr>"
+                f"<td><strong>{html.escape(row['name'])}</strong><br><span class=\"muted\">{html.escape(row['what'])}</span></td>"
+                f"<td class=\"n\">{''.join(score_badge(row['scores'][k]) for k in CRITERIA_KEYS)}</td>"
+                f"<td class=\"audit-proof\"><details><summary>prove</summary><ul>{proofs}</ul></details></td>"
+                "</tr>"
+            )
+        sections.append(
+            f"<h3>{html.escape(area)}</h3>"
+            "<div class=\"table-wrap\"><table class=\"audit-table\"><thead><tr>"
+            "<th>Funzione</th><th class=\"n\">A B C D</th><th>Prove</th>"
+            "</tr></thead><tbody>" + "".join(body) + "</tbody></table></div>"
+        )
+    body = (
+        "<h2>Qualità del progetto, funzione per funzione</h2>"
+        "<p class=\"lead\">Qui ogni funzione vera del progetto ha quattro voti da 1 a 5. "
+        "Un voto senza prova vale 1. I voti bassi restano bassi: non sono gonfiati. "
+        "Le prove sono file, test e schermate che puoi controllare.</p>"
+        f"{cards}"
+        "<h3>Come leggere i voti</h3><ul>"
+        "<li><strong>A</strong> — usa dati veri e scrive la fonte a schermo.</li>"
+        "<li><strong>B</strong> — gestisce i casi brutti: rete giù, dati mancanti, doppio clic, telefono stretto, PC spento, file corrotto.</li>"
+        "<li><strong>C</strong> — ha un test che la rompe apposta, con il risultato in numeri.</li>"
+        "<li><strong>D</strong> — si spiega da sola, in italiano semplice.</li></ul>"
+        f"<h3>Le voci più deboli</h3><ul>{weakest}</ul>"
+        + "".join(sections)
+        + '<p class="muted">La stessa tabella è nel repository: <code>reports/audit-block46.md</code>. '
+        "La generano <code>nottra_quant/quality_audit.py</code> e i test del Blocco 46.</p>"
+    )
+    return _page("Qualità", body)
+
+
+CRITERIA_KEYS = ("A", "B", "C", "D")
+
+
 def render_perche(web: dict[str, Any] | None = None) -> str:
     """Block 41 page: why we do not promise 85% wins, with our true numbers."""
     pf41 = (web or {}).get("portfolio41") or {}
@@ -1275,6 +1340,7 @@ def build_site(
         "trasparenza.html": render_trasparenza(web, now=stamp),
         "come-funziona.html": render_come_funziona(),
         "limiti.html": render_limiti(),
+        "qualita.html": render_qualita(),
     }
     bundle_text = json.dumps(web, ensure_ascii=False, indent=1, default=str)
     pages["web-data.json"] = bundle_text

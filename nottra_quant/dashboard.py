@@ -3863,15 +3863,22 @@ def serve(
     live_ws_url: str = COINBASE_WS_URL,
     no_live_feed: bool = False,
 ) -> None:
-    server = make_server(
-        host,
-        port,
-        coinbase_url,
-        kraken_url,
-        token=token,
-        live_ws_url=live_ws_url,
-        start_live_feed=not no_live_feed,
-    )
+    try:
+        server = make_server(
+            host,
+            port,
+            coinbase_url,
+            kraken_url,
+            token=token,
+            live_ws_url=live_ws_url,
+            start_live_feed=not no_live_feed,
+        )
+    except OSError:
+        from .doctor import port_busy_note
+
+        print(f"dashboard: {port_busy_note(port, host)}")
+        print(f"dashboard: ferma quel processo, oppure usa: nottra-quant dashboard --port {port + 100}")
+        raise SystemExit(1) from None
     url = f"http://{host}:{server.server_address[1]}/"
     supervisor = None
     if supervise:
