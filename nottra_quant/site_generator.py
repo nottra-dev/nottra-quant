@@ -787,6 +787,7 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
         ("Guadagno medio", _num(res.get("avg_gain"))),
         ("Perdita media", _num(res.get("avg_loss"))),
         ("Rapporto guadagno/perdita medi", res.get("gain_loss_ratio")),
+        ("Risultato atteso per operazione", _num(res.get("expectancy"))),
         ("P&L netto simulato", _num(res.get("net_pnl"))),
     ]
     body.append('<div class="cards">' + "".join(
@@ -796,6 +797,57 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
     body.append(f'<p class="muted">{html.escape(str(res.get("label") or ""))} '
                 f"{html.escape(str(res.get("source") or ""))} · "
                 f"{html.escape(str(res.get("note") or ""))}</p>")
+
+
+    diag = (web or {}).get("diagnosis") or {}
+    if diag.get("available"):
+        per_day = ", ".join(
+            f"{html.escape(str(k))}: {html.escape(str(v))}"
+            for k, v in (diag.get("per_day") or {}).items()
+        ) or "n/d"
+        body.append(
+            '<section><h2>Perché agente perdeva (diagnosi, fase 1)</h2>'
+            f'<p class="lead">{html.escape(str(diag.get("label") or ""))}</p>'
+            '<div class="cards">'
+            + "".join([
+                f'<div class="card"><p class="label">Operazioni al giorno</p><p class="value">{html.escape(str(diag.get("avg_per_day")))}</p><p class="sub">{per_day}</p></div>',
+                f'<div class="card"><p class="label">Durata media in posizione</p><p class="value">{html.escape(str(diag.get("hold_minutes_avg")))} min</p><p class="sub">mediana {html.escape(str(diag.get("hold_minutes_median")))} min</p></div>',
+                f'<div class="card"><p class="label">Rientri entro 5 min</p><p class="value">{html.escape(str(diag.get("reentry_under_5min")))}/{html.escape(str(diag.get("gaps_measured")))}</p><p class="sub">entro 15 min: {html.escape(str(diag.get("reentry_under_15min")))}</p></div>',
+                f'<div class="card"><p class="label">Costo di andata e ritorno</p><p class="value">{html.escape(str(diag.get("round_trip_cost_bps")))} punti base</p><p class="sub">movimento medio {html.escape(str(diag.get("avg_move_bps")))} punti base: il costo è {html.escape(str(diag.get("cost_share_of_move")))} volte il movimento mediano</p></div>',
+            ])
+            + "</div>"
+            f'<p class="muted">Perdite che sarebbero diventate vincenti tenendo la posizione più a lungo: {html.escape(str(diag.get("would_win_if_held_longer")))}.</p>'
+            "</section>"
+        )
+
+    study = (web or {}).get("config_study") or {}
+    if study.get("available"):
+        bv = study.get("best_verification") or {}
+        bs = study.get("best_selection") or {}
+        targets = study.get("targets_declared") or {}
+        body.append(
+            '<section><h2>Studio di configurazione (fase 3): certificato paper, non un consiglio</h2>'
+            f'<p class="lead">Periodo di scelta: {html.escape(str((study.get("selection_period") or {}).get("from")))} .. {html.escape(str((study.get("selection_period") or {}).get("to")))} — griglia: target {html.escape(str(bs.get("target_atr")))} × ATR, invalidazione {html.escape(str(bs.get("stop_atr")))} × ATR, '
+            f'{html.escape(str(bs.get("n")))} operazioni, vincenti {html.escape(str(bs.get("win_rate_pct")))}%, guadagno medio {html.escape(str(bs.get("avg_win_pct")))}%, perdita media {html.escape(str(bs.get("avg_loss_pct")))}%, rapporto {html.escape(str(bs.get("win_loss_ratio")))}, risultato atteso {html.escape(str(bs.get("expectancy_pct")))}%.</p>'
+            f'<p>Verifica mai vista ({html.escape(str((study.get("verification_period") or {}).get("from")))} .. {html.escape(str((study.get("verification_period") or {}).get("to")))}): '
+            f'{html.escape(str(bv.get("n")))} operazioni, vincenti {html.escape(str(bv.get("win_rate_pct")))}%, guadagno medio {html.escape(str(bv.get("avg_win_pct")))}%, perdita media {html.escape(str(bv.get("avg_loss_pct")))}%, rapporto {html.escape(str(bv.get("win_loss_ratio")))}, risultato atteso {html.escape(str(bv.get("expectancy_pct")))}%, drawdown massimo {html.escape(str(bv.get("max_drawdown_pct")))}%.</p>'
+            f'<p class="muted">Obiettivo dichiarato (85% vincenti, rapporto almeno {html.escape(str(targets.get("win_loss_ratio_min")))}, risultato atteso positivo): <strong>NON raggiunto</strong> sulla verifica. Il miglior numero vero è sopra, scritto com e. Nessun periodo è stato cambiato per farlo uscire.</p>'
+            "</section>"
+        )
+        euro = study.get("euro_table_verification") or []
+        if euro:
+            rows_e = "".join(
+                f"<tr><td>{html.escape(str(r.get('balance_eur')))} €</td>"
+                f'<td class="n">{html.escape(str(r.get("left_eur")))} €</td></tr>'
+                for r in euro
+            )
+            body.append(
+                '<section><h2>Il conto in euro (fase 4)</h2>'
+                '<p class="lead">Rischio 1% per operazione, 100 operazioni, con le operazioni di verifica ripetute in ordine. Simulazione paper: non è una promessa.</p>'
+                "<table><thead><tr><th>Capitale di partenza</th><th>Soldi in mano dopo 100 operazioni</th></tr></thead>"
+                f"<tbody>{rows_e}</tbody></table></section>"
+            )
+
     rows = res.get("rows") or []
     head = "".join(
         f'<th><button type="button" aria-sort="none" aria-label="Ordina per {label}" '

@@ -84,6 +84,10 @@ class ProtectionLimits:
     breaker_stop_pct: float = 0.10
     breaker_hysteresis_pct: float = 0.02
     kill_switch_cooldown_hours: float = 24.0
+    # Block 38: re-entry wait and minimum hold time, declared in the config.
+    cooldown_minutes: float = 60.0
+    min_hold_minutes: float = 15.0
+    min_edge_pct: float = 0.0
 
     def validate(self) -> None:
         if not 0 < self.max_daily_loss_pct < 1:
@@ -117,6 +121,21 @@ class ProtectionLimits:
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+
+def cooldown_ok(last_exit: datetime | None, now: datetime, cooldown_minutes: float) -> bool:
+    """True when the same-symbol wait after an exit has passed."""
+    if last_exit is None or cooldown_minutes <= 0:
+        return True
+    gap = (parse_ts(now) - parse_ts(last_exit)).total_seconds() / 60.0
+    return gap >= cooldown_minutes
+
+
+def min_hold_elapsed(entry_at: datetime, now: datetime, min_hold_minutes: float) -> bool:
+    """True when a position was held at least the declared minimum time."""
+    if min_hold_minutes <= 0:
+        return True
+    return (parse_ts(now) - parse_ts(entry_at)).total_seconds() / 60.0 >= min_hold_minutes
 
 
 def load_limits(path: str | Path = CONFIG_PATH) -> ProtectionLimits:

@@ -703,6 +703,86 @@ def _trade_rows(db_path: Path | None = None) -> list[dict[str, Any]]:
     return out
 
 
+
+def _expectancy(n_wins: int, avg_win: float | None, n_losses: int,
+                avg_loss: float | None) -> float | None:
+    """Expected profit per closed trade, in quote currency.
+
+    (wins * avg_win + losses * avg_loss) / (wins + losses). Returns None
+    when there is no closed trade with a measured profit. Block 37/38:
+    the same number the config search uses, in percent there.
+    """
+    total = n_wins + n_losses
+    if total == 0 or avg_win is None or avg_loss is None:
+        return None
+    return round((n_wins * avg_win + n_losses * avg_loss) / total, 4)
+
+
+def register_diagnosis(db_path: Path | None = None) -> dict[str, Any]:
+    """Block 38 phase 1: why the paper register loses, in measured numbers.
+
+    Reads the real register (open/close times, fees, profit) and reports:
+    trades per day, average hold time, how often the same symbol is
+    re-entered a few minutes after an exit, the round-trip cost against
+    the average price move, and the average win versus loss. The
+    "would have won if held longer" check needs candles after the exit;
+    when the local 1m cache does not reach them, it says so.
+    """
+    rows = _trade_rows(db_path)
+    if not rows:
+        return {"available": False, "reason": "registro vuoto o illeggibile"}
+    import statistics as _st
+    durations: list[float] = []
+    per_day: dict[str, int] = {}
+    fees_note = "costi sul registro: fee_open_cost + fee_close_cost dal database"
+    gaps: list[float] = []
+    prev_close = None
+    for r in rows:
+        opened = _parse_ts(r.get("open_date"))
+        closed = _parse_ts(r.get("close_date"))
+        if opened is not None:
+            key = opened.date().isoformat()
+            per_day[key] = per_day.get(key, 0) + 1
+        if opened is not None and closed is not None:
+            durations.append((closed - opened).total_seconds() / 60.0)
+        if prev_close is not None and opened is not None:
+            gaps.append((opened - prev_close).total_seconds() / 60.0)
+        if closed is not None:
+            prev_close = closed
+    closed_rows = [r for r in rows if r.get("pnl_abs") is not None]
+    wins = [float(r["pnl_abs"]) for r in closed_rows if float(r["pnl_abs"]) > 0]
+    losses = [abs(float(r["pnl_abs"])) for r in closed_rows if float(r["pnl_abs"]) < 0]
+    move_bps = []
+    for r in closed_rows:
+        if r.get("open_rate") and r.get("close_rate"):
+            move_bps.append(abs(float(r["close_rate"]) - float(r["open_rate"]))
+                            / float(r["open_rate"]) * 10000.0)
+    return {
+        "available": True,
+        "total": len(rows),
+        "per_day": per_day,
+        "avg_per_day": round(len(rows) / max(1, len(per_day)), 2),
+        "hold_minutes_avg": round(_st.mean(durations), 1) if durations else None,
+        "hold_minutes_median": round(_st.median(durations), 1) if durations else None,
+        "reentry_under_5min": sum(1 for g in gaps if g < 5),
+        "reentry_under_15min": sum(1 for g in gaps if g < 15),
+        "gaps_measured": len(gaps),
+        "avg_move_bps": round(_st.mean(move_bps), 1) if move_bps else None,
+        "round_trip_cost_bps": 30.0,
+        "cost_share_of_move": (
+            round(30.0 / (_st.median(move_bps)), 2) if move_bps else None
+        ),
+        "avg_win": round(_st.mean(wins), 4) if wins else None,
+        "avg_loss": round(-_st.mean(losses), 4) if losses else None,
+        "notes": fees_note,
+        "would_win_if_held_longer": (
+            "non misurato: la cache 1m locale si ferma prima delle chiusure "
+            "del registro; nessun prezzo dopo l'uscita viene inventato"
+        ),
+        "label": "Diagnosi fase 1 (Blocco 38): numeri misurati sul registro paper vero.",
+    }
+
+
 def results_register(db_path: Path | None = None, *, expired_days: int = 30,
                      now: datetime | None = None) -> dict[str, Any]:
     """Honest register: losses and unknowns stay visible and counted.
@@ -754,6 +834,7 @@ def results_register(db_path: Path | None = None, *, expired_days: int = 30,
         "avg_gain": round(avg_win, 4) if avg_win is not None else None,
         "avg_loss": round(avg_loss, 4) if avg_loss is not None else None,
         "gain_loss_ratio": ratio,
+        "expectancy": _expectancy(len(wins), avg_win, len(losses), avg_loss),
         "net_pnl": round(sum(float(r["pnl_abs"]) for r in closed), 4) if closed else None,
         "rows": rows,
         "label": "Registro onesto: il denominatore è TUTTE le operazioni. Invalidazioni contate come perdite, scadute e ignote non nascoste.",

@@ -2615,6 +2615,7 @@ async function loadResults() {
       row("Guadagno medio", rep.avg_gain == null ? NA : num(rep.avg_gain)) +
       row("Perdita media", rep.avg_loss == null ? NA : num(rep.avg_loss)) +
       row("Rapporto guadagno/perdita medi", rep.gain_loss_ratio == null ? NA : rep.gain_loss_ratio) +
+      row("Risultato atteso per operazione", rep.expectancy == null ? NA : num(rep.expectancy)) +
       "</div>";
     html += "<p class='muted'>" + esc(rep.label) + " " + esc(rep.note || "") + " Fonte: " + esc(rep.source || "") + "</p>";
     const rows = (rep.rows || []).slice().reverse().slice(0, 30);

@@ -122,8 +122,32 @@ def collect_web_payloads(*, now: datetime | None = None,
             symbol, timeframes, ref, limit=limit,
             levels=levels_all.get(symbol) or {})
 
-    from .chart import results_register
+    from .chart import register_diagnosis, results_register
+    from .config_search import REPORT_JSON, declaration_payload
 
+    config_study: dict[str, Any] = {"available": False,
+                                     "reason": "studio di configurazione non eseguito"}
+    if REPORT_JSON.exists():
+        try:
+            import json as _json
+            raw = _json.loads(REPORT_JSON.read_text(encoding="utf-8"))
+            config_study = {
+                "available": True,
+                "selection_rule": raw.get("selection_rule"),
+                "best_selection": raw.get("best_selection"),
+                "best_verification": raw.get("best_verification"),
+                "euro_table_verification": raw.get("euro_table_verification"),
+                "grid_selection": raw.get("grid_selection"),
+                "selection_period": raw.get("selection_period"),
+                "verification_period": raw.get("verification_period"),
+                "entry_rule": raw.get("entry_rule"),
+                "round_trip_cost_pct": raw.get("round_trip_cost_pct"),
+                "targets_declared": raw.get("targets_declared"),
+                "note": raw.get("note"),
+            }
+        except (OSError, ValueError):
+            config_study = {"available": False,
+                            "reason": "report di configurazione illeggibile"}
     return {
         "generated_at": ref.isoformat(),
         "readonly": True,
@@ -131,6 +155,9 @@ def collect_web_payloads(*, now: datetime | None = None,
         "notice": WEB_READONLY_TEXT,
         "charts": charts,
         "results": results_register(now=ref),
+        "diagnosis": register_diagnosis(),
+        "config_study": config_study,
+        "declaration": declaration_payload(),
         "transparency": transparency_rows(),
         "collected_in_s": None,
     }

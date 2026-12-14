@@ -12,5 +12,8 @@
   "breaker_reduce_pct": 0.05,
   "breaker_stop_pct": 0.1,
   "breaker_hysteresis_pct": 0.02,
-  "kill_switch_cooldown_hours": 24
+  "kill_switch_cooldown_hours": 24,
+  "cooldown_minutes": 60,
+  "min_hold_minutes": 15,
+  "min_edge_pct": 0.1
 }
