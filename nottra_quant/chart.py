@@ -715,7 +715,7 @@ def _trade_rows(db_path: Path | None = None) -> list[dict[str, Any]]:
             "close_rate": d.get("close_rate"), "pnl_abs": label_pnl,
             "stake": d.get("stake_amount"), "exit_reason": reason or "non dichiarata",
             "enter_tag": d.get("enter_tag"), "outcome": outcome,
-            "feed_id": d.get("feed_id") or "", "feed_label": d.get("feed_label") or "",
+            "feed_id": d.get("feed_id") or "non dichiarata", "feed_label": d.get("feed_label") or "non dichiarata",
         })
     return out
 

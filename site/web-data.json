@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-14T16:49:19.552073+00:00",
+ "generated_at": "2026-12-14T16:58:43.730830+00:00",
  "readonly": true,
  "stale_after_hours": 24.0,
  "notice": "Versione web in SOLA LETTURA: grafico, risultati, trasparenza e stato del sistema. Nessun ordine, nessuna chiave, nessuna modifica di configurazione, nessun endpoint che scrive. Le chiavi dell'exchange e l'esecuzione restano solo sul PC dell'utente: una chiave su un server la può leggere chiunque entri nel server, e chi la legge può muovere i soldi. Se servirà controllare da remoto si farà col PC acceso tramite tunnel privato, mai mettendo chiavi nel cloud.",
@@ -86,12 +86,12 @@
     "feed_id": "market:yahoo",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Yahoo",
-    "feed_price": 1.0749220848083496,
-    "market_price": 1.0749220848083496,
+    "feed_price": 1.0746910572052002,
+    "market_price": 1.0746910572052002,
     "market_label": "prezzo di mercato · Yahoo",
     "gap": {
      "available": false,
-     "broker_price": 1.0749220848083496,
+     "broker_price": 1.0746910572052002,
      "market_price": null,
      "broker_source": "yahoo",
      "market_source": "mercato",
@@ -105,17 +105,17 @@
      "state": "non misurato: manca un prezzo",
      "comparable": null
     },
-    "header": "EUR/USD · prezzo di mercato · Yahoo · 36 s",
-    "feed_age_s": 35.6,
+    "header": "EUR/USD · prezzo di mercato · Yahoo · 59 s",
+    "feed_age_s": 58.7,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
-    "data_at": "2026-12-14 16:48:44+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
-    "age_minutes": 0.6,
-    "age_label": "36 s",
+    "data_at": "2026-12-14 16:57:45+00:00",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
+    "age_minutes": 1.0,
+    "age_label": "60 s",
     "threshold_minutes": 90.0,
     "stale": false,
     "show_levels": true,
@@ -3713,16 +3713,16 @@
       "dist_ma200_pct": -5.9324
      },
      {
-      "t": "2026-12-14 16:48:44+00:00",
+      "t": "2026-12-14 16:57:45+00:00",
       "o": 1.079097867012024,
       "h": 1.07991361618042,
       "l": 1.0743446350097656,
-      "c": 1.0749220848083496,
+      "c": 1.0746910572052002,
       "v": null,
-      "ma200": 1.143678,
+      "ma200": 1.143677,
       "atr": 0.007184,
-      "rsi": 27.12,
-      "dist_ma200_pct": -6.0118
+      "rsi": 26.98,
+      "dist_ma200_pct": -6.0319
      }
     ],
     "notes": {
@@ -3743,12 +3743,12 @@
     "feed_id": "market:yahoo",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Yahoo",
-    "feed_price": 1.0749220848083496,
-    "market_price": 1.0749220848083496,
+    "feed_price": 1.0746910572052002,
+    "market_price": 1.0746910572052002,
     "market_label": "prezzo di mercato · Yahoo",
     "gap": {
      "available": false,
-     "broker_price": 1.0749220848083496,
+     "broker_price": 1.0746910572052002,
      "market_price": null,
      "broker_source": "yahoo",
      "market_source": "mercato",
@@ -3762,17 +3762,17 @@
      "state": "non misurato: manca un prezzo",
      "comparable": null
     },
-    "header": "EUR/USD · prezzo di mercato · Yahoo · 16,8 h",
-    "feed_age_s": 60559.6,
+    "header": "EUR/USD · prezzo di mercato · Yahoo · 17,0 h",
+    "feed_age_s": 61123.7,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
     "data_at": "2026-12-14 00:00:00+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
-    "age_minutes": 1009.3,
-    "age_label": "16,8 h",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
+    "age_minutes": 1018.7,
+    "age_label": "17,0 h",
     "threshold_minutes": 90.0,
     "stale": false,
     "show_levels": true,
@@ -7374,12 +7374,12 @@
       "o": 1.079097867012024,
       "h": 1.07991361618042,
       "l": 1.0743446350097656,
-      "c": 1.0749220848083496,
+      "c": 1.0746910572052002,
       "v": null,
-      "ma200": 1.112848,
+      "ma200": 1.112847,
       "atr": 0.012458,
-      "rsi": 21.01,
-      "dist_ma200_pct": -3.408
+      "rsi": 20.95,
+      "dist_ma200_pct": -3.4287
      }
     ],
     "notes": {
@@ -7474,12 +7474,12 @@
     "feed_id": "market:yahoo",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Yahoo",
-    "feed_price": 1.2863225936889648,
-    "market_price": 1.2863225936889648,
+    "feed_price": 1.2855618000030518,
+    "market_price": 1.2855618000030518,
     "market_label": "prezzo di mercato · Yahoo",
     "gap": {
      "available": false,
-     "broker_price": 1.2863225936889648,
+     "broker_price": 1.2855618000030518,
      "market_price": null,
      "broker_source": "yahoo",
      "market_source": "mercato",
@@ -7493,17 +7493,17 @@
      "state": "non misurato: manca un prezzo",
      "comparable": null
     },
-    "header": "GBP/USD · prezzo di mercato · Yahoo · 36 s",
-    "feed_age_s": 35.6,
+    "header": "GBP/USD · prezzo di mercato · Yahoo · 0 s",
+    "feed_age_s": -1.3,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
-    "data_at": "2026-12-14 16:48:44+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
-    "age_minutes": 0.6,
-    "age_label": "36 s",
+    "data_at": "2026-12-14 16:58:45+00:00",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
+    "age_minutes": 0.0,
+    "age_label": "0 s",
     "threshold_minutes": 90.0,
     "stale": false,
     "show_levels": true,
@@ -11101,16 +11101,16 @@
       "dist_ma200_pct": -3.4531
      },
      {
-      "t": "2026-12-14 16:48:44+00:00",
+      "t": "2026-12-14 16:58:45+00:00",
       "o": 1.2917894124984741,
       "h": 1.2935104370117188,
-      "l": 1.2857105731964111,
-      "c": 1.2863225936889648,
+      "l": 1.2855618000030518,
+      "c": 1.2855618000030518,
       "v": null,
-      "ma200": 1.33672,
-      "atr": 0.008125,
-      "rsi": 28.06,
-      "dist_ma200_pct": -3.7702
+      "ma200": 1.336716,
+      "atr": 0.008136,
+      "rsi": 27.69,
+      "dist_ma200_pct": -3.8268
      }
     ],
     "notes": {
@@ -11131,12 +11131,12 @@
     "feed_id": "market:yahoo",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Yahoo",
-    "feed_price": 1.2863225936889648,
-    "market_price": 1.2863225936889648,
+    "feed_price": 1.2855618000030518,
+    "market_price": 1.2855618000030518,
     "market_label": "prezzo di mercato · Yahoo",
     "gap": {
      "available": false,
-     "broker_price": 1.2863225936889648,
+     "broker_price": 1.2855618000030518,
      "market_price": null,
      "broker_source": "yahoo",
      "market_source": "mercato",
@@ -11150,17 +11150,17 @@
      "state": "non misurato: manca un prezzo",
      "comparable": null
     },
-    "header": "GBP/USD · prezzo di mercato · Yahoo · 16,8 h",
-    "feed_age_s": 60559.6,
+    "header": "GBP/USD · prezzo di mercato · Yahoo · 17,0 h",
+    "feed_age_s": 61123.7,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
     "data_at": "2026-12-14 00:00:00+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
-    "age_minutes": 1009.3,
-    "age_label": "16,8 h",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
+    "age_minutes": 1018.7,
+    "age_label": "17,0 h",
     "threshold_minutes": 90.0,
     "stale": false,
     "show_levels": true,
@@ -14761,13 +14761,13 @@
       "t": "2026-12-14 00:00:00+00:00",
       "o": 1.2917894124984741,
       "h": 1.2935104370117188,
-      "l": 1.2857105731964111,
-      "c": 1.2863225936889648,
+      "l": 1.2855618000030518,
+      "c": 1.2855618000030518,
       "v": null,
-      "ma200": 1.296912,
-      "atr": 0.015831,
-      "rsi": 30.37,
-      "dist_ma200_pct": -0.8165
+      "ma200": 1.296908,
+      "atr": 0.015841,
+      "rsi": 30.16,
+      "dist_ma200_pct": -0.8749
      }
     ],
     "notes": {
@@ -14862,12 +14862,12 @@
     "feed_id": "market:yahoo",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Yahoo",
-    "feed_price": 161.7469940185547,
-    "market_price": 161.7469940185547,
+    "feed_price": 161.78799438476562,
+    "market_price": 161.78799438476562,
     "market_label": "prezzo di mercato · Yahoo",
     "gap": {
      "available": false,
-     "broker_price": 161.7469940185547,
+     "broker_price": 161.78799438476562,
      "market_price": null,
      "broker_source": "yahoo",
      "market_source": "mercato",
@@ -14882,14 +14882,14 @@
      "comparable": null
     },
     "header": "USD/JPY · prezzo di mercato · Yahoo · 0 s",
-    "feed_age_s": -0.4,
+    "feed_age_s": -2.3,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
-    "data_at": "2026-12-14 16:49:20+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
+    "data_at": "2026-12-14 16:58:46+00:00",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
     "age_minutes": 0.0,
     "age_label": "0 s",
     "threshold_minutes": 90.0,
@@ -18489,16 +18489,16 @@
       "dist_ma200_pct": 1.4939
      },
      {
-      "t": "2026-12-14 16:49:20+00:00",
+      "t": "2026-12-14 16:58:46+00:00",
       "o": 161.3249969482422,
       "h": 161.98500061035156,
       "l": 161.31399536132812,
-      "c": 161.7469940185547,
+      "c": 161.78799438476562,
       "v": null,
-      "ma200": 159.198535,
+      "ma200": 159.19874,
       "atr": 0.857123,
-      "rsi": 70.52,
-      "dist_ma200_pct": 1.6008
+      "rsi": 70.77,
+      "dist_ma200_pct": 1.6264
      }
     ],
     "notes": {
@@ -18519,12 +18519,12 @@
     "feed_id": "market:yahoo",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Yahoo",
-    "feed_price": 161.7519989013672,
-    "market_price": 161.7519989013672,
+    "feed_price": 161.79299926757812,
+    "market_price": 161.79299926757812,
     "market_label": "prezzo di mercato · Yahoo",
     "gap": {
      "available": false,
-     "broker_price": 161.7519989013672,
+     "broker_price": 161.79299926757812,
      "market_price": null,
      "broker_source": "yahoo",
      "market_source": "mercato",
@@ -18538,17 +18538,17 @@
      "state": "non misurato: manca un prezzo",
      "comparable": null
     },
-    "header": "USD/JPY · prezzo di mercato · Yahoo · 16,8 h",
-    "feed_age_s": 60559.6,
+    "header": "USD/JPY · prezzo di mercato · Yahoo · 17,0 h",
+    "feed_age_s": 61123.7,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
     "data_at": "2026-12-14 00:00:00+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
-    "age_minutes": 1009.3,
-    "age_label": "16,8 h",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
+    "age_minutes": 1018.7,
+    "age_label": "17,0 h",
     "threshold_minutes": 90.0,
     "stale": false,
     "show_levels": true,
@@ -22150,12 +22150,12 @@
       "o": 161.3249969482422,
       "h": 161.98500061035156,
       "l": 161.31399536132812,
-      "c": 161.7519989013672,
+      "c": 161.79299926757812,
       "v": null,
-      "ma200": 150.686129,
+      "ma200": 150.686334,
       "atr": 1.99908,
-      "rsi": 59.78,
-      "dist_ma200_pct": 7.3437
+      "rsi": 59.88,
+      "dist_ma200_pct": 7.3707
      }
     ],
     "notes": {
@@ -22250,12 +22250,12 @@
     "feed_id": "market:yahoo",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Yahoo",
-    "feed_price": 3686.300048828125,
-    "market_price": 3686.300048828125,
+    "feed_price": 3685.39990234375,
+    "market_price": 3685.39990234375,
     "market_label": "prezzo di mercato · Yahoo",
     "gap": {
      "available": false,
-     "broker_price": 3686.300048828125,
+     "broker_price": 3685.39990234375,
      "market_price": null,
      "broker_source": "yahoo",
      "market_source": "mercato",
@@ -22269,17 +22269,17 @@
      "state": "non misurato: manca un prezzo",
      "comparable": null
     },
-    "header": "XAU/USD · prezzo di mercato · Yahoo · 11,8 h",
-    "feed_age_s": 42559.6,
+    "header": "XAU/USD · prezzo di mercato · Yahoo · 12,0 h",
+    "feed_age_s": 43123.7,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
     "data_at": "2026-12-14 05:00:00+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
-    "age_minutes": 709.3,
-    "age_label": "11,8 h",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
+    "age_minutes": 718.7,
+    "age_label": "12,0 h",
     "threshold_minutes": 90.0,
     "stale": false,
     "show_levels": true,
@@ -25880,13 +25880,13 @@
       "t": "2026-12-14 05:00:00+00:00",
       "o": 3756.300048828125,
       "h": 3770.5,
-      "l": 3683.199951171875,
-      "c": 3686.300048828125,
-      "v": 74448.0,
-      "ma200": 4340.820999,
-      "atr": 112.870176,
-      "rsi": 41.06,
-      "dist_ma200_pct": -15.0783
+      "l": 3682.0,
+      "c": 3685.39990234375,
+      "v": 75389.0,
+      "ma200": 4340.816498,
+      "atr": 112.955886,
+      "rsi": 41.01,
+      "dist_ma200_pct": -15.0989
      }
     ],
     "notes": {
@@ -25907,12 +25907,12 @@
     "feed_id": "market:yahoo",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Yahoo",
-    "feed_price": 3686.300048828125,
-    "market_price": 3686.300048828125,
+    "feed_price": 3685.39990234375,
+    "market_price": 3685.39990234375,
     "market_label": "prezzo di mercato · Yahoo",
     "gap": {
      "available": false,
-     "broker_price": 3686.300048828125,
+     "broker_price": 3685.39990234375,
      "market_price": null,
      "broker_source": "yahoo",
      "market_source": "mercato",
@@ -25926,17 +25926,17 @@
      "state": "non misurato: manca un prezzo",
      "comparable": null
     },
-    "header": "XAU/USD · prezzo di mercato · Yahoo · 11,8 h",
-    "feed_age_s": 42559.6,
+    "header": "XAU/USD · prezzo di mercato · Yahoo · 12,0 h",
+    "feed_age_s": 43123.7,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
     "data_at": "2026-12-14 05:00:00+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
-    "age_minutes": 709.3,
-    "age_label": "11,8 h",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
+    "age_minutes": 718.7,
+    "age_label": "12,0 h",
     "threshold_minutes": 90.0,
     "stale": false,
     "show_levels": true,
@@ -29537,13 +29537,13 @@
       "t": "2026-12-14 05:00:00+00:00",
       "o": 3756.300048828125,
       "h": 3770.5,
-      "l": 3683.199951171875,
-      "c": 3686.300048828125,
-      "v": 74448.0,
-      "ma200": 3091.155495,
-      "atr": 228.881007,
-      "rsi": 37.81,
-      "dist_ma200_pct": 19.2531
+      "l": 3682.0,
+      "c": 3685.39990234375,
+      "v": 75389.0,
+      "ma200": 3091.150994,
+      "atr": 228.966718,
+      "rsi": 37.79,
+      "dist_ma200_pct": 19.2242
      }
     ],
     "notes": {
@@ -29566,12 +29566,12 @@
     "feed_id": "market:coinbase",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Coinbase",
-    "feed_price": 46561.1,
-    "market_price": 46561.1,
+    "feed_price": 46859.47,
+    "market_price": 46859.47,
     "market_label": "prezzo di mercato · Coinbase",
     "gap": {
      "available": false,
-     "broker_price": 46561.1,
+     "broker_price": 46859.47,
      "market_price": null,
      "broker_source": "coinbase",
      "market_source": "mercato",
@@ -29585,17 +29585,17 @@
      "state": "non misurato: manca un prezzo",
      "comparable": null
     },
-    "header": "BTC/USD · prezzo di mercato · Coinbase · 4 min",
-    "feed_age_s": 259.6,
+    "header": "BTC/USD · prezzo di mercato · Coinbase · 14 min",
+    "feed_age_s": 823.7,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
     "data_at": "2026-12-14 16:45:00+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
-    "age_minutes": 4.3,
-    "age_label": "4 min",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
+    "age_minutes": 13.7,
+    "age_label": "14 min",
     "threshold_minutes": 90.0,
     "stale": false,
     "show_levels": true,
@@ -33195,14 +33195,14 @@
      {
       "t": "2026-12-14 16:45:00+00:00",
       "o": 46756.08,
-      "h": 46758.34,
-      "l": 46534.65,
-      "c": 46561.1,
-      "v": 97.20309587,
-      "ma200": 47664.8348,
-      "atr": 244.682847,
-      "rsi": 38.76,
-      "dist_ma200_pct": -2.3156
+      "h": 46871.15,
+      "l": 46470.0,
+      "c": 46859.47,
+      "v": 262.99815674,
+      "ma200": 47666.32665,
+      "atr": 257.358561,
+      "rsi": 47.6,
+      "dist_ma200_pct": -1.6927
      }
     ],
     "notes": {
@@ -33227,12 +33227,12 @@
     "feed_id": "market:coinbase",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Coinbase",
-    "feed_price": 46573.71,
-    "market_price": 46573.71,
+    "feed_price": 46850.32,
+    "market_price": 46850.32,
     "market_label": "prezzo di mercato · Coinbase",
     "gap": {
      "available": false,
-     "broker_price": 46573.71,
+     "broker_price": 46850.32,
      "market_price": null,
      "broker_source": "coinbase",
      "market_source": "mercato",
@@ -33246,17 +33246,17 @@
      "state": "non misurato: manca un prezzo",
      "comparable": null
     },
-    "header": "BTC/USD · prezzo di mercato · Coinbase · 49 min",
-    "feed_age_s": 2959.6,
+    "header": "BTC/USD · prezzo di mercato · Coinbase · 59 min",
+    "feed_age_s": 3523.7,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
     "data_at": "2026-12-14 16:00:00+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
-    "age_minutes": 49.3,
-    "age_label": "49 min",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
+    "age_minutes": 58.7,
+    "age_label": "59 min",
     "threshold_minutes": 90.0,
     "stale": false,
     "show_levels": true,
@@ -36857,13 +36857,13 @@
       "t": "2026-12-14 16:00:00+00:00",
       "o": 46969.28,
       "h": 47235.3,
-      "l": 46564.76,
-      "c": 46573.71,
-      "v": 476.96447843,
-      "ma200": 47545.16625,
-      "atr": 404.384331,
-      "rsi": 36.05,
-      "dist_ma200_pct": -2.0432
+      "l": 46470.0,
+      "c": 46850.32,
+      "v": 645.29187646,
+      "ma200": 47546.5493,
+      "atr": 411.152902,
+      "rsi": 40.42,
+      "dist_ma200_pct": -1.4643
      }
     ],
     "notes": {
@@ -36888,12 +36888,12 @@
     "feed_id": "market:coinbase",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Coinbase",
-    "feed_price": 46566.8,
-    "market_price": 46566.8,
+    "feed_price": 46858.68,
+    "market_price": 46858.68,
     "market_label": "prezzo di mercato · Coinbase",
     "gap": {
      "available": false,
-     "broker_price": 46566.8,
+     "broker_price": 46858.68,
      "market_price": null,
      "broker_source": "coinbase",
      "market_source": "mercato",
@@ -36907,17 +36907,17 @@
      "state": "non misurato: manca un prezzo",
      "comparable": null
     },
-    "header": "BTC/USD · prezzo di mercato · Coinbase · 16,8 h",
-    "feed_age_s": 60559.6,
+    "header": "BTC/USD · prezzo di mercato · Coinbase · 17,0 h",
+    "feed_age_s": 61123.7,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
     "data_at": "2026-12-14 00:00:00+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
-    "age_minutes": 1009.3,
-    "age_label": "16,8 h",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
+    "age_minutes": 1018.7,
+    "age_label": "17,0 h",
     "threshold_minutes": 90.0,
     "stale": false,
     "show_levels": true,
@@ -40518,13 +40518,13 @@
       "t": "2026-12-14 00:00:00+00:00",
       "o": 47568.4,
       "h": 48001.9,
-      "l": 46561.99,
-      "c": 46566.8,
-      "v": 6163.48593359,
-      "ma200": 69565.9318,
-      "atr": 3201.167679,
-      "rsi": 30.74,
-      "dist_ma200_pct": -33.0609
+      "l": 46470.0,
+      "c": 46858.68,
+      "v": 6331.72981834,
+      "ma200": 69567.3912,
+      "atr": 3207.738393,
+      "rsi": 31.15,
+      "dist_ma200_pct": -32.6428
      }
     ],
     "notes": {
@@ -40549,12 +40549,12 @@
     "feed_id": "market:coinbase",
     "feed_kind": "market",
     "feed_label": "prezzo di mercato · Coinbase",
-    "feed_price": 46566.8,
-    "market_price": 46566.8,
+    "feed_price": 46858.68,
+    "market_price": 46858.68,
     "market_label": "prezzo di mercato · Coinbase",
     "gap": {
      "available": false,
-     "broker_price": 46566.8,
+     "broker_price": 46858.68,
      "market_price": null,
      "broker_source": "coinbase",
      "market_source": "mercato",
@@ -40568,17 +40568,17 @@
      "state": "non misurato: manca un prezzo",
      "comparable": null
     },
-    "header": "BTC/USD · prezzo di mercato · Coinbase · 16,8 h",
-    "feed_age_s": 60559.6,
+    "header": "BTC/USD · prezzo di mercato · Coinbase · 17,0 h",
+    "feed_age_s": 61123.7,
     "connected_exchange": {
      "connected": false,
      "exchange": "",
      "note": "nessun exchange collegato: prezzi di mercato"
     },
     "data_at": "2026-12-14 00:00:00+00:00",
-    "generated_at": "2026-12-14T16:49:19.552073+00:00",
-    "age_minutes": 1009.3,
-    "age_label": "16,8 h",
+    "generated_at": "2026-12-14T16:58:43.730830+00:00",
+    "age_minutes": 1018.7,
+    "age_label": "17,0 h",
     "threshold_minutes": 90.0,
     "stale": false,
     "show_levels": true,
@@ -42151,12 +42151,12 @@
       "t": "2026-12-14 00:00:00+00:00",
       "o": 47568.4,
       "h": 48001.9,
-      "l": 46561.99,
-      "c": 46566.8,
-      "v": 6163.48593359,
+      "l": 46470.0,
+      "c": 46858.68,
+      "v": 6331.72981834,
       "ma200": null,
-      "atr": 7372.437963,
-      "rsi": 27.39,
+      "atr": 7379.008677,
+      "rsi": 27.54,
       "dist_ma200_pct": null
      }
     ],
@@ -42177,7 +42177,7 @@
  },
  "results": {
   "available": true,
-  "generated_at": "2026-12-14T16:49:19.552073+00:00",
+  "generated_at": "2026-12-14T16:58:43.730830+00:00",
   "source": "paper/trades.sqlite (registro paper locale, freqtrade dry-run)",
   "total": 42,
   "closed": 42,
@@ -42210,8 +42210,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 2,
@@ -42225,8 +42225,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 3,
@@ -42240,8 +42240,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 4,
@@ -42255,8 +42255,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 5,
@@ -42270,8 +42270,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 6,
@@ -42285,8 +42285,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 7,
@@ -42300,8 +42300,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 8,
@@ -42315,8 +42315,8 @@
     "exit_reason": "roi",
     "enter_tag": "smoke",
     "outcome": "chiusura in attivo",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 9,
@@ -42330,8 +42330,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 10,
@@ -42345,8 +42345,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 11,
@@ -42360,8 +42360,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 12,
@@ -42375,8 +42375,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 13,
@@ -42390,8 +42390,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 14,
@@ -42405,8 +42405,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 15,
@@ -42420,8 +42420,8 @@
     "exit_reason": "roi",
     "enter_tag": "smoke",
     "outcome": "chiusura in attivo",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 16,
@@ -42435,8 +42435,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 17,
@@ -42450,8 +42450,8 @@
     "exit_reason": "roi",
     "enter_tag": "smoke",
     "outcome": "chiusura in attivo",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 18,
@@ -42465,8 +42465,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 19,
@@ -42480,8 +42480,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 20,
@@ -42495,8 +42495,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 21,
@@ -42510,8 +42510,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 22,
@@ -42525,8 +42525,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 23,
@@ -42540,8 +42540,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 24,
@@ -42555,8 +42555,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 25,
@@ -42570,8 +42570,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 26,
@@ -42585,8 +42585,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 27,
@@ -42600,8 +42600,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 28,
@@ -42615,8 +42615,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 29,
@@ -42630,8 +42630,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 30,
@@ -42645,8 +42645,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 31,
@@ -42660,8 +42660,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 32,
@@ -42675,8 +42675,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 33,
@@ -42690,8 +42690,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 34,
@@ -42705,8 +42705,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 35,
@@ -42720,8 +42720,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 36,
@@ -42735,8 +42735,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 37,
@@ -42750,8 +42750,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 38,
@@ -42765,8 +42765,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 39,
@@ -42780,8 +42780,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 40,
@@ -42795,8 +42795,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 41,
@@ -42810,8 +42810,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    },
    {
     "id": 42,
@@ -42825,8 +42825,8 @@
     "exit_reason": "exit_signal",
     "enter_tag": "smoke",
     "outcome": "chiusura in perdita",
-    "feed_id": "",
-    "feed_label": ""
+    "feed_id": "non dichiarata",
+    "feed_label": "non dichiarata"
    }
   ],
   "feed_split": {
@@ -51954,7 +51954,7 @@
  "declaration39": {},
  "transparency": [
   {
-   "claim": "539 test passano (ultimo `ci` locale misurato)",
+   "claim": "555 test passano (ultimo `ci` locale misurato)",
    "proof": "`nottra-quant ci` + `reports/last_ci.json` con il conteggio vero"
   },
   {
@@ -51994,6 +51994,6 @@
    "proof": "`site/limiti.html` generato da `nottra_quant/site_generator.py` (testo legale fisso nei test)"
   }
  ],
- "collected_in_s": 12.62,
+ "collected_in_s": 13.717,
  "stale": false
 }
