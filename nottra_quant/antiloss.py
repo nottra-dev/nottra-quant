@@ -38,7 +38,20 @@ from .regime import RegimeLimits, regime_indicators
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "configs" / "antiloss.json"
 STATE_PATH = ROOT / "paper" / "antiloss_state.json"
-CANDLES_1M = ROOT / "user_data" / "data" / "coinbase" / "BTC_USD-1m.feather"
+DATA_DIR = ROOT / "user_data" / "data" / "coinbase"
+CANDLES_1M = DATA_DIR / "BTC_USD-1m.feather"
+CANDLES_BY_TIMEFRAME = {
+    "15m": DATA_DIR / "BTC_USD-15m.feather",
+    "1h": DATA_DIR / "BTC_USD-1h.feather",
+    "4h": DATA_DIR / "BTC_USD-4h.feather",
+    "1d": DATA_DIR / "BTC_USD-1d.feather",
+}
+FEE_SOURCE_URL = (
+    "https://www.coinbase.com/blog/were-lowering-fees-for-many-active-traders-on-coinbase-advanced"
+)
+FEE_HELP_URL = (
+    "https://help.coinbase.com/en/coinbase/trading-and-funding/advanced-trade/advanced-trade-fees"
+)
 
 RULES = (
     "portfolio_stop",
@@ -92,7 +105,7 @@ class AntiLossConfig:
     stop_max_pct: float = 10.0
     cost_filter_enabled: bool = True
     cost_multiple: float = 3.0
-    commission_roundtrip_pct: float = 0.30
+    commission_roundtrip_pct: float = 0.20
     slippage_measured_pct: float = 0.0083
     spread_measured_pct: float = 0.000022
     regime_filter_enabled: bool = True
@@ -105,8 +118,12 @@ class AntiLossConfig:
     survival_accounts: int = 10000
     survival_start_balance: float = 1000.0
     survival_limit_pct: float = 10.0
+    default_horizon: str = "1h"
+    default_horizon_reason: str = ""
 
     def validate(self) -> None:
+        if self.default_horizon not in CANDLES_BY_TIMEFRAME:
+            raise ValueError("default_horizon must be one of 15m, 1h, 4h, 1d")
         if not 0 < self.portfolio_stop_pct < 100:
             raise ValueError("portfolio_stop_pct must be in (0, 100)")
         if self.portfolio_stop_window_hours < 0:
@@ -485,15 +502,21 @@ def current_regime_now(
     cfg: AntiLossConfig | None = None,
     candles_path: str | Path | None = None,
 ) -> dict[str, Any]:
-    """Regime on the last closed cached BTC/USD 1m candle. No invented data."""
-    target = Path(candles_path) if candles_path is not None else CANDLES_1M
+    """Regime on the last closed cached BTC/USD candle of the default horizon."""
+    active_cfg = cfg or AntiLossConfig()
+    if candles_path is not None:
+        target = Path(candles_path)
+    else:
+        target = CANDLES_BY_TIMEFRAME.get(
+            active_cfg.default_horizon, CANDLES_1M
+        )
     if not target.exists():
         return {
             **regime_decision(
-                adx=None, range_pct=None, atr_pct=None, cfg=cfg or AntiLossConfig(),
+                adx=None, range_pct=None, atr_pct=None, cfg=active_cfg,
                 source=str(target),
             ),
-            "reason": "non misurato: candele BTC_USD-1m assenti nella cache locale",
+            "reason": f"non misurato: candele {target.name} assenti nella cache locale",
         }
     try:
         import pandas as pd
@@ -513,7 +536,7 @@ def current_regime_now(
             ),
             "reason": f"non misurato: candele illeggibili ({exc.__class__.__name__})",
         }
-    result = regime_features(frame, cfg or AntiLossConfig())
+    result = regime_features(frame, active_cfg)
     result["source"] = str(target)
     result["read_at"] = datetime.now(UTC).isoformat()
     return result
@@ -1055,5 +1078,9 @@ def status_payload(
             "load_error": state.load_error or None,
         },
         "resume_command": "nottra-quant risk-resume",
+        "default_horizon": cfg.default_horizon,
+        "default_horizon_reason": cfg.default_horizon_reason,
+        "fee_source_url": FEE_SOURCE_URL,
+        "fee_help_url": FEE_HELP_URL,
         "read_at": stamp.isoformat(),
     }

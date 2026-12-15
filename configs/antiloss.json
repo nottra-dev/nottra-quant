@@ -10,7 +10,7 @@
   "stop_max_pct": 10.0,
   "cost_filter_enabled": true,
   "cost_multiple": 3.0,
-  "commission_roundtrip_pct": 0.3,
+  "commission_roundtrip_pct": 0.2,
   "slippage_measured_pct": 0.0083,
   "spread_measured_pct": 0.000022,
   "regime_filter_enabled": true,
@@ -22,5 +22,7 @@
   "survival_sim_enabled": true,
   "survival_accounts": 10000,
   "survival_start_balance": 1000.0,
-  "survival_limit_pct": 10.0
+  "survival_limit_pct": 10.0,
+  "default_horizon": "1h",
+  "default_horizon_reason": "unico orizzonte con operazioni reali che passa il filtro costo (ATR medio 0,6643% >= 3 x costo 0,2083% = 0,6250%) e rende netto positivo (+1,2228% su 57 operazioni, fee Coinbase internazionale 0,10%/lato)"
 }

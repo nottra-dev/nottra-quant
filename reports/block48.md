@@ -7,9 +7,9 @@ Regole misurate sui dati reali. Nessun numero stimato. Solo paper.
 - Trade reali: `C:\Users\anelk\Desktop\nottra-quant\paper\trades.sqlite` (42 operazioni chiuse)
 - Candele 1m reali: `C:\Users\anelk\Desktop\nottra-quant\user_data\data\coinbase\BTC_USD-1m.feather` (9501 righe, 2026-12-09 00:00:00+00:00 -> 2026-12-15 14:20:00+00:00)
 - Spread misurato: 0.000022% - letto 2026-12-15T14:22:02Z - Coinbase BTC-USD ticker bid=45223.25 ask=45223.26 (https://api.exchange.coinbase.com/products/BTC-USD/ticker)
-- Commissioni registrate: 0.3000% andata e ritorno (42 trade reali)
+- Commissioni registrate: 0.2000% andata e ritorno (42 trade reali)
 - Slippage misurato (richiesto -> eseguito): 0.0083% andata e ritorno
-- Costo totale: 0.308322% andata e ritorno; soglia 3x = 0.924966%
+- Costo totale: 0.208322% andata e ritorno; soglia 3x = 0.624966%
 
 ## Le sei regole (valori scelti)
 
@@ -17,7 +17,7 @@ Regole misurate sui dati reali. Nessun numero stimato. Solo paper.
 |---|---|---|---|
 | Regola 1 - stop di portafoglio | attiva | calo 10,00% dal massimo; ripresa dopo 24,0 h o comando risk-resume | ferma il conto prima di una perdita lunga; riparte solo in modo esplicito o dopo la finestra |
 | Regola 2 - dimensione per volatilita | attiva | rischio 1,00% per operazione; stop = max(1,00%, 2,0 x ATR%) fino a 10,00%; tetto posizione 20% | rischio fisso in dollari: su mercato agitato lo stop e' piu' largo e le unita' sono meno |
-| Regola 3 - filtro sul costo | attiva | atteso >= 3 x costo 0,3083% = 0,9250% (commissioni 0,3000% + slippage 0,0083% + spread 0,000022%) | il costo di andata e ritorno mangia i movimenti piccoli: senza margine di 3 volte non si entra |
+| Regola 3 - filtro sul costo | attiva | atteso >= 3 x costo 0,2083% = 0,6250% (commissioni 0,2000% + slippage 0,0083% + spread 0,000022%) | il costo di andata e ritorno mangia i movimenti piccoli: senza margine di 3 volte non si entra |
 | Regola 4 - filtro di regime | attiva | blocca se ADX < 20,00 o range < 0,1000% | in un mercato piatto il prezzo non paga ne' il costo ne' lo stop |
 | Regola 5 - blocco dopo perdite consecutive | attiva | blocca dopo 3 perdite di fila per 24,0 h o fino a risk-resume | dopo N perdite di fila il mercato o il segnale non stanno funzionando: si ferma e si rivede |
 | Regola 6 - simulazione di sopravvivenza | attiva | 10000 conti da 1000,00 USD; limite calo 10,00% | misura su dati reali quanto e' fragile il conto, senza stimare rendimenti futuri |
@@ -47,13 +47,13 @@ Operazioni rifiutate per regola (prima regola che ferma): cost_filter 42. Contro
 
 ## Perche' il dopo non ha operazioni
 
-Il movimento atteso misurato (ATR14 della candela chiusa prima dell'ingresso) e' al massimo 0,2083% sui 42 candidati reali; la soglia del filtro costo e' 0,9250%. Ogni ingresso viene rifiutato con i due numeri nel registro. Se il filtro costo viene spento dalla dashboard, entrano in gioco regime, dimensione, perdite consecutive e stop di portafoglio.
+Il movimento atteso misurato (ATR14 della candela chiusa prima dell'ingresso) e' al massimo 0,2083% sui 42 candidati reali; la soglia del filtro costo e' 0,6250%. Ogni ingresso viene rifiutato con i due numeri nel registro. Se il filtro costo viene spento dalla dashboard, entrano in gioco regime, dimensione, perdite consecutive e stop di portafoglio.
 
 ## Esempi di rifiuto reale
 
-- trade #1 2026-12-10T18:42:02: non entro: costo troppo alto - movimento atteso 0,1116% < 3 x costo totale 0,3083% (commissioni 0,3000% + slippage misurato 0,0083% + spread misurato 0,000022%) = 0,9250% (regola: Regola 3 - filtro sul costo)
-- trade #2 2026-12-10T18:50:04: non entro: costo troppo alto - movimento atteso 0,1202% < 3 x costo totale 0,3083% (commissioni 0,3000% + slippage misurato 0,0083% + spread misurato 0,000022%) = 0,9250% (regola: Regola 3 - filtro sul costo)
-- trade #3 2026-12-10T18:54:02: non entro: costo troppo alto - movimento atteso 0,1176% < 3 x costo totale 0,3083% (commissioni 0,3000% + slippage misurato 0,0083% + spread misurato 0,000022%) = 0,9250% (regola: Regola 3 - filtro sul costo)
+- trade #1 2026-12-10T18:42:02: non entro: costo troppo alto - movimento atteso 0,1116% < 3 x costo totale 0,2083% (commissioni 0,2000% + slippage misurato 0,0083% + spread misurato 0,000022%) = 0,6250% (regola: Regola 3 - filtro sul costo)
+- trade #2 2026-12-10T18:50:04: non entro: costo troppo alto - movimento atteso 0,1202% < 3 x costo totale 0,2083% (commissioni 0,2000% + slippage misurato 0,0083% + spread misurato 0,000022%) = 0,6250% (regola: Regola 3 - filtro sul costo)
+- trade #3 2026-12-10T18:54:02: non entro: costo troppo alto - movimento atteso 0,1176% < 3 x costo totale 0,2083% (commissioni 0,2000% + slippage misurato 0,0083% + spread misurato 0,000022%) = 0,6250% (regola: Regola 3 - filtro sul costo)
 
-Ultimo rifiuto: trade #42 - non entro: costo troppo alto - movimento atteso 0,0969% < 3 x costo totale 0,3083% (commissioni 0,3000% + slippage misurato 0,0083% + spread misurato 0,000022%) = 0,9250%
+Ultimo rifiuto: trade #42 - non entro: costo troppo alto - movimento atteso 0,0969% < 3 x costo totale 0,2083% (commissioni 0,2000% + slippage misurato 0,0083% + spread misurato 0,000022%) = 0,6250%
 

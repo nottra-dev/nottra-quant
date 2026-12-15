@@ -66,11 +66,11 @@ def test_cost_filter_rejects_with_exact_phrase_and_two_numbers():
     reason = res["reason"]
     assert reason.startswith("non entro: costo troppo alto")
     assert "0,1100%" in reason
-    assert "0,3083%" in reason
-    assert "0,9250%" in reason
-    assert costs["total_cost_pct"] == pytest.approx(0.308322)
-    assert costs["threshold_pct"] == pytest.approx(0.924966)
-    assert "commissioni 0,3000%" in reason
+    assert "0,2083%" in reason
+    assert "0,6250%" in reason
+    assert costs["total_cost_pct"] == pytest.approx(0.208322)
+    assert costs["threshold_pct"] == pytest.approx(0.624966)
+    assert "commissioni 0,2000%" in reason
     assert "slippage misurato 0,0083%" in reason
     assert "spread misurato 0,000022%" in reason
 
@@ -453,8 +453,8 @@ def test_real_block48_report_before_after_and_survival():
     assert after["failed_by_rule"]["regime_filter"] == 23
     assert len(report["rules"]) == 6
     assert all(rule["on"] for rule in report["rules"])
-    assert report["cost"]["total_cost_pct"] == pytest.approx(0.308322)
-    assert report["cost"]["threshold_pct"] == pytest.approx(0.924966)
+    assert report["cost"]["total_cost_pct"] == pytest.approx(0.208322)
+    assert report["cost"]["threshold_pct"] == pytest.approx(0.624966)
     assert report["period"]
     survival = report["survival"]
     assert survival["measured"] is True
@@ -491,7 +491,7 @@ def test_agent_proposal_blocked_names_rule_and_persists(tmp_path):
     assert proposal.status == "blocked_risk"
     assert proposal.blocked_rule == "cost_filter"
     assert "non entro: costo troppo alto" in proposal.reason
-    assert "0,1100%" in proposal.reason and "0,9250%" in proposal.reason
+    assert "0,1100%" in proposal.reason and "0,6250%" in proposal.reason
     assert any(f["name"] == "antiloss_cost_filter" and not f["ok"] for f in proposal.filters)
     log = agent_mod.ProposalLog(db)
     try:
@@ -793,13 +793,18 @@ def test_measure_build_report_non_misurato_when_sources_missing(tmp_path):
 
 def test_site_block48_section_shows_table_and_non_misurato_when_missing(tmp_path, monkeypatch):
     section = site_generator.render_block48_section()
-    assert "Motore anti-perdita (Block 48)" in section
+    assert "Motore anti-perdita (Block 48-49)" in section
+    assert "Orizzonte predefinito agente: 1h" in section
+    assert "Motore per mercato e orizzonte" in section
     assert "Prima (nessuna regola)" in section
     assert "Dopo (sei regole)" in section
-    assert "42" in section
-    assert "7,14%" in section
-    assert "non misurato (0 operazioni)" in section
-    assert "0,9250" in section or "0,9250%" in section or "0,93%" in section
+    assert "57" in section
+    assert "43,86%" in section
+    assert "1,2228%" in section
+    assert "Costo massimo perche almeno un orizzonte passi" in section
+    assert "1,1871%" in section
+    assert "Non misurato (0 operazioni eseguite" in section
+    assert "fonte ufficiale Coinbase" in section
     assert "Simulazione di sopravvivenza" in section
     monkeypatch.setattr(site_generator, "ROOT", tmp_path)
     missing = site_generator.render_block48_section()

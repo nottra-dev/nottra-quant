@@ -1114,37 +1114,123 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
         + "</tbody></table></div>"
         + f"<script>{SORT_SCRIPT}</script>"
     )
-    body.append(render_block48_section())
+    body.append(render_block49_section())
     return _page("Risultati", "".join(body))
 
 
 def render_block48_section() -> str:
-    """Block 48: before/after table and six rules from the real report."""
-    report_path = ROOT / "reports" / "block48.json"
+    """Backward-compatible name: now renders the Block 49 report."""
+    return render_block49_section()
+
+
+def render_block49_section() -> str:
+    """Block 49: official fees, horizon table, default horizon and before/after."""
+    report_path = ROOT / "reports" / "block49.json"
     if not report_path.exists():
-        return '<section><h2>Motore anti-perdita (Block 48)</h2><p>non misurato: report block48.json assente</p></section>'
+        return '<section><h2>Motore anti-perdita (Block 48-49)</h2><p>non misurato: report block49.json assente</p></section>'
     try:
         report = json.loads(report_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return '<section><h2>Motore anti-perdita (Block 48)</h2><p>non misurato: report block48.json illeggibile</p></section>'
+        return '<section><h2>Motore anti-perdita (Block 48-49)</h2><p>non misurato: report block49.json illeggibile</p></section>'
     if not report.get("measured"):
         reason = html.escape(str(report.get("reason") or "dati assenti"))
-        return f'<section><h2>Motore anti-perdita (Block 48)</h2><p>non misurato: {reason}</p></section>'
-    before = report["before"]
-    after = report["after"]
-    def exact_pct(value: Any) -> str:
-        return f"{float(value):.4f}".replace(".", ",") + "%"
+        return f'<section><h2>Motore anti-perdita (Block 48-49)</h2><p>non misurato: {reason}</p></section>'
 
-    rows = [
-        ("Operazioni", str(before["operations"]), str(after["operations"])),
-        ("Vincenti", str(before["win_rate_text"]).replace(".", ","), str(after["win_rate_text"])),
-        ("Calo massimo", exact_pct(before["max_drawdown_pct"]), exact_pct(after["max_drawdown_pct"])),
-        ("Rendimento", exact_pct(before["return_pct"]), exact_pct(after["return_pct"])),
-    ]
-    table = "".join(
-        f"<tr><td>{html.escape(a)}</td><td class='n'>{html.escape(b)}</td><td class='n'>{html.escape(c)}</td></tr>"
-        for a, b, c in rows
+    def exact_pct(value: Any, signed: bool = False) -> str:
+        if value is None:
+            return "non misurato"
+        sign = "+" if signed and float(value) > 0 else ""
+        return f"{sign}{float(value):.4f}".replace(".", ",") + "%"
+
+    fees = report.get("fees") or {}
+    fee_rows = "".join(
+        f"<tr><td>{html.escape(str(item.get('label')))}</td>"
+        f"<td class='n'>{_fmt_num(item.get('maker_pct'))}%</td>"
+        f"<td class='n'>{_fmt_num(item.get('taker_pct'))}%</td>"
+        f"<td class='n'>{_fmt_num(item.get('roundtrip_taker_pct'))}%</td>"
+        f"<td><a href=\"{html.escape(str(item.get('source_url')))}\" rel=\"noopener\" target=\"_blank\">"
+        "fonte ufficiale Coinbase</a></td></tr>"
+        for item in fees.get("markets", [])
     )
+    fee_table = (
+        '<h3>Fee ufficiali per mercato (Coinbase Advanced, livello base)</h3>'
+        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Mercato</th>'
+        '<th>Maker</th><th>Taker</th><th>Andata/ritorno taker</th><th>Fonte</th></tr></thead><tbody>'
+        + fee_rows + "</tbody></table></div>"
+        f'<p class="muted">Fonte: <a href="{html.escape(str(fees.get("source_blog_url")))}" target="_blank" rel="noopener">'
+        f'Coinbase Advanced, 16 settembre 2026</a>; definizioni: '
+        f'<a href="{html.escape(str(fees.get("source_help_url")))}" target="_blank" rel="noopener">Coinbase Help</a>. '
+        f'{html.escape(str(fees.get("note") or ""))}</p>'
+    )
+
+    horizon_rows = "".join(
+        f"<tr><td>{html.escape(str(row.get('market')))}</td>"
+        f"<td>{html.escape(str(row.get('horizon_label')))}</td>"
+        f"<td class='n'>{exact_pct(row.get('atr_mean_pct'))}</td>"
+        f"<td class='n'>{exact_pct(row.get('total_cost_pct'))}</td>"
+        f"<td class='n'>{exact_pct(row.get('threshold_pct'))}</td>"
+        f"<td>{'si' if row.get('passes_filter_mean') else 'no'}</td>"
+        f"<td class='n'>{html.escape(str(row.get('operations')))}</td>"
+        f"<td class='n'>{html.escape(str(row.get('win_rate_text')))}</td>"
+        f"<td class='n'>{exact_pct(row.get('max_drawdown_pct'))}</td>"
+        f"<td class='n'>{exact_pct(row.get('return_pct'), True)}</td></tr>"
+        for row in report.get("final_table", [])
+    )
+    horizon_table = (
+        '<h3>Motore per mercato e orizzonte (solo operazioni eseguite davvero)</h3>'
+        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Mercato</th>'
+        '<th>Orizzonte</th><th>ATR% medio</th><th>Costo totale</th><th>Soglia 3x</th>'
+        '<th>Passa filtro (media)</th><th>Operazioni</th><th>Vincenti</th>'
+        '<th>Calo massimo</th><th>Rendimento</th></tr></thead><tbody>'
+        + horizon_rows + "</tbody></table></div>"
+    )
+    non_measured = report.get("non_measured") or []
+    if non_measured:
+        names = ", ".join(
+            f"{item.get('market')} {item.get('horizon_label')}" for item in non_measured
+        )
+        horizon_table += (
+            f'<p class="muted">Non misurato (0 operazioni eseguite, niente numeri inventati): '
+            f'{html.escape(names)}.</p>'
+        )
+
+    max_cost = report.get("max_cost") or {}
+    max_cost_html = (
+        '<p><strong>Costo massimo perche almeno un orizzonte passi il filtro:</strong> '
+        f"totale {exact_pct(max_cost.get('max_total_cost_pct'))} "
+        f"(ATR% medio {exact_pct(max_cost.get('best_atr_mean_pct'))} / 3, orizzonte "
+        f"{html.escape(str(max_cost.get('best_horizon') or ''))}); commissione andata/ritorno "
+        f"massima {exact_pct(max_cost.get('max_commission_roundtrip_pct'))}; per lato massimo "
+        f"{exact_pct(max_cost.get('max_fee_per_side_pct'))}.</p>"
+    )
+    chosen = report.get("chosen") or {}
+    default_html = (
+        '<div class="state"><strong>Orizzonte predefinito agente: '
+        f"{html.escape(str(report.get('default_horizon') or 'nessuno'))}</strong> - "
+        f"{html.escape(str(report.get('default_horizon_reason') or 'non misurato'))}</div>"
+    )
+
+    before = chosen.get("before") or {}
+    after = chosen.get("after") or {}
+    ba_rows = [
+        ("Operazioni", str(before.get("operations")), str(after.get("operations"))),
+        ("Vincenti", str(before.get("win_rate_text")), str(after.get("win_rate_text"))),
+        ("Calo massimo", exact_pct(before.get("max_drawdown_pct")), exact_pct(after.get("max_drawdown_pct"))),
+        ("Rendimento", exact_pct(before.get("return_pct"), True), exact_pct(after.get("return_pct"), True)),
+    ]
+    ba_table = "".join(
+        f"<tr><td>{html.escape(a)}</td><td class='n'>{html.escape(b)}</td><td class='n'>{html.escape(c)}</td></tr>"
+        for a, b, c in ba_rows
+    )
+    chosen_html = (
+        f'<h3>Prima / dopo sull\'orizzonte scelto ({html.escape(str(chosen.get("horizon") or ""))}, '
+        f'{html.escape(str(chosen.get("market_label") or ""))}, stessi 1000 USD e stessi dati reali)</h3>'
+        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Misura</th>'
+        '<th>Prima (nessuna regola)</th><th>Dopo (sei regole)</th></tr></thead><tbody>'
+        + ba_table + "</tbody></table></div>"
+        f'<p class="muted">{html.escape(str(report.get("strategy") or ""))}</p>'
+    )
+
     rules = "".join(
         f"<tr><td>{html.escape(str(r.get('label')))}</td><td>{'attiva' if r.get('on') else 'SPENTA'}</td>"
         f"<td>{html.escape(str(r.get('value')))}</td></tr>"
@@ -1158,23 +1244,20 @@ def render_block48_section() -> str:
             f"conto finale peggiore {_fmt_num(surv.get('worst_final_equity'))} USD, "
             f"mediano {_fmt_num(surv.get('median_final_equity'))} USD, "
             f"ingressi eseguiti {html.escape(str(surv.get('executed_trades_total')))}."
+            f" {html.escape(str(surv.get('source') or surv.get('note') or ''))}"
         )
     else:
         survival = "non misurato: " + html.escape(str(surv.get("reason") or surv.get("status") or "dati assenti"))
-    latest = report.get("latest_block") or {}
     return (
-        '<section><h2>Motore anti-perdita (Block 48): prima e dopo sugli stessi dati</h2>'
-        '<p class="lead">Stessi 42 trade reali (10-12 dicembre 2026), stesse candele 1m. '
-        'Nessun numero stimato: il dopo con le sei regole non apre nessuna delle 42 operazioni perche il costo totale e troppo alto rispetto al movimento atteso.</p>'
-        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Misura</th>'
-        '<th>Prima (nessuna regola)</th><th>Dopo (sei regole)</th></tr></thead><tbody>'
-        + table + "</tbody></table></div>"
-        f'<p class="muted">Ultima decisione registrata: {html.escape(str(latest.get("reason") or "non disponibile"))} '
-        f'(regola: {html.escape(str(latest.get("rule_label") or "nessuna"))}).</p>'
-        '<h3>Le sei regole e il valore scelto</h3>'
+        '<section><h2>Motore anti-perdita (Block 48-49): costo vero, orizzonti e prima/dopo</h2>'
+        '<p class="lead">Fee ufficiali Coinbase per mercato, misura su candele reali BTC/USD '
+        '15m/1h/4h/1d, solo righe con operazioni eseguite davvero. I numeri nuovi sostituiscono '
+        'il dopo a 0 operazioni del Block 48.</p>'
+        + default_html + fee_table + horizon_table + max_cost_html + chosen_html
+        + '<h3>Le sei regole e il valore scelto</h3>'
         '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Regola</th><th>Stato</th><th>Valore</th>'
         "</tr></thead><tbody>" + rules + "</tbody></table></div>"
-        f'<p><strong>Simulazione di sopravvivenza</strong> (10.000 conti, stesse regole): {survival}</p>'
+        f'<p><strong>Simulazione di sopravvivenza</strong> (10.000 conti, stesse regole, orizzonte scelto): {survival}</p>'
         "</section>"
     )
 

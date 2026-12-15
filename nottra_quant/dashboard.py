@@ -89,7 +89,8 @@ PAPER_CONFIG = ROOT / "configs" / "paper.json"
 PROTECTION_CONFIG = ROOT / "configs" / "protection.json"
 ANTILOSS_CONFIG = ROOT / "configs" / "antiloss.json"
 ANTILOSS_STATE = ROOT / "paper" / "antiloss_state.json"
-ANTILOSS_REPORT = ROOT / "reports" / "block48.json"
+ANTILOSS_REPORT = ROOT / "reports" / "block49.json"
+ANTILOSS_REPORT_FALLBACK = ROOT / "reports" / "block48.json"
 DATA_DIR = ROOT / "user_data" / "data" / "coinbase"
 
 COINBASE_URL = "https://api.exchange.coinbase.com/products/{pair}/ticker"
@@ -1285,7 +1286,12 @@ def antiloss_payload(
         return {"available": False, "reason": f"config antiloss illeggibile: {exc.__class__.__name__}"}
     state = antiloss.load_state(state_path if state_path is not None else ANTILOSS_STATE)
     payload = antiloss.status_payload(cfg, state)
-    report_file = Path(report_path) if report_path is not None else ANTILOSS_REPORT
+    if report_path is not None:
+        report_file = Path(report_path)
+    elif ANTILOSS_REPORT.exists():
+        report_file = ANTILOSS_REPORT
+    else:
+        report_file = ANTILOSS_REPORT_FALLBACK
     report: dict[str, Any] = {}
     if report_file.exists():
         try:
@@ -1294,6 +1300,8 @@ def antiloss_payload(
                 report = loaded
         except (OSError, ValueError):
             report = {}
+    is_block49 = report.get("block") == 49 and isinstance(report.get("chosen"), dict)
+    chosen = report.get("chosen") if is_block49 else None
     if not payload["state"].get("last_decision") and report.get("latest_block"):
         block = report["latest_block"]
         payload["state"]["last_decision"] = {
@@ -1304,11 +1312,23 @@ def antiloss_payload(
     payload["regime"] = antiloss.current_regime_now(cfg)
     payload["report"] = {
         "generated_at": report.get("generated_at"),
-        "before": report.get("before"),
-        "after": report.get("after"),
+        "before": (chosen or {}).get("before") if is_block49 else report.get("before"),
+        "after": (chosen or {}).get("after") if is_block49 else report.get("after"),
         "survival": report.get("survival"),
         "sources": report.get("sources"),
-        "cost": report.get("cost"),
+        "cost": report.get("cost") or ({
+            "total_cost_pct": ((chosen or {}).get("total_cost_pct")),
+            "threshold_pct": ((chosen or {}).get("threshold_pct")),
+            "multiple": 3.0,
+        } if is_block49 else None),
+        "fees": report.get("fees"),
+        "horizons": report.get("final_table"),
+        "non_measured": report.get("non_measured"),
+        "max_cost": report.get("max_cost"),
+        "chosen": chosen,
+        "default_horizon": report.get("default_horizon"),
+        "default_horizon_reason": report.get("default_horizon_reason"),
+        "chosen_market_label": report.get("chosen_market_label"),
         "measured": report.get("measured", False),
         "report_path": str(report_file),
     }
@@ -1397,8 +1417,8 @@ PAGE = """<!doctype html>
     <div id="protection-switches" class="muted"></div>
   </section>
 <section id="antiloss">
-    <h2>Motore anti-perdita (Block 48)</h2>
-    <p class="lead">Sei regole misurate sui dati reali. Ogni regola ha il suo interruttore e il valore attuale. Ogni ingresso rifiutato dice quale regola lo ha fermato. Lo stop di portafoglio riparte solo con un comando esplicito (<code>nottra-quant risk-resume</code>) o dopo la finestra scelta.</p>
+    <h2>Motore anti-perdita (Block 48-49)</h2>
+    <p class="lead">Sei regole misurate sui dati reali, fee ufficiali per mercato, orizzonti 15m/1h/4h/1d e prima/dopo sull'orizzonte scelto. Ogni regola ha il suo interruttore e il valore attuale. Ogni ingresso rifiutato dice quale regola lo ha fermato. Lo stop di portafoglio riparte solo con un comando esplicito (<code>nottra-quant risk-resume</code>) o dopo la finestra scelta.</p>
     <div id="antiloss-host" role="status" aria-live="polite">caricamento regole anti-perdita...</div>
     <div style="margin-top:8px"><button onclick="act('risk-resume')">Riprendi stop (comando esplicito risk-resume)</button></div>
   </section>
@@ -3255,7 +3275,24 @@ async function loadAntiLoss() {
     const before = rep.before || null;
     const after = rep.after || null;
     const surv = rep.survival || {};
+    const chosen = rep.chosen || null;
+    const fees = rep.fees || null;
+    const horizons = rep.horizons || [];
+    const nonMeasured = rep.non_measured || [];
+    const maxCost = rep.max_cost || null;
     let html = "";
+    if (rep.default_horizon || d.default_horizon) {
+      html += "<div class='al-box ok'><strong>Orizzonte predefinito agente: " + esc(rep.default_horizon || d.default_horizon) + "</strong> - " + esc(rep.default_horizon_reason || d.default_horizon_reason || "non misurato") +
+        (chosen ? "<br><span class='muted'>Mercato fee: " + esc(chosen.market_label || "") + ", " + esc(num(chosen.fee_taker_pct, 2)) + "% taker per lato = " + esc(num(chosen.fee_roundtrip_pct, 2)) + "% andata/ritorno; ATR medio " + esc(num(chosen.atr_mean_pct, 4)) + "%, costo totale " + esc(num(chosen.total_cost_pct, 4)) + "%, soglia 3x " + esc(num(chosen.threshold_pct, 4)) + "%.</span>" : "") + "</div>";
+    }
+    if (fees && fees.markets && fees.markets.length) {
+      html += "<h3 style='margin:12px 0 4px;font-size:15px'>Fee ufficiali per mercato (Coinbase Advanced, livello base; lette " + esc(fees.read_at || "") + ")</h3>" +
+        "<table><thead><tr><th>Mercato</th><th>Maker</th><th>Taker</th><th>Andata/ritorno taker</th><th>Fonte ufficiale</th></tr></thead><tbody>" +
+        fees.markets.map(function (f) {
+          return "<tr><td>" + esc(f.label) + "</td><td>" + esc(num(f.maker_pct, 2)) + "%</td><td>" + esc(num(f.taker_pct, 2)) + "%</td><td>" + esc(num(f.roundtrip_taker_pct, 2)) + "%</td><td><a target='_blank' rel='noopener' href='" + esc(f.source_url) + "'>fonte ufficiale Coinbase</a></td></tr>";
+        }).join("") + "</tbody></table>" +
+        "<p class='muted'>" + esc(fees.note || "") + "</p>";
+    }
     html += "<div class='al-box " + (reg.blocked ? "bad" : "ok") + "'><strong>Regime ora: " + esc(reg.label || "non misurato") + "</strong> - " + esc(reg.decision || "non misurato") +
       "<br><span class='muted'>ADX " + num(reg.adx) + " (soglia " + num((reg.thresholds || {}).adx_min) + ") · range " + num(reg.range_pct, 4) + "% (soglia " + num((reg.thresholds || {}).range_min_pct, 4) + "%) · ATR " + num(reg.atr_pct, 4) + "%. Chi decide: " + esc(reg.decider || NA) + ". Candela " + esc(reg.candle || NA) + " · fonte " + esc(reg.source || NA) + "</span></div>";
     html += "<div class='al-box " + (last.allowed ? "ok" : "bad") + "'><strong>Ultima decisione: " + (last.allowed ? "INGRESSO PERMESSO" : "NON ENTRO") + "</strong><br>" + esc(last.reason || "nessuna decisione registrata") +
@@ -3265,8 +3302,20 @@ async function loadAntiLoss() {
     html += "<table><thead><tr><th>Regola</th><th>Interruttore</th><th>Valore attuale</th><th>Perche</th></tr></thead><tbody>" + (d.rules || []).map(function (r) {
       return "<tr><td>" + esc(r.label) + "</td><td>" + (r.on ? "attiva" : "<strong>SPENTA</strong>") + " <button data-antiloss='" + esc(r.name) + "' data-on='" + (!r.on) + "'>" + (r.on ? "spegni" : "accendi") + "</button></td><td>" + esc(r.value) + "</td><td class='muted'>" + esc(r.why) + "</td></tr>";
     }).join("") + "</tbody></table>";
+    if (horizons && horizons.length) {
+      html += "<h3 style='margin:12px 0 4px;font-size:15px'>Motore per mercato e orizzonte (solo operazioni eseguite davvero, BTC/USD 365 giorni reali)</h3>" +
+        "<table><thead><tr><th>Mercato</th><th>Orizzonte</th><th>ATR% medio</th><th>Costo totale</th><th>Passa filtro</th><th>Operazioni</th><th>Vincenti</th><th>Calo massimo</th><th>Rendimento</th></tr></thead><tbody>" +
+        horizons.map(function (h) {
+          return "<tr><td>" + esc(h.market) + "</td><td>" + esc(h.horizon_label || h.horizon) + "</td><td>" + esc(num(h.atr_mean_pct, 4)) + "%</td><td>" + esc(num(h.total_cost_pct, 4)) + "%</td><td>" + (h.passes_filter_mean ? "si" : "no") + "</td><td>" + esc(h.operations) + "</td><td>" + esc(h.win_rate_text || "non misurato") + "</td><td>" + esc(_alPct(h.max_drawdown_pct)) + "</td><td>" + esc(_alPct(h.return_pct)) + "</td></tr>";
+        }).join("") + "</tbody></table>" +
+        (nonMeasured.length ? "<p class='muted'>Non misurato (0 operazioni, niente numeri inventati): " + nonMeasured.map(function (x) { return esc(x.market + " " + (x.horizon_label || x.horizon)); }).join(", ") + ".</p>" : "");
+    }
+    if (maxCost) {
+      html += "<div class='al-box'><strong>Costo massimo perche almeno un orizzonte passi il filtro:</strong> totale " + esc(num(maxCost.max_total_cost_pct, 4)) + "% (ATR medio " + esc(num(maxCost.best_atr_mean_pct, 4)) + "% / 3, orizzonte " + esc(maxCost.best_horizon || "") + "); commissione andata/ritorno massima " + esc(num(maxCost.max_commission_roundtrip_pct, 4)) + "%; per lato massimo " + esc(num(maxCost.max_fee_per_side_pct, 4)) + "%." +
+        (maxCost.for_default_horizon ? "<br><span class='muted'>Per l'orizzonte scelto " + esc(maxCost.for_default_horizon.horizon) + ": costo totale massimo " + esc(num(maxCost.for_default_horizon.max_total_cost_pct, 4)) + "%, per lato massimo " + esc(num(maxCost.for_default_horizon.max_fee_per_side_pct, 4)) + "%.</span>" : "") + "</div>";
+    }
     if (before && after) {
-      html += "<h3 style='margin:12px 0 4px;font-size:15px'>Prima / dopo sullo stesso periodo e sugli stessi dati (42 trade reali, 10-12 dicembre 2026)</h3>" +
+      html += "<h3 style='margin:12px 0 4px;font-size:15px'>Prima / dopo sull'orizzonte scelto (" + esc((chosen && chosen.horizon) || rep.default_horizon || "") + ", BTC/USD, stessi 1000 USD, stessi dati reali)</h3>" +
         "<table><thead><tr><th>Misura</th><th>Prima (nessuna regola)</th><th>Dopo (sei regole)</th></tr></thead><tbody>" +
         "<tr><td>Operazioni</td><td>" + esc(before.operations) + "</td><td>" + esc(after.operations) + "</td></tr>" +
         "<tr><td>Vincenti</td><td>" + esc(String(before.win_rate_text || "non misurato").replace(".", ",")) + "</td><td>" + esc(after.win_rate_text || "non misurato") + "</td></tr>" +
@@ -3274,12 +3323,12 @@ async function loadAntiLoss() {
         "<tr><td>Rendimento</td><td>" + esc(_alPct(before.return_pct)) + "</td><td>" + esc(_alPct(after.return_pct)) + "</td></tr>" +
         "</tbody></table>";
     } else {
-      html += "<p class='muted'>Prima/dopo: non misurato (report Block 48 assente)</p>";
+      html += "<p class='muted'>Prima/dopo: non misurato (report Block 48/49 assente)</p>";
     }
     if (surv && surv.measured && surv.enabled !== false) {
-      html += "<div class='al-box'><strong>Simulazione di sopravvivenza (10.000 conti, stesse regole):</strong> probabilita di finire sotto il limite " + esc(_alPct(surv.probability_below_limit_pct)) +
+      html += "<div class='al-box'><strong>Simulazione di sopravvivenza (10.000 conti, stesse regole, orizzonte scelto):</strong> probabilita di finire sotto il limite " + esc(_alPct(surv.probability_below_limit_pct)) +
         "; serie di perdite peggiore " + esc(surv.worst_losing_streak) + "; conto finale peggiore " + esc(num(surv.worst_final_equity)) + " USD; mediano " + esc(num(surv.median_final_equity)) + " USD; ingressi eseguiti " + esc(surv.executed_trades_total) +
-        "<br><span class='muted'>" + esc(surv.note || "") + "</span></div>";
+        "<br><span class='muted'>" + esc(surv.source || surv.note || "") + "</span></div>";
     } else {
       html += "<p class='muted'>Simulazione di sopravvivenza: " + esc((surv && (surv.reason || surv.status)) || "non misurato") + "</p>";
     }

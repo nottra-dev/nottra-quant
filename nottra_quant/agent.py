@@ -1695,7 +1695,11 @@ def propose_from_scanner(
 
                         import pandas as _pd
 
-                        candle_path = _P(antiloss.CANDLES_1M)
+                        candle_path = _P(
+                            antiloss.CANDLES_BY_TIMEFRAME.get(
+                                al_cfg.default_horizon, antiloss.CANDLES_1M
+                            )
+                        )
                         if pair == "BTC/USDT" and candle_path.exists():
                             frame_now = _pd.read_feather(candle_path)
                             al_feats = antiloss.regime_features(frame_now, al_cfg)
