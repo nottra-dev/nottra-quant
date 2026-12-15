@@ -96,7 +96,7 @@ SITE_ONLY_CSS += """
 .audit-score.s5{color:var(--pos)}
 .audit-score.s4{color:var(--warn)}
 .audit-score.s3,.audit-score.s2,.audit-score.s1{color:var(--neg)}
-@media(max-width:640px){.audit-table{font-size:var(--t1)}.audit-table .audit-proof{max-width:none}}
+@media(max-width:640px){.audit-table{font-size:var(--t1);table-layout:fixed;width:100%}.audit-table th,.audit-table td{white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding:4px}.audit-table th:nth-child(1){width:30%}.audit-table th:nth-child(2){width:22%}.audit-table .audit-proof{max-width:none;width:auto}.audit-summary{grid-template-columns:minmax(0,1fr)}}
 """
 
 DASHBOARD_ONLY_CSS = """

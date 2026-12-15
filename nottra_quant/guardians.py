@@ -72,10 +72,23 @@ SCHEDULED_TASKS = (
 )
 
 
+EXPLANATIONS = {
+    DAILY_TASK: "Controlla che il compito giornaliero abbia girato e scritto il punto forward di oggi.",
+    WEEKLY_TASK: "Controlla che il compito della domenica abbia scritto il report settimanale.",
+    GUARDIANS_TASK: "Controlla che il compito dei guardiani stesso sia pianificato e attivo.",
+    "forward": "Controlla che il registro forward abbia il punto di oggi e nessun buco nella serie.",
+    "price": "Controlla che il prezzo live arrivi da Coinbase o Kraken e non sia inventato.",
+    "data": "Controlla che i dati giornalieri di ETF e azioni siano presenti e non vecchi.",
+    "disk": "Controlla lo spazio libero sul disco: sotto 1 GB i lavori si fermano.",
+    "clock": "Confronta l'orologio del PC con l'ora esterna: oltre 120 secondi e' un guasto.",
+}
+
+
 def _row(cid: str, name: str, status: str, proof: str, code: str = "",
          fix: str = "") -> dict[str, Any]:
     return {"id": cid, "name": name, "status": status, "proof": proof,
-            "code": code, "fix": fix if status != "ok" else ""}
+            "code": code, "fix": fix if status != "ok" else "",
+            "explanation": EXPLANATIONS.get(cid, "Controllo automatico del sistema.")}
 
 
 _DATE_MS = re.compile(r"^/Date\((-?\d+)\)/$")
@@ -558,6 +571,8 @@ def render_guardians_text(payload: dict[str, Any]) -> str:
     for row in payload.get("checks") or []:
         lines.append(f"[{_LABEL.get(row['status'], row['status'])}] "
                      f"{row['name']}: {row['proof']}")
+        if row.get("explanation"):
+            lines.append(f"       spiegazione: {row['explanation']}")
         if row.get("fix"):
             lines.append(f"       -> da fare: {row['fix']}")
     for sent in payload.get("alerts") or []:

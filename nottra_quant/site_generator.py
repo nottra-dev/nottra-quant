@@ -541,6 +541,12 @@ def render_come_funziona() -> str:
 <p><strong>Cosa è:</strong> tre righe costruite dai numeri della tabella.</p>
 <p><strong>Come si calcola:</strong> trend e giorni, forza a 3 mesi, volatilità con banda bassa, normale o alta.</p>
 <p><strong>Quando sbaglia:</strong> il motivo descrive il passato. Non è una promessa.</p>
+
+<h2>Cosa succede se un dato manca o e' vecchio</h2>
+<p><strong>File mancante:</strong> la pagina lo dice con «DATO NON AGGIORNATO» e non mostra numeri inventati.</p>
+<p><strong>File corrotto o riga illeggibile:</strong> la riga viene saltata e il problema viene dichiarato; il resto resta leggibile.</p>
+<p><strong>Dato vecchio oltre 24 ore:</strong> i livelli di ingresso vengono nascosti e la pagina scrive l'eta' del dato.</p>
+<p><strong>Telefono stretto (390 px):</strong> le tabelle scorrono dentro il loro riquadro, il testo va a capo e niente viene tagliato.</p>
 """
     return _page("Come funziona", body)
 
@@ -1124,6 +1130,7 @@ def render_qualita() -> str:
         '<div class="audit-summary">'
         f'<div class="card"><div class="label">Funzioni elencate</div><div class="value">{audit["count"]}</div></div>'
         f'<div class="card"><div class="label">Tutti e quattro i criteri a 5</div><div class="value">{len(audit["all_five"])}</div></div>'
+        f'<div class="card"><div class="label">Voci sotto 4 su almeno un criterio</div><div class="value">{len(audit.get("below_four") or [])}</div></div>'
         f'<div class="card"><div class="label">Media totale (massimo 20)</div><div class="value">{audit["mean_total"]}</div></div>'
         '</div>'
     )
@@ -1132,6 +1139,23 @@ def render_qualita() -> str:
         f"{html.escape(row['what'])}</li>"
         for row in audit["worst"][:5]
     )
+    below = audit.get("below_four") or []
+    if below:
+        below_html = (
+            "<h3>Cosa resta sotto 4 e perché</h3><ul>"
+            + "".join(
+                f"<li><strong>{html.escape(row['name'])}</strong>: "
+                f"{html.escape(row.get('below_reason') or row.get('fix') or 'manca una prova completa.')}</li>"
+                for row in below
+            )
+            + "</ul>"
+        )
+    else:
+        below_html = (
+            "<h3>Cosa resta sotto 4 e perché</h3>"
+            "<p>Nessuna funzione resta sotto 4 su almeno un criterio: tutte le righe hanno A, B, C e D almeno 4. "
+            "Le prove sono nella tabella qui sotto e in <code>reports/audit-block46.md</code>.</p>"
+        )
     sections = []
     for area, rows in audit["by_area"].items():
         body = []
@@ -1165,6 +1189,7 @@ def render_qualita() -> str:
         "<li><strong>C</strong> — ha un test che la rompe apposta, con il risultato in numeri.</li>"
         "<li><strong>D</strong> — si spiega da sola, in italiano semplice.</li></ul>"
         f"<h3>Le voci più deboli</h3><ul>{weakest}</ul>"
+        + below_html
         + "".join(sections)
         + '<p class="muted">La stessa tabella è nel repository: <code>reports/audit-block46.md</code>. '
         "La generano <code>nottra_quant/quality_audit.py</code> e i test del Blocco 46.</p>"

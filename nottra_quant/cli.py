@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -21,6 +22,7 @@ from .costs import FEE_RATE, PAIRS, SLIPPAGE_PCT, START_BALANCE, TIMEFRAME
 from .data import check_integrity, load_cached_ohlcv, update_cache
 from .lab_runner import LAB_JSON, LAB_MD, run_lab
 from .paper import PaperBroker
+from .runlock import LockBusy, exclusive_run
 from .signals import TREND_DEFAULTS, trend_entry, trend_exit
 from .walkforward import (
     DATA_DIR,
@@ -33,6 +35,43 @@ from .walkforward import (
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORTS = ROOT / "reports"
+
+
+def _declare_source(text: str) -> None:
+    """Write the data source on screen; stderr keeps --json output clean."""
+    print(f"Fonte: {text}", file=sys.stderr)
+
+
+def _describe_error(exc: BaseException) -> str:
+    """Plain Italian message for the ugly cases a CLI can meet."""
+    detail = str(exc) or exc.__class__.__name__
+    if isinstance(exc, FileNotFoundError):
+        return f"FILE NON TROVATO: {detail}"
+    if isinstance(exc, PermissionError):
+        return f"CARTELLA IN SOLA LETTURA O PERMESSO NEGATO: {detail}"
+    if isinstance(exc, sqlite3.OperationalError) and any(
+        word in str(exc).lower()
+        for word in ("readonly", "unable to open", "attempt to write")
+    ):
+        return f"CARTELLA IN SOLA LETTURA O PERMESSO NEGATO: {detail}"
+    if isinstance(exc, sqlite3.DatabaseError):
+        return f"FILE SQLITE DANNEGGIATO O NON VALIDO: {detail}"
+    if isinstance(exc, (ValueError, KeyError, TypeError)):
+        return f"DATI NON VALIDI O FILE CORROTTO: {detail}"
+    if isinstance(exc, OSError):
+        return f"ERRORE DI FILE: {detail}"
+    return f"ERRORE: {exc.__class__.__name__}: {detail}"
+
+
+def _fail(message: str, code: int = 1) -> None:
+    """Stop with a numeric exit code and one readable line on stderr."""
+    print(f"ERRORE: {message}", file=sys.stderr)
+    raise SystemExit(code)
+
+
+def _write_text_checked(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
 
 
 def download_data(start: str, end: str) -> None:
@@ -49,28 +88,65 @@ def download_data(start: str, end: str) -> None:
 
 
 def audit_data() -> dict[str, Any]:
+    if not DATA_DIR.exists():
+        raise FileNotFoundError(f"cartella dati non trovata: {DATA_DIR}")
     files = sorted(DATA_DIR.glob("*.feather"))
+    if not files:
+        raise FileNotFoundError(f"nessun file .feather in {DATA_DIR}; esegui prima nottra-quant data")
     reports = []
     for path in files:
-        pair, timeframe = path.stem.rsplit("-", 1)
+        parts = path.stem.rsplit("-", 1)
+        pair, timeframe = (parts[0], parts[1]) if len(parts) == 2 else (path.stem, "?")
         pair = pair.replace("_", "/")
-        df = load_cached_ohlcv(path)
-        report = check_integrity(df, timeframe, source=str(path.name), pair=pair)
-        reports.append(report.as_dict())
+        try:
+            df = load_cached_ohlcv(path)
+            report = check_integrity(df, timeframe, source=str(path.name), pair=pair)
+            reports.append(report.as_dict())
+        except Exception as exc:  # noqa: BLE001 - declared as unreadable, never hidden
+            reports.append({
+                "source": path.name,
+                "pair": pair,
+                "timeframe": timeframe,
+                "candles": 0,
+                "first": None,
+                "last": None,
+                "ok": False,
+                "issues": [{
+                    "kind": "unreadable",
+                    "detail": f"file corrotto o illeggibile ({exc.__class__.__name__})",
+                }],
+            })
     ok = all(r["ok"] for r in reports) and bool(reports)
     payload = {"ok": ok, "files": reports}
-    REPORTS.mkdir(parents=True, exist_ok=True)
-    (REPORTS / "data_integrity.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    for report in reports:
-        status = "ok" if report["ok"] else f"{len(report['issues'])} issues"
-        print(
-            f"{report['pair']} {report['timeframe']}: {report['candles']} candles, "
-            f"{report['first']} to {report['last']}, {status}"
-        )
+    _write_text_checked(REPORTS / "data_integrity.json", json.dumps(payload, indent=2))
     return payload
 
 
+def audit_cmd(args: argparse.Namespace) -> None:
+    _declare_source(f"{DATA_DIR} (candele locali; controllo buchi, duplicati e valori non validi)")
+    try:
+        with exclusive_run("audit"):
+            payload = audit_data()
+    except LockBusy as exc:
+        _fail(str(exc), 1)
+    except Exception as exc:  # noqa: BLE001 - one readable line, numeric exit
+        _fail(_describe_error(exc), 1)
+    for report in payload["files"]:
+        status = "ok" if report["ok"] else f"{len(report['issues'])} problemi"
+        print(
+            f"{report['pair']} {report['timeframe']}: {report['candles']} candele, "
+            f"{report['first']} -> {report['last']}, {status}"
+        )
+        for issue in report.get("issues") or []:
+            detail = issue.get("detail") or issue.get("message") or str(issue)
+            print(f"  problema: {detail}")
+    print(f"report: {REPORTS / 'data_integrity.json'}")
+    if not payload["ok"]:
+        _fail("controllo cache: trovati problemi nei file candele (vedi reports/data_integrity.json)", 1)
+
+
 def walkforward(args: argparse.Namespace) -> None:
+    _declare_source("candele pubbliche Coinbase nella cache locale; risultati in reports/walkforward.json")
     strategies = [name.strip() for name in args.strategies.split(",")] if args.strategies else None
     result = run_walkforward(
         datetime.fromisoformat(args.start),
@@ -93,6 +169,7 @@ def walkforward(args: argparse.Namespace) -> None:
 def decisions(args: argparse.Namespace) -> None:
     from .decisions import DecisionLog
 
+    _declare_source(f"{args.db} (registro decisioni paper SQLite)")
     log = DecisionLog(args.db)
     try:
         log.attach_outcomes()
@@ -109,6 +186,7 @@ def decisions(args: argparse.Namespace) -> None:
 def learn(args: argparse.Namespace) -> None:
     from .learning import run_learning, save_learning
 
+    _declare_source("candele pubbliche nella cache locale; risultati in reports/learning.json")
     result = run_learning(
         datetime.fromisoformat(args.start),
         datetime.fromisoformat(args.end),
@@ -132,6 +210,7 @@ def learn(args: argparse.Namespace) -> None:
 def compare(args: argparse.Namespace) -> None:
     from .compare import build_comparison
 
+    _declare_source(f"risultati walk-forward reali: {args.results}")
     paths = [Path(name.strip()) for name in args.results.split(",") if name.strip()]
     path = build_comparison(paths, Path(args.out))
     print(f"comparison: {path}")
@@ -165,6 +244,7 @@ def risk(args: argparse.Namespace) -> None:
     from .dashboard import write_risk_state
     from .protection import ProtectionGuard, load_limits
 
+    _declare_source(f"{args.config} e {args.state} (stato protezione paper locale)")
     guard = ProtectionGuard(load_limits(args.config), args.state)
     status = guard.status()
     write_risk_state(guard)
@@ -194,6 +274,7 @@ def risk(args: argparse.Namespace) -> None:
 def risk_resume(args: argparse.Namespace) -> None:
     from .protection import ProtectionGuard, load_limits
 
+    _declare_source(f"{args.config} e {args.state} (stato protezione paper locale)")
     guard = ProtectionGuard(load_limits(args.config), args.state)
     message = guard.resume(datetime.now(UTC), args.note)
     print(f"risk-resume: {message}")
@@ -204,6 +285,7 @@ def paper_reset(args: argparse.Namespace) -> None:
     from .protection import ProtectionGuard, load_limits
     from .session import reset_protection_state
 
+    _declare_source(f"{args.state} e {args.config} (stato protezione paper locale)")
     state_path = Path(args.state)
     archived = reset_protection_state(state_path)
     log = DecisionLog(ROOT / "paper" / "decisions.sqlite")
@@ -237,6 +319,7 @@ def paper_reset(args: argparse.Namespace) -> None:
 def market_events_cmd(args: argparse.Namespace) -> None:
     from .events import EVENTS_JSON, EVENTS_MD, write_events
 
+    _declare_source("candele storiche reali nella cache locale; report in reports/")
     payload = write_events()
     for row in payload["events"]:
         print(
@@ -251,7 +334,14 @@ def market_events_cmd(args: argparse.Namespace) -> None:
 def market_eval_cmd(args: argparse.Namespace) -> None:
     from .market_eval import EVAL_JSON, EVAL_MD, verdict_lines, write_evaluation
 
-    payload = write_evaluation()
+    _declare_source("candele storiche e finestre walk-forward locali; risultati in reports/")
+    try:
+        with exclusive_run("market-eval"):
+            payload = write_evaluation()
+    except LockBusy as exc:
+        _fail(str(exc), 1)
+    except Exception as exc:  # noqa: BLE001 - one readable line, numeric exit
+        _fail(_describe_error(exc), 1)
     for line in verdict_lines(payload):
         print(line)
     print(f"json: {EVAL_JSON}")
@@ -261,6 +351,7 @@ def market_eval_cmd(args: argparse.Namespace) -> None:
 def trendh4_check_cmd(args: argparse.Namespace) -> None:
     from .trendh4_check import CHECK_JSON, CHECK_MD, write_check
 
+    _declare_source("candele pubbliche nella cache locale; esito in reports/block7-trendh4.json")
     payload = write_check()
     decision = payload.get("decision") or {}
     checks = decision.get("checks") or {}
@@ -285,9 +376,12 @@ def trendh4_check_cmd(args: argparse.Namespace) -> None:
 
 
 def forward_paper_cmd(args: argparse.Namespace) -> None:
-    from .forward import LOG, STATE, record_once
+    from .forward import EXPLANATION, LOG, STATE, record_once
 
-    row = record_once(Path(args.log) if args.log else LOG, Path(args.state) if args.state else STATE)
+    log_path = Path(args.log) if args.log else LOG
+    _declare_source(f"{log_path} (prezzi di chiusura reali della cache multiasset)")
+    row = record_once(log_path, Path(args.state) if args.state else STATE)
+    print(f"spiegazione: {EXPLANATION}")
     if row.get("duplicate"):
         print(f"forward date: {row['date']} gia registrato (nessun duplicato) value: {row['portfolio_value']}")
     else:
@@ -301,6 +395,7 @@ def notify_test_cmd(args: argparse.Namespace) -> None:
     from .notify import LOG as NLOG
     from .notify import send_test
 
+    _declare_source("ntfy.sh pubblico (avviso di prova); registro locale reports/notifications.jsonl")
     result = send_test(log_path=Path(args.log) if args.log else NLOG)
     print(f"notify-test: consegnato={result['delivered']} dettaglio: {result['detail']}")
     print(f"topic: {result['topic']} url: {result['url']}")
@@ -314,6 +409,7 @@ def notify_test_cmd(args: argparse.Namespace) -> None:
 def multiasset_risk_cmd(args: argparse.Namespace) -> None:
     from .multiasset_risk import RISK_JSON, RISK_MD, write_risk
 
+    _declare_source("candele giornaliere reali nella cache locale; report in reports/")
     payload = write_risk()
     btc = payload.get("btc_buy_hold") or {}
     print(f"btc_buy_hold: return {btc.get('total_return_pct')}% sharpe {btc.get('sharpe')} calmar {btc.get('calmar')}")
@@ -328,6 +424,7 @@ def multiasset_risk_cmd(args: argparse.Namespace) -> None:
 def multiasset_cmd(args: argparse.Namespace) -> None:
     from .multiasset import MULTI_JSON, MULTI_MD, write_multiasset
 
+    _declare_source("candele giornaliere reali nella cache locale; report in reports/")
     payload = write_multiasset()
     full = payload.get("full") or {}
     for label in ("multi_trend_all", "equal_weight_all", "multi_trend_crypto", "btc_buy_hold"):
@@ -341,13 +438,20 @@ def multiasset_cmd(args: argparse.Namespace) -> None:
 def block8_compare_cmd(args: argparse.Namespace) -> None:
     from .block8_compare import COMPARE_JSON, COMPARE_MD, write_comparison
 
-    payload = write_comparison()
+    _declare_source("candele pubbliche locali; confronto scritto in reports/block8-compare.json")
+    try:
+        with exclusive_run("block8-compare"):
+            payload = write_comparison()
+    except LockBusy as exc:
+        _fail(str(exc), 1)
+    except Exception as exc:  # noqa: BLE001 - one readable line, numeric exit
+        _fail(_describe_error(exc), 1)
     ref = payload.get("reference") or {}
     print(f"buy&hold in-sample: {ref.get('insample_return_pct')}%  out-of-sample: {ref.get('oos_return_pct')}%")
     for name, data in (payload.get("results") or {}).items():
         oos = data.get("out_of_sample") or {}
         ins = data.get("insample") or {}
-        print(f"{name}: in-sample {ins.get('total_return_pct')}% ({ins.get('trades')} trades) | oos {oos.get('total_return_pct')}% ({oos.get('trades')} trades) | {data.get('verdict')}")
+        print(f"{name}: in-sample {ins.get('total_return_pct')}% ({ins.get('trades')} operazioni) | oos {oos.get('total_return_pct')}% ({oos.get('trades')} operazioni) | {data.get('verdict')}")
     print(f"json: {COMPARE_JSON}")
     print(f"report: {COMPARE_MD}")
 
@@ -358,6 +462,7 @@ def live_measure_cmd(args: argparse.Namespace) -> None:
 
     from .livefeed import LiveFeed
 
+    _declare_source(f"{args.url} (websocket pubblico, tick reali con ora exchange)")
     feed = LiveFeed(args.url)
     feed.start()
     try:
@@ -375,18 +480,25 @@ def live_measure_cmd(args: argparse.Namespace) -> None:
 def sentiment_cmd(args: argparse.Namespace) -> None:
     from .sentiment import current_sentiment
 
-    payload = current_sentiment()
+    _declare_source("notizie RSS pubbliche e indice Fear & Greed (alternative.me), con cache locale")
+    try:
+        with exclusive_run("sentiment"):
+            payload = current_sentiment()
+    except LockBusy as exc:
+        _fail(str(exc), 1)
+    except Exception as exc:  # noqa: BLE001 - one readable line, numeric exit
+        _fail(_describe_error(exc), 1)
     if args.json:
         print(json.dumps(payload, indent=2, default=str))
         return
-    print(f"sentiment {payload.get('score')} at {payload.get('updated_at')}")
-    print(f"explanation: {payload.get('explanation')}")
-    print(f"fear_greed: {payload.get('fear_greed')}")
-    print(f"news component: {payload.get('news')}")
+    print(f"sentiment {payload.get('score')} aggiornato {payload.get('updated_at')}")
+    print(f"spiegazione: {payload.get('explanation')}")
+    print(f"paura e avidita': {payload.get('fear_greed')}")
+    print(f"componente notizie: {payload.get('news')}")
     for item in payload.get("items", [])[:5]:
         print(f"  {item.get('date')} [{item.get('source')}] {item.get('title')}")
     if payload.get("news_errors"):
-        print(f"source errors (tolerated): {payload['news_errors']}")
+        print(f"errori delle fonti (tollerati): {payload['news_errors']}")
 
 
 def dashboard(args: argparse.Namespace) -> None:
@@ -398,6 +510,7 @@ def dashboard(args: argparse.Namespace) -> None:
 def supervisor(args: argparse.Namespace) -> None:
     from .supervisor import Supervisor
 
+    _declare_source("stato del processo paper locale (paper/session_state.json)")
     watch = Supervisor(max_restarts=args.max_restarts, interval_seconds=args.interval)
     if args.once:
         print(json.dumps(watch.check_once(), indent=2, default=str))
@@ -414,13 +527,15 @@ def supervisor(args: argparse.Namespace) -> None:
 def compare_context(args: argparse.Namespace) -> None:
     from .context_eval import write_comparison
 
+    _declare_source("risultati walk-forward e dati di contesto locali; report in reports/")
     path = write_comparison(Path(args.out))
     print(f"context comparison: {path}")
 
 
 def equity_history_cmd(args: argparse.Namespace) -> None:
-    from .equity_history import load_history
+    from .equity_history import history_path, load_history
 
+    _declare_source(f"{history_path()} (punti di patrimonio paper registrati dal sistema)")
     payload = load_history(args.window)
     if args.json:
         print(json.dumps(payload, indent=2, default=str))
@@ -436,6 +551,7 @@ def equity_history_cmd(args: argparse.Namespace) -> None:
 
 def strategies_cmd(args: argparse.Namespace) -> None:
     """Run the whole strategy lab from one command and write the report."""
+    _declare_source("candele pubbliche Coinbase nella cache locale; report in reports/strategy-lab.md")
     start = datetime.fromisoformat(args.start).replace(tzinfo=UTC)
     end = datetime.fromisoformat(args.end).replace(tzinfo=UTC)
     payload = run_lab(start, end, args.train_days, args.test_days, args.folds)
@@ -453,6 +569,7 @@ def strategies_cmd(args: argparse.Namespace) -> None:
 
 def lab26_cmd(args: argparse.Namespace) -> None:
     """Block 26: run the strategy lab (catalog, gate), write the table."""
+    _declare_source("candele pubbliche nella cache locale; report in reports/block26-lab.md")
     from .strategy_lab import LAB_JSON as LAB26_JSON
     from .strategy_lab import LAB_MD as LAB26_MD
     from .strategy_lab import run_lab as run_lab26
@@ -476,6 +593,7 @@ def feeds_cmd(args: argparse.Namespace) -> None:
 
     from .feeds import feeds_table_text, run_feeds, write_reports
 
+    _declare_source("exchange pubblici Binance, Coinbase e Kraken (sola lettura, nessuna chiave)")
     raw = str(getattr(args, "symbols", "") or "")
     symbols = tuple(s.strip() for s in raw.split(",") if s.strip())
     result = run_feeds(symbols or None)
@@ -493,6 +611,7 @@ def data_sources_cmd(args: argparse.Namespace) -> None:
     """Block 27: probe every data source with a real request."""
     from .data_sources import probe_sources
 
+    _declare_source("sonde reali su Twelve Data, Finnhub, Yahoo, CoinGecko e Coinbase")
     rows = probe_sources()
     for r in rows:
         ms = f"{r['ms']} ms" if r["ms"] is not None else "-"
@@ -504,26 +623,30 @@ def data_sources_cmd(args: argparse.Namespace) -> None:
 def session_pause(args: argparse.Namespace) -> None:
     from .session import set_paused
 
-    print(set_paused(True, args.reason or "paused by the operator"))
+    _declare_source("paper/session_state.json (stato sessione paper locale)")
+    print(set_paused(True, args.reason or "in pausa per scelta dell'operatore"))
 
 
 def session_stop(args: argparse.Namespace) -> None:
     from .session import set_paused, stop
 
+    _declare_source("processo paper locale e paper/session_state.json")
     print(stop())
-    print(set_paused(True, args.reason or "stopped by the operator"))
+    print(set_paused(True, args.reason or "fermato per scelta dell'operatore"))
 
 
 def session_restart(args: argparse.Namespace) -> None:
     from .session import restart
 
+    _declare_source("processo paper locale e paper/session_state.json")
     print(restart(mode_state=_mode_state()))
 
 
 def session_start(args: argparse.Namespace) -> None:
     from .session import set_paused, start, status
 
-    print(set_paused(False, args.reason or "started by the operator"))
+    _declare_source("processo paper locale e paper/session_state.json")
+    print(set_paused(False, args.reason or "avviato per scelta dell'operatore"))
     print(start(mode_state=_mode_state()))
     print(f"state: {status()}")
 
@@ -531,14 +654,19 @@ def session_start(args: argparse.Namespace) -> None:
 def session_resume(args: argparse.Namespace) -> None:
     from .session import set_paused, status
 
-    print(set_paused(False, args.reason or "resumed by the operator"))
-    print(f"state: {status()}")
+    _declare_source("paper/session_state.json (stato sessione paper locale)")
+    try:
+        print(set_paused(False, args.reason or "ripreso per scelta dell'operatore"))
+    except Exception as exc:  # noqa: BLE001 - one readable line, numeric exit
+        _fail(_describe_error(exc), 1)
+    print(f"stato: {status()}")
 
 
 def extended_universe_cmd(args: argparse.Namespace) -> None:
     from .block18_measure import write_block18
     from .extended_universe import download_extended, instrument_status
 
+    _declare_source("dati giornalieri pubblici Yahoo/Coinbase per ETF e azioni dichiarati")
     dl = download_extended()
     for symbol, info in (dl.get("assets") or {}).items():
         if info and info.get("ok"):
@@ -557,6 +685,7 @@ def extended_universe_cmd(args: argparse.Namespace) -> None:
 def walkforward19_cmd(args: argparse.Namespace) -> None:
     from .block19_measure import walkforward_switch_enabled, write_block19
 
+    _declare_source("candele pubbliche locali; registro in reports/block19-register.md")
     payload = write_block19()
     res = payload["results"]
     for label, key in (("fissi", "fixed"), ("walk-forward", "walkforward"), ("cassa", "cash")):
@@ -575,6 +704,7 @@ def guardians_cmd(args: argparse.Namespace) -> None:
 
     from .guardians import render_guardians_text, run_guardians
 
+    _declare_source("task di Windows, registro forward, prezzo live, dati, disco e orologio di questo PC")
     payload = run_guardians(alert=True)
     if getattr(args, "json", False):
         print(json.dumps(payload, indent=2, ensure_ascii=False))
@@ -589,6 +719,7 @@ def guardians_cmd(args: argparse.Namespace) -> None:
 def profiles_cmd(args: argparse.Namespace) -> None:
     from .profiles import write_profiles
 
+    _declare_source("candele pubbliche locali; profili scritti in reports/block12_profiles.json")
     payload = write_profiles()
     for name, data in payload["profiles"].items():
         print(f"{name}: return {data.get('total_return_pct')}% "
@@ -601,6 +732,7 @@ def profiles_cmd(args: argparse.Namespace) -> None:
 def report(args: argparse.Namespace) -> None:
     from .report import build_report
 
+    _declare_source(f"{args.results} e reports/data_integrity.json (risultati reali su file)")
     paths = build_report(
         Path(args.results),
         Path(args.out_dir),
@@ -615,6 +747,7 @@ def paper_trades(db_path: str) -> None:
     from .sqlite_health import check_sqlite, corrupt_message
 
     path = Path(db_path)
+    _declare_source(f"{path} (registro operazioni SQLite del dry run Freqtrade)")
     health = check_sqlite(path)
     if not health["ok"]:
         if not path.exists():
@@ -646,42 +779,60 @@ def paper_trades(db_path: str) -> None:
 def paper_cycle(args: argparse.Namespace) -> None:
     """Offline paper cycle on cached candles. Same fees, slippage and stops."""
     path = DATA_DIR / f"BTC_USDT-{TIMEFRAME}.feather"
-    if not path.exists():
-        raise SystemExit(f"missing data: {path}. Run 'nottra-quant data' first.")
-    df = load_cached_ohlcv(path).tail(args.last).reset_index(drop=True)
-    broker = PaperBroker(
-        Path(args.state),
-        start_balance=START_BALANCE,
-        fee_rate=FEE_RATE,
-        slippage_pct=SLIPPAGE_PCT,
-    )
-    entries = trend_entry(df, TREND_DEFAULTS)
-    exits = trend_exit(df, TREND_DEFAULTS)
-    for index, row in df.iterrows():
-        signal = None
-        if entries.iloc[index]:
-            signal = "enter"
-        elif exits.iloc[index]:
-            signal = "exit"
-        candle = {
-            "date": row["date"].isoformat(),
-            "open": row["open"],
-            "high": row["high"],
-            "low": row["low"],
-            "close": row["close"],
-            "pair": "BTC/USDT",
-        }
-        broker.on_candle(candle, signal)
-    broker.save()
-    print(f"candles: {len(df)}")
-    print(f"trades: {len(broker.state.trades)}")
-    print(f"final equity: {broker.equity:.2f}")
-    for trade in broker.state.trades[-args.show :]:
-        print(
-            f"{trade.entry_ts[:10]} -> {trade.exit_ts[:10]} {trade.exit_reason}: "
-            f"{trade.pnl_abs:.2f} ({trade.pnl_pct * 100:.2f}%)"
-        )
-    print(f"state: {broker.state_path}")
+    _declare_source(f"{path} (candele locali BTC/USDT {TIMEFRAME}); stato paper in {args.state}")
+    try:
+        if args.last < 1:
+            _fail("--last deve essere almeno 1", 2)
+        if args.show < 0:
+            _fail("--show deve essere 0 o maggiore", 2)
+        if not path.exists():
+            _fail(f"FILE NON TROVATO: {path}. Esegui prima 'nottra-quant data'.", 1)
+        with exclusive_run("paper-cycle"):
+            try:
+                df = load_cached_ohlcv(path).tail(args.last).reset_index(drop=True)
+            except Exception as exc:  # noqa: BLE001 - declared as damaged data
+                _fail(f"FILE DATI DANNEGGIATO O CORROTTO: {path} ({exc.__class__.__name__})", 1)
+            if df.empty:
+                _fail(f"DATI NON VALIDI: il file {path} non contiene candele", 1)
+            broker = PaperBroker(
+                Path(args.state),
+                start_balance=START_BALANCE,
+                fee_rate=FEE_RATE,
+                slippage_pct=SLIPPAGE_PCT,
+            )
+            entries = trend_entry(df, TREND_DEFAULTS)
+            exits = trend_exit(df, TREND_DEFAULTS)
+            for index, row in df.iterrows():
+                signal = None
+                if entries.iloc[index]:
+                    signal = "enter"
+                elif exits.iloc[index]:
+                    signal = "exit"
+                candle = {
+                    "date": row["date"].isoformat(),
+                    "open": row["open"],
+                    "high": row["high"],
+                    "low": row["low"],
+                    "close": row["close"],
+                    "pair": "BTC/USDT",
+                }
+                broker.on_candle(candle, signal)
+            broker.save()
+        print(f"candele: {len(df)}")
+        print(f"operazioni: {len(broker.state.trades)}")
+        print(f"patrimonio finale: {broker.equity:.2f}")
+        for trade in broker.state.trades[-args.show :]:
+            print(
+                f"{trade.entry_ts[:10]} -> {trade.exit_ts[:10]} {trade.exit_reason}: "
+                f"{trade.pnl_abs:.2f} ({trade.pnl_pct * 100:.2f}%)"
+            )
+        print(f"stato: {broker.state_path}")
+    except LockBusy as exc:
+        _fail(str(exc), 1)
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001 - one readable line, numeric exit
+        _fail(_describe_error(exc), 1)
 
 
 def agent_cmd(args: argparse.Namespace) -> None:
@@ -700,7 +851,8 @@ def agent_cmd(args: argparse.Namespace) -> None:
             mode_state=_mode_state(),
         )
     except ValueError as exc:
-        raise SystemExit(str(exc)) from exc
+        _fail(str(exc), 1)
+        return
     print(f"proposal #{proposal.id}: {proposal.action.upper()} {proposal.pair} [{proposal.strategy}]")
     print(f"status: {proposal.status}  consensus: {proposal.consensus}/{proposal.consensus_needed}")
     print(f"size: {proposal.size_pct}  price: {proposal.price}")
@@ -745,13 +897,15 @@ def _agent_action(args: argparse.Namespace) -> None:
 
     from . import agent as agent_mod
 
+    _declare_source("paper/proposals.sqlite e scanner/notizie pubbliche (solo paper)")
     action = getattr(args, "agent_action", None)
     if action == "propose" or (action is None and getattr(args, "top", 0)):
         top = int(getattr(args, "top", 3) or 3)
         try:
             created = agent_mod.propose_from_scanner(top=top)
         except ValueError as exc:
-            raise SystemExit(str(exc)) from exc
+            _fail(str(exc), 1)
+            return
         if getattr(args, "json", False):
             print(_json.dumps([c.as_dict() for c in created], indent=2, default=str))
             return
@@ -796,6 +950,7 @@ def _agent_action(args: argparse.Namespace) -> None:
 def agent_report_cmd(args: argparse.Namespace) -> None:
     from . import agent as agent_mod
 
+    _declare_source(f"{agent_mod.PROPOSALS_DB} (registro proposte paper); report in {args.out}")
     result = agent_mod.write_agent_report(Path(args.out))
     summary = result["summary"]
     print(f"agent report: {result['path']}")
@@ -810,33 +965,87 @@ def agent_report_cmd(args: argparse.Namespace) -> None:
 
 def agent_approve_cmd(args: argparse.Namespace) -> None:
     from . import agent as agent_mod
+    from .sqlite_health import check_sqlite, corrupt_message
 
-    log = agent_mod.ProposalLog()
+    path = Path(str(getattr(args, "db", "") or "") or agent_mod.PROPOSALS_DB)
+    print(f"Fonte: {path} (registro proposte SQLite)")
+    if not path.exists():
+        _fail(f"FILE PROPOSTE NON TROVATO: {path}. Esegui prima 'nottra-quant agent propose'.", 1)
+    health = check_sqlite(path)
+    if not health["ok"]:
+        _fail(corrupt_message(path, health["reason"]), 1)
+    was_pending = False
+    decided = None
     try:
-        decided = log.decide(args.id, True)
-        if decided is None:
-            raise SystemExit(f"proposal {args.id} not found")
-        if decided.status != "approved":
-            raise SystemExit(f"proposal {args.id} is {decided.status}, not pending")
-    finally:
-        log.close()
-    result = agent_mod.execute_approved(args.id, mode_state=_mode_state())
+        with exclusive_run("approve"):
+            log = agent_mod.ProposalLog(path)
+            try:
+                before = log.get(args.id)
+                was_pending = before is not None and before.status == "pending"
+                decided = log.decide(args.id, True) if was_pending else before
+            finally:
+                log.close()
+    except LockBusy as exc:
+        _fail(str(exc), 1)
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001 - one readable line, numeric exit
+        _fail(_describe_error(exc), 1)
+    if decided is None:
+        _fail(f"PROPOSTA NON TROVATA: la proposta {args.id} non esiste nel registro {path}", 1)
+    if not was_pending or decided.status != "approved":
+        _fail(f"PROPOSTA NON IN ATTESA: la proposta {args.id} e' {decided.status}, non pending", 1)
+    try:
+        result = agent_mod.execute_approved(
+            args.id, proposals_path=path, mode_state=_mode_state()
+        )
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001 - one readable line, numeric exit
+        _fail(_describe_error(exc), 1)
     proposal = result.get("proposal") or {}
     status = proposal.get("status", "?")
-    print(f"proposal {args.id}: {status} - {result.get('reason', '')}")
+    print(f"proposta {args.id}: {status} - {result.get('reason', '')}")
 
 
 def agent_reject_cmd(args: argparse.Namespace) -> None:
     from . import agent as agent_mod
+    from .sqlite_health import check_sqlite, corrupt_message
 
-    log = agent_mod.ProposalLog()
+    path = Path(str(getattr(args, "db", "") or "") or agent_mod.PROPOSALS_DB)
+    print(f"Fonte: {path} (registro proposte SQLite)")
+    if not path.exists():
+        _fail(f"FILE PROPOSTE NON TROVATO: {path}. Esegui prima 'nottra-quant agent propose'.", 1)
+    health = check_sqlite(path)
+    if not health["ok"]:
+        _fail(corrupt_message(path, health["reason"]), 1)
+    was_pending = False
+    decided = None
     try:
-        decided = log.decide(args.id, False, args.reason)
-        if decided is None:
-            raise SystemExit(f"proposal {args.id} not found")
-    finally:
-        log.close()
-    print(f"proposal {args.id}: {decided.status} - {decided.reject_reason}")
+        with exclusive_run("reject"):
+            log = agent_mod.ProposalLog(path)
+            try:
+                before = log.get(args.id)
+                was_pending = before is not None and before.status == "pending"
+                decided = log.decide(args.id, False, args.reason) if was_pending else before
+            finally:
+                log.close()
+    except LockBusy as exc:
+        _fail(str(exc), 1)
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001 - one readable line, numeric exit
+        _fail(_describe_error(exc), 1)
+    if decided is None:
+        _fail(f"PROPOSTA NON TROVATA: la proposta {args.id} non esiste nel registro {path}", 1)
+    if not was_pending or decided.status != "rejected":
+        _fail(f"PROPOSTA GIA' DECISA: la proposta {args.id} e' gia' {decided.status}, non in attesa", 1)
+    print(f"proposta {args.id}: {decided.status} - motivo: {decided.reject_reason}")
+
+
+def reject_cmd(args: argparse.Namespace) -> None:
+    """Top-level reject: same real behaviour as agent-reject."""
+    agent_reject_cmd(args)
 
 
 
@@ -896,6 +1105,7 @@ def site_build_cmd(args) -> None:
 
     from .site_generator import build_site
 
+    _declare_source("reports/block31.json e dati web reali della dashboard; pagine in site/")
     result = build_site(
         scan_path=Path(args.scan) if getattr(args, "scan", None) else None,
         out_dir=Path(args.out) if getattr(args, "out", None) else None,
@@ -909,6 +1119,7 @@ def site_build_cmd(args) -> None:
 def doctor_cmd(args: argparse.Namespace) -> None:
     from .doctor import doctor
 
+    _declare_source("controlli locali di questo PC: Python, dipendenze, disco, porte e rete")
     if getattr(args, "json", False):
         import json
 
@@ -944,8 +1155,8 @@ def ci_cmd(args: argparse.Namespace) -> None:
     """The same checks as the GitHub CI workflow, in one local command."""
     import re
     import subprocess
-    import sys
 
+    _declare_source("controlli locali: ruff e pytest sul codice di questo progetto")
     python = sys.executable
     steps = [
         ("ruff", [python, "-m", "ruff", "check", "."]),
@@ -1000,6 +1211,7 @@ def live_feed_cmd(args: argparse.Namespace) -> None:
 
     from .livefeed import LiveFeed
 
+    _declare_source(f"{args.url} (websocket pubblico, tick reali con ora exchange)")
     feed = LiveFeed(args.url)
     feed.start()
     try:
@@ -1027,41 +1239,72 @@ def live_feed_cmd(args: argparse.Namespace) -> None:
 
 
 
-def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(prog="nottra-quant", description="Crypto research, paper trading only")
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="nottra-quant",
+        description="Ricerca su cripto e mercati, solo paper trading: nessun ordine vero.",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    data_cmd = sub.add_parser("data", help="download public Coinbase candles into the local cache")
+    data_cmd = sub.add_parser(
+        "data", help="scarica le candele pubbliche Coinbase nella cache locale (nessuna chiave)"
+    )
     data_cmd.add_argument("--start", default="2022-12-01")
     data_cmd.add_argument("--end", default="2026-06-01")
 
-    sub.add_parser("audit", help="check the cache for gaps, duplicates and invalid values")
+    sub.add_parser(
+        "audit",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="controlla la cache candele: buchi, duplicati, valori non validi e file corrotti",
+        description=(
+            "Cosa fa: controlla i file candele locali (.feather) e cerca buchi, duplicati\n"
+            "e valori non validi. Scrive reports/data_integrity.json.\n\n"
+            "Cosa serve: la cartella dati locale con almeno un file .feather, creata da\n"
+            "'nottra-quant data'. Nessuna rete e nessuna chiave.\n\n"
+            "Esempio copiabile:\n"
+            "  nottra-quant audit\n\n"
+            "Cosa non fa: non scarica dati, non corregge i file, non cancella niente,\n"
+            "non manda ordini e non usa denaro vero."
+        ),
+    )
 
-    wf = sub.add_parser("walkforward", help="run the walk-forward study")
+    wf = sub.add_parser(
+        "walkforward",
+        help="studio walk-forward sulle candele pubbliche Coinbase, con risultati salvati su file",
+    )
     wf.add_argument("--start", default="2023-06-01")
     wf.add_argument("--end", default="2026-06-01")
     wf.add_argument("--train-days", type=int, default=270)
     wf.add_argument("--test-days", type=int, default=180)
     wf.add_argument("--folds", type=int, default=4)
-    wf.add_argument("--strategies", default="", help="comma separated, default: the three study strategies")
+    wf.add_argument("--strategies", default="", help="separate da virgola; vuoto = le tre strategie dello studio")
     wf.add_argument("--out", default=str(REPORTS / "walkforward.json"))
 
-    dec = sub.add_parser("decisions", help="print the decision log")
+    dec = sub.add_parser(
+        "decisions",
+        help="stampa il registro delle decisioni paper con esito e motivo di ogni riga",
+    )
     dec.add_argument("--db", default=str(ROOT / "paper" / "decisions.sqlite"))
     dec.add_argument("--limit", type=int, default=20)
 
-    learn_cmd = sub.add_parser("learn", help="calibrate the entry signal on past data")
+    learn_cmd = sub.add_parser(
+        "learn",
+        help="calibra il segnale di ingresso sui dati passati e scrive reports/learning.json",
+    )
     learn_cmd.add_argument("--start", default="2023-06-01")
     learn_cmd.add_argument("--end", default="2026-06-01")
     learn_cmd.add_argument("--train-days", type=int, default=270)
     learn_cmd.add_argument("--test-days", type=int, default=180)
     learn_cmd.add_argument("--folds", type=int, default=4)
     learn_cmd.add_argument(
-        "--data-dir", default="", help="candle cache to read, default: the local download"
+        "--data-dir", default="", help="cache candele da leggere; vuoto = lo scaricato locale"
     )
     learn_cmd.add_argument("--out", default=str(REPORTS / "learning.json"))
 
-    cmp_cmd = sub.add_parser("compare", help="compare strategies on the same folds")
+    cmp_cmd = sub.add_parser(
+        "compare",
+        help="confronta strategie sulle stesse finestre e scrive la tabella reports/comparison.md",
+    )
     cmp_cmd.add_argument(
         "--results",
         default=",".join(
@@ -1076,199 +1319,387 @@ def main(argv: list[str] | None = None) -> None:
     )
     cmp_cmd.add_argument("--out", default=str(REPORTS / "comparison.md"))
 
-    wk = sub.add_parser("weekly", help="write the weekly paper review")
+    wk = sub.add_parser(
+        "weekly",
+        help="scrive il report settimanale del paper trading leggendo il registro decisioni",
+    )
     wk.add_argument("--db", default=str(ROOT / "paper" / "decisions.sqlite"))
     wk.add_argument("--learning", default=str(REPORTS / "learning.json"))
     wk.add_argument("--walkforward", default=str(REPORTS / "walkforward.json"))
     wk.add_argument("--out", default=str(REPORTS / "weekly_report.md"))
     wk.add_argument("--days", type=int, default=7)
-    wk.add_argument("--auto", action="store_true", help="Block 16: write reports/weekly-YYYY-WW.md from last full ISO week")
+    wk.add_argument("--auto", action="store_true", help="scrive reports/weekly-YYYY-WW.md dall'ultima settimana ISO intera")
 
-    risk_cmd = sub.add_parser("risk", help="print the capital protection status")
+    risk_cmd = sub.add_parser(
+        "risk",
+        help="stampa lo stato della protezione del capitale paper: limiti, perdita e drawdown",
+    )
     risk_cmd.add_argument("--config", default=str(ROOT / "configs" / "protection.json"))
     risk_cmd.add_argument(
         "--state", default=str(ROOT / "paper" / "protection_state.json")
     )
     risk_cmd.add_argument("--json", action="store_true")
 
-    resume_cmd = sub.add_parser("risk-resume", help="re-enable trading after the kill switch")
+    resume_cmd = sub.add_parser(
+        "risk-resume",
+        help="riattiva il trading paper dopo il blocco di protezione, con una nota scritta",
+    )
     resume_cmd.add_argument("--config", default=str(ROOT / "configs" / "protection.json"))
     resume_cmd.add_argument(
         "--state", default=str(ROOT / "paper" / "protection_state.json")
     )
-    resume_cmd.add_argument("--note", default="", help="why trading is turned back on")
+    resume_cmd.add_argument("--note", default="", help="perche' il trading viene riacceso")
 
-    reset_cmd = sub.add_parser("paper-reset", help="zero the halted paper protection state, traced")
+    reset_cmd = sub.add_parser(
+        "paper-reset",
+        help="azzera lo stato di protezione paper bloccato, con archivio e traccia scritta",
+    )
     reset_cmd.add_argument("--config", default=str(ROOT / "configs" / "protection.json"))
     reset_cmd.add_argument("--state", default=str(ROOT / "paper" / "protection_state.json"))
     reset_cmd.add_argument("--pair", default="BTC/USDT")
-    reset_cmd.add_argument("--note", default="explicit paper-reset from the operator")
+    reset_cmd.add_argument("--note", default="paper-reset esplicito dall'operatore")
     reset_cmd.add_argument("--json", action="store_true")
 
-    sub.add_parser("market-events", help="measure the historical events on real candles")
-    sub.add_parser("market-eval", help="measure regime/event/sentiment filters on the folds")
-    sub.add_parser("trendh4-check", help="Block 7: TrendH4+regime per fold, out-of-sample, sensitivity")
-    sub.add_parser("block8-compare", help="Block 8: every strategy, same procedure, honest table")
-    sub.add_parser("multiasset", help="Block 9: multi-asset trend vs BTC buy & hold, same window")
-    sub.add_parser("multiasset-risk", help="Block 10: risk-first variants of the multi-asset trend")
-    fwd = sub.add_parser("forward-paper", help="Block 11: frozen risk parity in forward paper trading (monthly rebalance, daily JSONL)")
+    sub.add_parser(
+        "market-events",
+        help="misura gli eventi storici di mercato su candele reali e scrive il report",
+    )
+    sub.add_parser(
+        "market-eval",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="misura i filtri di regime, eventi e sentiment sulle finestre walk-forward",
+        description=(
+            "Cosa fa: misura sulle finestre walk-forward se i filtri di regime, eventi\n"
+            "e sentiment aiutano o no. Scrive reports/market-eval.json e il report .md.\n\n"
+            "Cosa serve: le candele reali gia' scaricate nella cache locale e i risultati\n"
+            "walk-forward. Nessuna chiave e nessun ordine.\n\n"
+            "Esempio copiabile:\n"
+            "  nottra-quant market-eval\n\n"
+            "Cosa non fa: non scarica dati, non promette rendimenti, non cambia le\n"
+            "strategie e non esegue operazioni vere."
+        ),
+    )
+    sub.add_parser(
+        "trendh4-check",
+        help="controllo TrendH4 con regime fuori campione, sensibilita' e decisione scritta",
+    )
+    sub.add_parser(
+        "block8-compare",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="confronto del Blocco 8: ogni strategia con la stessa procedura onesta",
+        description=(
+            "Cosa fa: confronta tutte le strategie del Blocco 8 con la stessa\n"
+            "procedura, dentro e fuori campione, e scrive la tabella onesta.\n\n"
+            "Cosa serve: le candele pubbliche gia' in cache e i report dello studio\n"
+            "walk-forward. Nessuna rete e nessuna chiave.\n\n"
+            "Esempio copiabile:\n"
+            "  nottra-quant block8-compare\n\n"
+            "Cosa non fa: non inventa numeri mancanti, non sceglie una strategia per\n"
+            "te e non manda ordini veri."
+        ),
+    )
+    sub.add_parser(
+        "multiasset",
+        help="confronto multi-asset trend contro BTC compra e tieni, sulla stessa finestra",
+    )
+    sub.add_parser(
+        "multiasset-risk",
+        help="varianti risk-first del trend multi-asset, confrontate su dati reali",
+    )
+    fwd = sub.add_parser(
+        "forward-paper",
+        help="registro forward paper a rischio paritario congelato: un punto al giorno in JSONL",
+    )
     fwd.add_argument("--log", default="")
     fwd.add_argument("--state", default="")
-    live_measure = sub.add_parser("live-measure", help="record real websocket ticks and print latency stats")
+    live_measure = sub.add_parser(
+        "live-measure",
+        help="misura la latenza reale del websocket pubblico registrando alcuni tick",
+    )
     live_measure.add_argument("--ticks", type=int, default=20)
     live_measure.add_argument("--seconds", type=float, default=60.0)
     live_measure.add_argument("--url", default="wss://ws-feed.exchange.coinbase.com")
-    sent_cmd = sub.add_parser("sentiment", help="print the declared news + Fear & Greed score")
+    sent_cmd = sub.add_parser(
+        "sentiment",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="stampa il punteggio di sentiment da notizie pubbliche e Fear & Greed",
+        description=(
+            "Cosa fa: legge le notizie RSS pubbliche e l'indice Fear & Greed, poi\n"
+            "stampa il punteggio di sentiment con la spiegazione e le fonti.\n\n"
+            "Cosa serve: connessione a internet per le fonti pubbliche; la cache\n"
+            "locale e' usata quando disponibile. Nessuna chiave e nessun account.\n\n"
+            "Esempio copiabile:\n"
+            "  nottra-quant sentiment --json\n\n"
+            "Cosa non fa: non compra, non vende, non usa il sentiment per ordinare\n"
+            "operazioni vere e non inventa un punteggio se le fonti non rispondono."
+        ),
+    )
     sent_cmd.add_argument("--json", action="store_true")
-    notify_cmd = sub.add_parser("notify-test", help="Block 13: send a test phone alert via public ntfy.sh and measure arrival time")
+    notify_cmd = sub.add_parser(
+        "notify-test",
+        help="manda un avviso di prova al telefono via ntfy.sh pubblico e misura il tempo di arrivo",
+    )
     notify_cmd.add_argument("--log", default="")
 
-    dash = sub.add_parser("dashboard", help="local dashboard on 127.0.0.1")
+    dash = sub.add_parser(
+        "dashboard",
+        help="dashboard locale su 127.0.0.1 in sola lettura senza chiavi ne' servizi a pagamento",
+    )
     dash.add_argument("--host", default="127.0.0.1")
     dash.add_argument("--port", type=int, default=8787)
     dash.add_argument(
         "--coinbase-url", default="https://api.exchange.coinbase.com/products/{pair}/ticker"
     )
-    dash.add_argument("--no-open", action="store_true", help="do not open the browser")
-    dash.add_argument("--no-live-feed", action="store_true", help="disable the live websocket feed")
+    dash.add_argument("--no-open", action="store_true", help="non apre il browser")
+    dash.add_argument("--no-live-feed", action="store_true", help="disattiva il feed websocket")
     dash.add_argument(
         "--live-ws-url", default="wss://ws-feed.exchange.coinbase.com",
-        help="public websocket endpoint for the live ticker feed",
+        help="endpoint websocket pubblico per il prezzo in tempo reale",
     )
 
-    doctor_cmd_parser = sub.add_parser("doctor", help="check Python, dependencies, disk, ports and network")
+    doctor_cmd_parser = sub.add_parser(
+        "doctor",
+        help="controlla Python, dipendenze, disco, porte occupate e rete di questo PC",
+    )
     doctor_cmd_parser.add_argument("--port", type=int, default=8787)
-    doctor_cmd_parser.add_argument("--json", action="store_true", help="Block 16: print environment checks and system health as JSON")
+    doctor_cmd_parser.add_argument("--json", action="store_true", help="stampa i controlli e la salute come JSON")
 
-    sub.add_parser("ci", help="run ruff and the test suite with coverage, like the CI workflow")
+    sub.add_parser(
+        "ci",
+        help="esegue ruff e i test con copertura, come il workflow di GitHub, e scrive l'esito",
+    )
 
-    live = sub.add_parser("live-feed", help="watch the live websocket feed for a few seconds")
+    live = sub.add_parser(
+        "live-feed",
+        help="guarda il feed websocket pubblico Coinbase per alcuni secondi e stampa i tick",
+    )
     live.add_argument("--seconds", type=float, default=6.0)
     live.add_argument("--url", default="wss://ws-feed.exchange.coinbase.com")
 
-    sup = sub.add_parser("supervisor", help="restart the dry run when it dies, with a ceiling")
-    sup.add_argument("--once", action="store_true", help="one watch step, then exit")
-    sup.add_argument("--status", action="store_true", help="print the supervisor state")
+    sup = sub.add_parser(
+        "supervisor",
+        help="tiene in vita il processo paper: lo riavvia se muore, con un limite di riavvii",
+    )
+    sup.add_argument("--once", action="store_true", help="un solo controllo, poi esce")
+    sup.add_argument("--status", action="store_true", help="stampa lo stato del supervisore")
     sup.add_argument("--max-restarts", type=int, default=5)
     sup.add_argument("--interval", type=float, default=5.0)
 
-    cc = sub.add_parser("compare-context", help="measure whether the context gate helps")
+    cc = sub.add_parser(
+        "compare-context",
+        help="misura se il filtro di contesto aiuta, sulle stesse finestre walk-forward",
+    )
     cc.add_argument("--out", default=str(REPORTS / "comparison.md"))
 
-    eh = sub.add_parser("equity-history", help="print the recorded equity history")
+    eh = sub.add_parser(
+        "equity-history",
+        help="stampa lo storico del patrimonio paper per finestra 24h, 7d o tutto",
+    )
     lab = sub.add_parser(
         "strategies",
-        help="run the whole strategy lab and write reports/strategy-lab.md",
+        help="esegue il laboratorio strategie su candele pubbliche Coinbase e scrive il report",
     )
     lab.add_argument("--start", default="2023-06-01")
     lab.add_argument("--end", default="2026-06-01")
     lab.add_argument("--train-days", type=int, default=270)
     lab.add_argument("--test-days", type=int, default=180)
     lab.add_argument("--folds", type=int, default=4)
-    sub.add_parser("lab", help="Block 26: strategy lab (writes reports/block26-lab.md)")
-    sub.add_parser("data-sources", help="Block 27: probe data sources (Twelve Data, Finnhub, Yahoo, CoinGecko, Coinbase)")
-    feeds_p = sub.add_parser("feeds", help="Block 43: three public exchange feeds (Binance, Coinbase, Kraken), read-only, no keys")
+    sub.add_parser(
+        "lab",
+        help="laboratorio strategie del Blocco 26: catalogo e cancello, scrive reports/block26-lab.md",
+    )
+    sub.add_parser(
+        "data-sources",
+        help="prova le fonti dati pubbliche (Twelve Data, Finnhub, Yahoo, CoinGecko, Coinbase)",
+    )
+    feeds_p = sub.add_parser(
+        "feeds",
+        help="tre exchange pubblici (Binance, Coinbase, Kraken) in sola lettura, senza chiavi",
+    )
     feeds_p.add_argument("--symbols", default="BTC/USD,XRP/USD")
     feeds_p.add_argument("--json", action="store_true")
-    scan_p = sub.add_parser("scan", help="Block 30: scanner fatti (trend, forza, volatilità) su tutti i mercati")
+    scan_p = sub.add_parser(
+        "scan",
+        help="scanner fatti (trend, forza, volatilita') su tutti i mercati, uscita in italiano",
+    )
     scan_p.add_argument("--top", type=int, default=10)
     scan_p.add_argument("--market", default="tutti", choices=("crypto", "azioni", "tutti"))
     scan_p.add_argument("--min-volume", type=float, default=None)
-    scan_p.add_argument("--cached", action="store_true", help="solo cache locale, niente rete (Block 31)")
-    scan_p.add_argument("--no-refresh", action="store_true", help="usa solo la cache locale (alias di --cached)")
+    scan_p.add_argument("--cached", action="store_true", help="solo cache locale, niente rete")
+    scan_p.add_argument("--no-refresh", action="store_true", help="usa solo la cache locale (come --cached)")
     scan_p.add_argument("--json", action="store_true")
-    site_p = sub.add_parser("site-build", help="Block 33: build the public static site from the real scanner report")
-    site_p.add_argument("--scan", default=None, help="path to the scanner JSON (default reports/block31.json)")
-    site_p.add_argument("--out", default=None, help="output directory (default site/)")
+    site_p = sub.add_parser(
+        "site-build",
+        help="costruisce il sito statico pubblico dai dati veri dello scanner",
+    )
+    site_p.add_argument("--scan", default=None, help="file JSON dello scanner (predefinito reports/block31.json)")
+    site_p.add_argument("--out", default=None, help="cartella di uscita (predefinita site/)")
     site_p.add_argument("--json", action="store_true")
     eh.add_argument("--window", default="all", choices=("24h", "7d", "all"))
     eh.add_argument("--json", action="store_true")
 
-    pause_cmd = sub.add_parser("pause", help="stop opening new paper positions")
+    pause_cmd = sub.add_parser(
+        "pause", help="ferma l'apertura di nuove posizioni paper; avvio e stop restano attivi"
+    )
     pause_cmd.add_argument("--reason", default="")
 
-    start_cmd = sub.add_parser("start", help="clear the pause and start the paper dry run")
+    start_cmd = sub.add_parser(
+        "start", help="toglie la pausa e avvia il processo paper dry run, stampando lo stato"
+    )
     start_cmd.add_argument("--reason", default="")
 
-    resume_cmd = sub.add_parser("resume", help="clear the pause without starting a process")
+    resume_cmd = sub.add_parser(
+        "resume", help="toglie la pausa del paper senza avviare nessun processo"
+    )
     resume_cmd.add_argument("--reason", default="")
 
-    sub.add_parser("profiles", help="Block 12: three declared profiles, out of sample")
-    sub.add_parser("extended-universe", help="Block 18: download declared ETF/stock daily data, measure out of sample")
-    warriors = sub.add_parser("guardians", help="Block 20: six guardians (tasks, forward register, price, data, disk); ntfy once per fault per day")
-    warriors.add_argument("--json", action="store_true", help="Block 20: print the guardian report as JSON for the dashboard")
-    sub.add_parser("walkforward19", help="Block 19: honest walk-forward vs fixed params, register, switch")
+    sub.add_parser(
+        "profiles", help="tre profili dichiarati di rischio, misurati fuori campione su dati reali"
+    )
+    sub.add_parser(
+        "extended-universe",
+        help="scarica dati giornalieri di ETF e azioni dichiarati e li misura fuori campione",
+    )
+    warriors = sub.add_parser(
+        "guardians",
+        help="sette controlli automatici (task, forward, prezzo, dati, disco, orologio) con avviso",
+    )
+    warriors.add_argument("--json", action="store_true", help="stampa il report dei guardiani come JSON")
+    sub.add_parser(
+        "walkforward19",
+        help="walk-forward onesto contro parametri fissi, registro e interruttore del Blocco 19",
+    )
 
-    stop_cmd = sub.add_parser("stop", help="stop the paper dry run process")
+    stop_cmd = sub.add_parser(
+        "stop", help="ferma il processo paper dry run e mette il sistema in pausa"
+    )
     stop_cmd.add_argument("--reason", default="")
 
-    sub.add_parser("restart", help="stop and start the paper dry run again")
+    sub.add_parser(
+        "restart", help="ferma e riavvia il processo paper dry run, leggendo lo stato della sessione"
+    )
 
-    rep = sub.add_parser("report", help="build the report from the walk-forward results")
+    rep = sub.add_parser(
+        "report", help="costruisce il report leggendo i risultati walk-forward e il controllo dati"
+    )
     rep.add_argument("--results", default=str(REPORTS / "walkforward.json"))
     rep.add_argument("--out-dir", default=str(REPORTS))
 
-    trades = sub.add_parser("paper-trades", help="print the trades recorded by the Freqtrade dry run")
+    trades = sub.add_parser(
+        "paper-trades", help="stampa le operazioni registrate dal dry run Freqtrade nel file SQLite"
+    )
     trades.add_argument("--db", default=str(ROOT / "paper" / "trades.sqlite"))
 
-    paper = sub.add_parser("paper-cycle", help="run the offline paper broker on cached candles")
+    paper = sub.add_parser(
+        "paper-cycle",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="esegue il broker paper offline sulle candele locali, con costi, slippage e stop",
+        description=(
+            "Cosa fa: esegue un ciclo del broker paper offline sulle candele locali\n"
+            "BTC/USDT, con commissioni, slippage e stop dichiarati. Salva lo stato.\n\n"
+            "Cosa serve: il file candele locale BTC_USDT gia' scaricato con\n"
+            "'nottra-quant data'. Nessuna rete, nessuna chiave, nessun ordine vero.\n\n"
+            "Esempio copiabile:\n"
+            "  nottra-quant paper-cycle --last 500 --show 5\n\n"
+            "Cosa non fa: non scarica candele, non apre posizioni vere, non promette\n"
+            "guadagni e non corregge un file dati danneggiato."
+        ),
+    )
     paper.add_argument("--state", default=str(ROOT / "paper" / "offline_state.json"))
     paper.add_argument("--last", type=int, default=2000)
     paper.add_argument("--show", type=int, default=10)
 
     agent_cmd_parser = sub.add_parser(
-        "agent", help="Block 32: agent propose/list/approve/reject/log, or one BTC cycle"
+        "agent", help="agente paper: proposta, elenco, approvazione, rifiuto, registro o un ciclo BTC"
     )
     agent_cmd_parser.add_argument("--min-consensus", type=int, default=2)
     agent_cmd_parser.add_argument("--size-pct", type=float, default=0.20)
-    agent_cmd_parser.add_argument("--top", type=int, default=0, help="Block 32: propose from scanner top N")
-    agent_cmd_parser.add_argument("--json", action="store_true", help="print the proposal as JSON")
+    agent_cmd_parser.add_argument("--top", type=int, default=0, help="propone dai primi N asset dello scanner")
+    agent_cmd_parser.add_argument("--json", action="store_true", help="stampa la proposta come JSON")
     agent_subs = agent_cmd_parser.add_subparsers(
         dest="agent_action", metavar="{propose,list,approve,reject,log}"
     )
     _ap = agent_subs.add_parser(
-        "propose", help="Block 32: propose for the top N scanner assets (news included)"
+        "propose", help="propone operazioni paper per i primi N asset dello scanner, con notizie"
     )
     _ap.add_argument("--top", type=int, default=3)
     _ap.add_argument("--json", action="store_true")
-    _al = agent_subs.add_parser("list", help="Block 32: list proposals")
+    _al = agent_subs.add_parser(
+        "list", help="elenca le proposte paper registrate, con stato e motivo, in tabella o JSON"
+    )
     _al.add_argument("--limit", type=int, default=20)
     _al.add_argument("--json", action="store_true")
-    _aa = agent_subs.add_parser("approve", help="Block 32: approve one proposal (paper)")
+    _aa = agent_subs.add_parser(
+        "approve", help="approva una proposta paper in attesa e la esegue secondo il gate paper/live"
+    )
     _aa.add_argument("id", type=int)
-    _ar = agent_subs.add_parser("reject", help="Block 32: reject one proposal")
+    _aa.add_argument("--db", default="")
+    _ar = agent_subs.add_parser(
+        "reject", help="rifiuta una proposta paper in attesa con un motivo scritto a scelta"
+    )
     _ar.add_argument("id", type=int)
     _ar.add_argument("--reason", default="rifiutata alla riga di comando")
-    _ag = agent_subs.add_parser("log", help="Block 32: export the decision log as JSON")
-    _ag.add_argument("--json", action="store_true", help="print JSON (default too)")
+    _ar.add_argument("--db", default="")
+    _ag = agent_subs.add_parser(
+        "log", help="esporta in JSON il registro decisioni paper dell'agente"
+    )
+    _ag.add_argument("--json", action="store_true", help="stampa JSON (e' anche il comportamento predefinito)")
     _ag.add_argument("--limit", type=int, default=500)
 
-    agent_report = sub.add_parser("agent-report", help="write reports/agent.md from the proposal log")
+    agent_report = sub.add_parser(
+        "agent-report", help="scrive reports/agent.md leggendo il registro proposte e la memoria paper"
+    )
     agent_report.add_argument("--out", default=str(REPORTS / "agent.md"))
 
     agent_approve = sub.add_parser(
-        "agent-approve", help="approve one pending proposal and run it (paper or live gate)"
+        "agent-approve", help="approva una proposta paper in attesa e la esegue secondo il gate paper/live"
     )
     agent_approve.add_argument("id", type=int)
+    agent_approve.add_argument("--db", default="")
 
-    agent_reject = sub.add_parser("agent-reject", help="reject one pending proposal with a reason")
+    agent_reject = sub.add_parser(
+        "agent-reject", help="rifiuta una proposta paper in attesa scrivendo il motivo nel registro"
+    )
     agent_reject.add_argument("id", type=int)
-    agent_reject.add_argument("--reason", default="rejected at the command line")
+    agent_reject.add_argument("--reason", default="rifiutata alla riga di comando")
+    agent_reject.add_argument("--db", default="")
 
-    mode_parser = sub.add_parser("mode", help="Block 14: show paper/live gate state")
+    reject_parser = sub.add_parser(
+        "reject",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        help="rifiuta una proposta paper in attesa scrivendo il motivo; stampa la fonte",
+        description=(
+            "Cosa fa: rifiuta una proposta paper in attesa e scrive il motivo nel\n"
+            "registro. Stampa a schermo la fonte letta (file SQLite del registro).\n\n"
+            "Cosa serve: il registro proposte paper/agent, gia' scritto da\n"
+            "'nottra-quant agent propose', e l'id della proposta in attesa.\n\n"
+            "Esempio copiabile:\n"
+            "  nottra-quant reject 12 --reason \"prezzo troppo alto\"\n\n"
+            "Cosa non fa: non esegue ordini, non cancella la proposta, non modifica\n"
+            "proposte gia' decise e non usa denaro vero."
+        ),
+    )
+    reject_parser.add_argument("id", type=int)
+    reject_parser.add_argument("--reason", default="rifiutata alla riga di comando")
+    reject_parser.add_argument("--db", default="")
+
+    mode_parser = sub.add_parser(
+        "mode", help="mostra lo stato del cancello paper/live e permette il cambio con conferma scritta"
+    )
     mode_parser.add_argument("--switch", choices=("paper", "live"), default=None)
     mode_parser.add_argument("--confirm-text", default="")
     mode_parser.add_argument("--dryrun-done", action="store_true")
+    return parser
 
-    args = parser.parse_args(argv)
+
+def dispatch(args: argparse.Namespace) -> None:
     if args.command == "data":
         download_data(args.start, args.end)
         audit = audit_data()
         raise SystemExit(0 if audit["ok"] else 1)
     if args.command == "audit":
-        audit = audit_data()
-        raise SystemExit(0 if audit["ok"] else 1)
-    if args.command == "walkforward":
+        audit_cmd(args)
+    elif args.command == "walkforward":
         walkforward(args)
     elif args.command == "decisions":
         decisions(args)
@@ -1362,8 +1793,21 @@ def main(argv: list[str] | None = None) -> None:
         agent_approve_cmd(args)
     elif args.command == "agent-reject":
         agent_reject_cmd(args)
+    elif args.command == "reject":
+        reject_cmd(args)
     elif args.command == "mode":
         mode_cmd(args)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    try:
+        dispatch(args)
+    except SystemExit:
+        raise
+    except Exception as exc:  # noqa: BLE001 - declared error, no raw traceback
+        _fail(_describe_error(exc), 1)
 
 
 def summary_command() -> None:

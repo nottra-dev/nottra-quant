@@ -30,6 +30,7 @@ from __future__ import annotations
 import contextlib
 import getpass
 import json
+import math
 import sqlite3
 import sys
 import threading
@@ -495,7 +496,7 @@ def decision_records(
     """
     path = Path(db_path) if db_path is not None else DECISIONS_DB
     if not path.exists():
-        return {"available": False, "reason": "non disponibile: no decision log yet", "records": []}
+        return {"available": False, "reason": "non disponibile: nessun registro decisioni", "records": []}
     try:
         connection = sqlite3.connect(str(path))
         connection.row_factory = sqlite3.Row
@@ -517,7 +518,7 @@ def decision_records(
         ]
         connection.close()
     except sqlite3.Error as exc:
-        return {"available": False, "reason": f"non disponibile: decision log unreadable ({exc.__class__.__name__})", "records": []}
+        return {"available": False, "reason": f"non disponibile: registro decisioni illeggibile ({exc.__class__.__name__})", "records": []}
     proposals = agent_proposals(limit=200).get("proposals") or []
     executed = [item for item in proposals if item.get("status") in ("executed", "approved", "pending")]
     records: list[dict[str, Any]] = []
@@ -748,27 +749,43 @@ def charts_payload() -> dict[str, Any]:
     }
 
 
+def _csv_cell(value: Any) -> Any:
+    """CSV-safe cell: non-finite numbers are declared empty, never 'nan'."""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "si" if value else "no"
+    if isinstance(value, float):
+        return value if math.isfinite(value) else ""
+    return value
+
+
 def decisions_csv(db_path: Path | None = None, limit: int = 1000) -> str:
     import csv
     import io
 
+    if not isinstance(limit, int) or limit < 1:
+        limit = 1000
     payload = decision_records(db_path=db_path, limit=limit)
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow(["ts", "pair", "strategy", "signal", "price", "reason", "outcome", "outcome_pct", "blocked_by_risk", "risk_block"])
     for row in payload.get("records") or []:
+        if not isinstance(row, dict):
+            continue
         writer.writerow(
             [
-                row.get("ts", ""),
-                row.get("pair", ""),
-                row.get("strategy", ""),
-                row.get("signal", ""),
-                row.get("price", ""),
-                row.get("reason", ""),
-                row.get("outcome", ""),
-                row.get("outcome_pct", ""),
-                row.get("blocked_by_risk", ""),
-                (row.get("risk_block") or {}).get("reason", "") if isinstance(row.get("risk_block"), dict) else "",
+                row.get("ts") or "",
+                row.get("pair") or "",
+                row.get("strategy") or "",
+                row.get("signal") or "",
+                _csv_cell(row.get("price")),
+                row.get("reason") or "",
+                row.get("outcome") or "",
+                _csv_cell(row.get("outcome_pct")),
+                _csv_cell(bool(row.get("blocked_by_risk"))),
+                (row.get("risk_block") or {}).get("reason", "")
+                if isinstance(row.get("risk_block"), dict) else "",
             ]
         )
     return buffer.getvalue()
@@ -783,7 +800,11 @@ def equity_csv(window: str = "all") -> str:
     writer = csv.writer(buffer)
     writer.writerow(["ts", "equity", "drawdown_pct"])
     for row in payload.get("series") or []:
-        writer.writerow([row.get("ts", ""), row.get("equity", ""), row.get("drawdown_pct", "")])
+        if not isinstance(row, dict):
+            continue
+        writer.writerow(
+            [row.get("ts") or "", _csv_cell(row.get("equity")), _csv_cell(row.get("drawdown_pct"))]
+        )
     return buffer.getvalue()
 
 
@@ -809,9 +830,9 @@ def process_health() -> dict[str, Any]:
         "last_decision_age_s": age_s,
         "stale": stale,
         "message": (
-            "paper process not running or no recent decision: values are old, not live"
+            "processo paper non in esecuzione o nessuna decisione recente: valori vecchi, non live"
             if stale
-            else "paper process running and decisions are recent"
+            else "processo paper in esecuzione e decisioni recenti"
         ),
         "checked_at": now_iso(),
     }
@@ -1279,10 +1300,10 @@ PAGE = """<!doctype html>
 <a href="#contenuto">Salta al contenuto</a>
 <header>
   <h1>nottra-quant — dashboard locale</h1>
-  <p class="banner">This system does not predict the future. All trading is simulated.</p>
+  <p class="banner">Questo sistema non prevede il futuro. Tutto il trading e' simulato.</p>
   <p id="mode-banner" class="mode-paper">modalita: caricamento...</p>
-  <p class="muted">127.0.0.1 only - no key - no paid service - no personal data - commands need the local token</p>
-  <p class="muted">last updated: <span id="updated-at">...</span></p>
+  <p class="muted">Solo 127.0.0.1 - nessuna chiave - nessun servizio a pagamento - nessun dato personale - i comandi richiedono il token locale</p>
+  <p class="muted">ultimo aggiornamento: <span id="updated-at">...</span></p>
 <nav class="topnav" aria-label="sezioni">
   <a href="#stato-adesso">1. Stato adesso</a>
   <a href="#comandi">Comandi (Block 45)</a>
@@ -1301,7 +1322,7 @@ PAGE = """<!doctype html>
 <main id="contenuto">
 <section id="stato-adesso">
     <h2>Stato adesso</h2>
-    <p class=\"lead\">Qui vedi subito se il sistema &egrave; in simulazione (paper) o con soldi veri (live), quanto vale il patrimonio e quanto hai perso oggi. I numeri grandi sono quelli che contano.</p>
+    <p class="lead">Qui vedi subito se il sistema &egrave; in simulazione (paper) o con soldi veri (live), quanto vale il patrimonio e quanto hai perso oggi. I numeri grandi sono quelli che contano.</p>
     <div id="stato-cards" class="cards"></div>
     <div id="stato">...</div>
     <div style="margin-top:10px">
@@ -1341,7 +1362,7 @@ PAGE = """<!doctype html>
   </section>
 <section id="fonti-dati">
     <h2>Fonti dati (Block 27)</h2>
-    <p class=\"lead\">Lo stato di ogni fonte prezzi: verde se risponde, rossa se &egrave; gi&ugrave; o manca la chiave. La riga dice anche quale fonte &egrave; in uso adesso.</p>
+    <p class="lead">Lo stato di ogni fonte prezzi: verde se risponde, rossa se &egrave; gi&ugrave; o manca la chiave. La riga dice anche quale fonte &egrave; in uso adesso.</p>
     <div class="muted">Ordine: Twelve Data (se c'&egrave; la chiave), Finnhub (se c'&egrave; la chiave), Yahoo (sempre), CoinGecko per le crypto. Chiavi solo in <code>configs/data_keys.local.json</code> (mai nel repo). Se una fonte cade, il sistema passa alla successiva e scrive quale ha risposto.</div>
     <div id="data-sources">...</div>
   </section>
@@ -1350,99 +1371,101 @@ PAGE = """<!doctype html>
     <p class="lead">Qui vedi cosa il sistema ha deciso, cosa ha proposto e le operazioni aperte. Ogni decisione &egrave; scritta con il motivo.</p>
 
 <section class="grp-decisioni">
-    <h2>Open positions</h2>
-    <p class=\"lead\">Le operazioni aperte adesso, con entrata, prezzo ora e distanza da stop e obiettivo.</p>
+    <h2>Posizioni aperte</h2>
+    <p class="lead">Le operazioni aperte adesso, con entrata, prezzo ora e distanza da stop e obiettivo.</p>
     <div id="positions">...</div>
   </section>
 <section class="grp-decisioni" id="agente-sec">
     <h2>Agente — proposte con spiegazione (Block 32)</h2>
-    <p class=\"lead\">L'agente legge lo scanner e le notizie gratuite, poi propone. Nessuna proposta si esegue da sola: serve il tuo clic su Approva. Tocca una riga per il dettaglio con numeri e fonti.</p>
+    <p class="lead">L'agente legge lo scanner e le notizie gratuite, poi propone. Nessuna proposta si esegue da sola: serve il tuo clic su Approva. Tocca una riga per il dettaglio con numeri e fonti.</p>
     <div class="agent-wrap"><div id="agent">...</div></div>
     <div id="agent-detail"></div>
   </section>
 <section class="grp-decisioni">
-    <h2>Decision register</h2>
-    <p class=\"lead\">Il registro di ogni decisione passata: strategia, esito e motivo.</p>
-    <label>strategy <select id="decision-strategy"><option value="">all</option></select></label>
-    <label>outcome <select id="decision-outcome"><option value="">all</option><option value="win">win</option><option value="loss">loss</option><option value="blocked">blocked by risk</option></select></label>
-    <button onclick="loadDecisionLog()">Filter</button>
+    <h2>Registro decisioni</h2>
+    <p class="lead">Il registro di ogni decisione passata: strategia, esito e motivo.</p>
+    <label>strategia <select id="decision-strategy"><option value="">tutte</option></select></label>
+    <label>esito <select id="decision-outcome"><option value="">tutti</option><option value="win">vincente</option><option value="loss">perdente</option><option value="blocked">bloccata dal rischio</option></select></label>
+    <button onclick="loadDecisionLog()">Filtra</button>
     <div id="decision-log">...</div>
-    <div><a href="/api/export/decisions.csv">Download decisions CSV</a> - <a href="/api/export/equity.csv">Download equity CSV</a></div>
+    <div><a href="/api/export/decisions.csv">Scarica decisioni CSV</a> - <a href="/api/export/equity.csv">Scarica patrimonio CSV</a></div>
+    <p class="muted">Il primo file ha una riga per decisione registrata (ora, coppia, strategia, segnale, prezzo, motivo, esito, blocco di rischio). Il secondo ha una riga per punto di patrimonio (ora, patrimonio, drawdown). Se il registro manca o e' vuoto, il file contiene solo l'intestazione e nessun numero inventato.</p>
   </section>
 <section class="grp-decisioni">
-    <h2>Last decisions</h2>
-    <p class=\"lead\">Le ultime decisioni del sistema, in ordine di tempo.</p>
+    <h2>Ultime decisioni</h2>
+    <p class="lead">Le ultime decisioni del sistema, in ordine di tempo.</p>
     <div id="decisions" class="muted">...</div>
   </section>
 <section class="grp-decisioni">
-    <h2>Charts: exposure and trade results</h2>
-    <p class=\"lead\">Grafici di esposizione e risultati delle operazioni chiuse.</p>
+    <h2>Grafici: esposizione e risultati delle operazioni</h2>
+    <p class="lead">Grafici di esposizione e risultati delle operazioni chiuse.</p>
     <canvas id="exposure-chart" width="640" height="180"></canvas>
     <div id="exposure-meta" class="muted"></div>
     <canvas id="results-chart" width="640" height="180"></canvas>
     <div id="results-meta" class="muted"></div>
   </section>
 <section class="grp-decisioni">
-    <h2>Equity history</h2>
-    <p class=\"lead\">L'andamento del patrimonio nel tempo, con il massimo calo (drawdown).</p>
+    <h2>Storico patrimonio</h2>
+    <p class="lead">L'andamento del patrimonio nel tempo, con il massimo calo (drawdown).</p>
     <div>
       <button onclick="setWindow('24h')">24 ore</button>
       <button onclick="setWindow('7d')">7 giorni</button>
       <button onclick="setWindow('all')">tutto</button>
     </div>
+    <p class="muted">Ogni punto e' il patrimonio paper misurato in un ciclo. Verde = patrimonio, rosso = calo dal massimo (drawdown). La finestra scelta vale per il grafico e per il file CSV: 24 ore, 7 giorni o tutto lo storico.</p>
     <canvas id="chart" width="640" height="180"></canvas>
     <div id="history-meta" class="muted"></div>
   </section>
 <section class="grp-decisioni">
-    <h2>Market regime</h2>
-    <p class=\"lead\">Il regime di mercato letto dai dati: tendenza o laterale.</p>
+    <h2>Regime di mercato</h2>
+    <p class="lead">Il regime di mercato letto dai dati: tendenza o laterale.</p>
     <div id="regime">...</div>
   </section>
 <section class="grp-decisioni">
-    <h2>Trends (from the downloaded candles)</h2>
-    <p class=\"lead\">Le tendenze ricavate dalle candele scaricate.</p>
+    <h2>Tendenze (dalle candele scaricate)</h2>
+    <p class="lead">Le tendenze ricavate dalle candele scaricate.</p>
     <div id="trends">...</div>
   </section>
 <section class="grp-decisioni">
-    <h2>Context around the market</h2>
-    <p class=\"lead\">Il contesto intorno al mercato: notizie e indicatori pubblici.</p>
+    <h2>Contesto intorno al mercato</h2>
+    <p class="lead">Il contesto intorno al mercato: notizie e indicatori pubblici.</p>
     <div id="context">...</div>
     <div id="context-note" class="muted"></div>
   </section>
 <section class="grp-decisioni">
-    <h2>Strategies (strategy lab)</h2>
-    <p class=\"lead\">Le strategie del laboratorio con i loro numeri misurati.</p>
+    <h2>Strategie (laboratorio strategie)</h2>
+    <p class="lead">Le strategie del laboratorio con i loro numeri misurati.</p>
     <div id="strategies">...</div>
     <canvas id="lab-chart" width="640" height="180"></canvas>
     <div id="lab-meta" class="muted"></div>
   </section>
 <section class="grp-decisioni">
-    <h2>Live feed (websocket)</h2>
-    <p class=\"lead\">Il prezzo in tempo reale dal feed pubblico, con l'ora dell'ultimo tick.</p>
+    <h2>Prezzo in tempo reale (websocket)</h2>
+    <p class="lead">Il prezzo in tempo reale dal feed pubblico, con l'ora dell'ultimo tick.</p>
     <div id="live-feed">...</div>
   </section>
 <section class="grp-decisioni">
-    <h2>Price</h2>
-    <p class=\"lead\">Il prezzo corrente letto dalle fonti pubbliche.</p>
+    <h2>Prezzo</h2>
+    <p class="lead">Il prezzo corrente letto dalle fonti pubbliche.</p>
     <div id="price" class="big">...</div>
     <div id="price-meta" class="muted"></div>
   </section>
 <section class="grp-decisioni">
-    <h2>Risk</h2>
-    <p class=\"lead\">Rischio attuale: perdita giornaliera e calo massimo rispetto ai limiti.</p>
+    <h2>Rischio</h2>
+    <p class="lead">Rischio attuale: perdita giornaliera e calo massimo rispetto ai limiti.</p>
     <div id="risk">...</div>
     <div id="risk-bars"></div>
   </section>
 <section class="grp-decisioni">
-    <h2>Supervisor</h2>
-    <p class=\"lead\">Lo stato del supervisore che tiene in vita i processi locali.</p>
+    <h2>Supervisore</h2>
+    <p class="lead">Lo stato del supervisore che tiene in vita i processi locali.</p>
     <div id="supervisor">...</div>
   </section>
   </section>
 
 <section id="laboratorio">
     <h2>Laboratorio strategie (Block 26)</h2>
-    <p class=\"lead\">Le strategie provate con lo stesso motore e gli stessi costi. La tabella &egrave; ordinata per Sharpe (qualit&agrave; del rendimento rispetto al rischio). Nessun rendimento &egrave; promesso.</p>
+    <p class="lead">Le strategie provate con lo stesso motore e gli stessi costi. La tabella &egrave; ordinata per Sharpe (qualit&agrave; del rendimento rispetto al rischio). Nessun rendimento &egrave; promesso.</p>
     <div class="muted">Catalogo provato con un solo motore (costi 0,15%/lato, ribilancio mensile). Fuori campione: 2023-05-07 \u2192 2026-12-12. Prova precedente: 2019-01-01 \u2192 2023-05-06. Cancello scritto prima dei risultati in <code>reports/block26-gate.md</code>: batte la risk parity attuale, resta positiva a costi 0,30%/lato, non crolla nella prova. Rigenera con <code>nottra-quant lab</code>. Paper trading: nessun rendimento &egrave; promesso.</div>
     <div id="lab26">...</div>
   </section>
@@ -1462,33 +1485,33 @@ PAGE = """<!doctype html>
   </section>
 <section id="avvisi-work">
     <h2>Avvisi</h2>
-    <p class=\"lead\">Gli avvisi recenti del sistema: guasti, protezioni scattate, dati non disponibili. Se qualcosa &egrave; rosso, leggi qui cosa &egrave; successo.</p>
+    <p class="lead">Gli avvisi recenti del sistema: guasti, protezioni scattate, dati non disponibili. Se qualcosa &egrave; rosso, leggi qui cosa &egrave; successo.</p>
     <div id="avvisi">...</div>
   </section>
 <section>
     <h2>Registro forward</h2>
-    <p class=\"lead\">La prova in avanti (forward): i punti scritti giorno per giorno senza guardare il futuro.</p>
+    <p class="lead">La prova in avanti (forward): i punti scritti giorno per giorno senza guardare il futuro.</p>
     <div id="forward-status">...</div>
   </section>
 <section>
-    <h2>Protection refusals</h2>
-    <p class=\"lead\">Le operazioni fermate dalle protezioni, con il motivo.</p>
+    <h2>Rifiuti delle protezioni</h2>
+    <p class="lead">Le operazioni fermate dalle protezioni, con il motivo.</p>
     <div id="events" class="muted">...</div>
   </section>
 <section id="guardiani">
     <h2>Guardiani (Block 20-21, launcher Block 25)</h2>
-    <p class=\"lead\">I controlli automatici giornalieri e settimanali: se trovano un guasto, mandano un avviso.</p>
+    <p class="lead">I controlli automatici giornalieri e settimanali: se trovano un guasto, mandano un avviso.</p>
     <div class="muted">Tre task pianificati: <code>NottraQuant-ForwardDaily</code> (ogni giorno 08:05 locali, scrive il punto forward), <code>NottraQuant-WeeklySunday</code> (domenica 20:00 locali, report settimanale), <code>NottraQuant-GuardiansDaily</code> (ogni giorno 08:10 e 20:10 locali, esegue i sette controlli e manda l'avviso se trova un guasto). Controllo: <code>Get-ScheduledTaskInfo -TaskName &lt;nome&gt;</code> in PowerShell. Ogni task passa da <code>scripts/run_task.ps1</code>: log in <code>logs/tasks/forward.log</code>, <code>guardians.log</code>, <code>weekly.log</code> (inizio, fine, esito, ultime righe), timeout di 10 minuti con riga <code>TIMEOUT</code> e un nuovo tentativo. Blocco: ultima riga <code>START</code> senza <code>END</code> = in corso o fermato; <code>TIMEOUT</code> due volte = il comando si blocca; <code>FAIL ... exit=N</code> = errore del comando, righe <code>OUT</code> sopra.</div>
     <div id="guardians">...</div>
   </section>
 <section id="salute">
     <h2>Salute sistema</h2>
-    <p class=\"lead\">Lo stato dei processi e degli strumenti di controllo di questo PC.</p>
+    <p class="lead">Lo stato dei processi e degli strumenti di controllo di questo PC.</p>
     <div id="sys-health">...</div>
   </section>
 <section>
-    <h2>Process health</h2>
-    <p class=\"lead\">Lo stato dei processi locali del sistema.</p>
+    <h2>Salute del processo</h2>
+    <p class="lead">Lo stato dei processi locali del sistema.</p>
     <div id="health">...</div>
   </section>
   <section id="collegamento-exchange">
@@ -1527,41 +1550,42 @@ PAGE = """<!doctype html>
 
 <section id="universo-esteso">
     <h2>Universo esteso (ETF e azioni)</h2>
-    <p class=\"lead\">ETF e azioni seguiti come contesto: servono per confrontare, non per promettere.</p>
+    <p class="lead">ETF e azioni seguiti come contesto: servono per confrontare, non per promettere.</p>
     <div id="ext-universe">...</div>
   </section>
 <section id="apprendimento">
     <h2>Apprendimento walk-forward (Block 19)</h2>
-    <p class=\"lead\">Cosa ha imparato il sistema dal passato, senza guardare il futuro.</p>
+    <p class="lead">Cosa ha imparato il sistema dal passato, senza guardare il futuro.</p>
     <div id="wf-register">...</div>
   </section>
 <section>
-    <h2>Risk limits (token + confirmation)</h2>
-    <p class=\"lead\">I limiti di protezione: perdita giornaliera, calo massimo e quota massima per operazione. Cambiarli richiede token e conferma.</p>
+    <h2>Limiti di rischio (token + conferma)</h2>
+    <p class="lead">I limiti di protezione: perdita giornaliera, calo massimo e quota massima per operazione. Cambiarli richiede token e conferma.</p>
     <div id="limits-note" class="muted"></div>
-    <label>daily loss % <input type="number" id="limit-daily" step="0.1" min="0.1" max="99.9"></label><br>
-    <label>drawdown % <input type="number" id="limit-drawdown" step="0.1" min="0.1" max="99.9"></label><br>
-    <label>stake % <input type="number" id="limit-stake" step="1" min="1" max="100"></label><br>
-    <button onclick="saveLimits()">Save limits</button>
+    <label>perdita giornaliera % <input type="number" id="limit-daily" step="0.1" min="0.1" max="99.9"></label><br>
+    <label>calo massimo % <input type="number" id="limit-drawdown" step="0.1" min="0.1" max="99.9"></label><br>
+    <label>quota per operazione % <input type="number" id="limit-stake" step="1" min="1" max="100"></label><br>
+    <p class="muted">Perdita giornaliera: quanto si puo' perdere in un giorno prima di fermarsi. Calo massimo: quanto si puo' scendere dal massimo del patrimonio prima del blocco. Quota per operazione: quanta parte del patrimonio si rischia in una singola operazione.</p>
+    <button onclick="saveLimits()">Salva limiti</button>
     <div id="limits-out" class="muted"></div>
   </section>
 <section>
-    <h2>Session</h2>
-    <p class=\"lead\">Token locale e comandi di sessione: avvia, pausa, stop. Sul PC locale e solo da questo browser.</p>
+    <h2>Sessione</h2>
+    <p class="lead">Token locale e comandi di sessione: avvia, pausa, ferma. Sul PC locale e solo da questo browser.</p>
     <div id="session">...</div>
     <div style="margin-top:10px">
-      <input type="password" id="token" placeholder="local token" autocomplete="off">
+      <input type="password" id="token" placeholder="token locale" autocomplete="off">
       <button onclick="saveToken()">Salva token</button>
       <button onclick="act('pause')">Pausa</button>
-      <button onclick="act('stop')" class="danger">Stop</button>
+      <button onclick="act('stop')" class="danger">Ferma</button>
       <button onclick="act('restart')">Riavvio</button>
-      <button onclick="act('risk-resume')">risk-resume</button>
+      <button onclick="act('risk-resume')">riprendi dopo blocco</button>
     </div>
-    <pre id="out">no command run yet</pre>
+    <pre id="out">nessun comando eseguito</pre>
   </section>
 <section>
     <h2>Come funziona</h2>
-    <p class=\"lead\">Cosa fa il sistema, in parole semplici.</p>
+    <p class="lead">Cosa fa il sistema, in parole semplici.</p>
     <div id="come-funziona">
       <p><strong> Cosa fa l'agente.</strong> Ogni ciclo legge prezzi e contesto, propone al massimo un'operazione paper (apri, chiudi, riduci o niente) e la proposta passa tre filtri: limiti di rischio, strategia attiva, consenso dei segnali. Nessuna proposta si esegue da sola: serve l'approvazione di una persona.</p>
       <p><strong>Da dove prende i dati.</strong> Candele pubbliche Coinbase (senza chiave), contesto pubblico (Fear &amp; Greed, funding), RSS CoinDesk/Cointelegraph, e i file locali del paper. Il prezzo in tempo reale arriva dal websocket pubblico Coinbase; se cade, la pagina passa a REST e lo scrive («dati in ritardo, fonte REST»); se manca il tick, mostra l'ora vecchia dichiarata. Mai un prezzo inventato.</p>
@@ -1583,26 +1607,26 @@ PAGE = """<!doctype html>
         <tr><td>permessi insufficienti</td><td>la chiave non pu&ograve; leggere il saldo</td><td>nell'exchange abilita la sola lettura del saldo (niente prelievo, niente trading)</td></tr>
         <tr><td>exchange non raggiungibile</td><td>rete o exchange gi&ugrave;</td><td>controlla internet e riprova; se persiste, l'exchange &egrave; fermo</td></tr>
         <tr><td>limite di richieste</td><td>hai superato le richieste consentite (HTTP 429)</td><td>aspetta qualche minuto e riprova; il sistema passa da solo alla fonte successiva</td></tr>
-        <tr><td>token mancante (401)</td><td>i comandi richiedono il token locale</td><td>inserisci il token in «Session» e premi «Salva token»</td></tr>
+        <tr><td>token mancante (401)</td><td>i comandi richiedono il token locale</td><td>inserisci il token in «Sessione» e premi «Salva token»</td></tr>
       </tbody>
     </table>
     <p class="muted">Guida passo-passo completa: <code>docs/guida-dashboard.md</code>. Stato delle misure non ancora fatte: <code>docs/not-measured.md</code>.</p>
   </section>
 
 <section>
-    <h2>Headlines (context only)</h2>
-    <p class=\"lead\">Titoli recenti: solo contesto, non sono un segnale di acquisto o vendita.</p>
+    <h2>Titoli (solo contesto)</h2>
+    <p class="lead">Titoli recenti: solo contesto, non sono un segnale di acquisto o vendita.</p>
     <div id="news" class="muted">...</div>
     <div id="news-meta" class="muted"></div>
   </section>
 <section>
-    <h2>Sentiment (news + Fear &amp; Greed)</h2>
-    <p class=\"lead\">L'umore delle notizie e l'indice Fear &amp; Greed: solo contesto.</p>
+    <h2>Sentiment (notizie + paura e avidita')</h2>
+    <p class="lead">L'umore delle notizie e l'indice Fear &amp; Greed: solo contesto.</p>
     <div id="sentiment">...</div>
   </section>
 <section>
-    <h2>Historical market events (measured)</h2>
-    <p class=\"lead\">Eventi storici di mercato misurati sui dati, per confronto.</p>
+    <h2>Eventi storici di mercato (misurati)</h2>
+    <p class="lead">Eventi storici di mercato misurati sui dati, per confronto.</p>
     <div id="market-events">...</div>
   </section>
 <section id="grafico">
@@ -1673,8 +1697,8 @@ PAGE = """<!doctype html>
 const NA = "non disponibile";
 let windowName = "7d";
 function esc(text) {
-  return String(text == null ? "" : text).replace(/[&<>\"']/g, c => (
-    {"&": "&amp;", "<": "&lt;", ">": "&gt;", '\"': "&quot;", "'": "&#39;"}[c]
+  return String(text == null ? "" : text).replace(/[&<>"']/g, c => (
+    {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]
   ));
 }
 function num(value, digits = 2) {
@@ -1692,33 +1716,46 @@ async function getJson(url) {
 }
 function saveToken() {
   const value = document.getElementById("token").value.trim();
-  if (value) localStorage.setItem("nottra-token", value);
-  document.getElementById("out").textContent = "token saved in this browser only";
+  const out = document.getElementById("out");
+  if (!value) { out.textContent = "nessun token inserito: scrivi il token locale nel campo"; return; }
+  localStorage.setItem("nottra-token", value);
+  out.textContent = "token salvato solo in questo browser";
 }
 function setWindow(name) { windowName = name; drawHistory(); }
 function drawChart(series) {
   const canvas = document.getElementById("chart");
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  if (!series.length) return;
-  const values = series.map(p => p.equity);
-  const drawdowns = series.map(p => p.drawdown_pct);
+  const clean = (series || []).filter(p => p && Number.isFinite(Number(p.equity)) && Number.isFinite(Number(p.drawdown_pct)));
+  if (!clean.length) return;
+  const values = clean.map(p => Number(p.equity));
+  const drawdowns = clean.map(p => Number(p.drawdown_pct));
   function scale(data) {
     let lo = Math.min(...data), hi = Math.max(...data);
-    if (hi === lo) { hi += 1; lo -= 1; }
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [0, 1];
+    if (hi === lo) { const span = Math.max(1, Math.abs(hi) * 0.05); hi += span; lo -= span; }
+    if (hi - lo === 0 || !Number.isFinite(hi - lo)) return [0, 1];
     return [lo, hi];
   }
   function plot(data, color, invert) {
     const [lo, hi] = scale(data);
-    ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.beginPath();
+    ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2;
+    ctx.beginPath();
     data.forEach((value, i) => {
-      const x = series.length === 1 ? canvas.width / 2 : i / (series.length - 1) * (canvas.width - 16) + 8;
+      const x = clean.length === 1 ? canvas.width / 2 : i / (clean.length - 1) * (canvas.width - 16) + 8;
       let y = (value - lo) / (hi - lo);
       if (invert) y = 1 - y;
       const yy = canvas.height - 10 - y * (canvas.height - 20);
       if (i === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
     });
     ctx.stroke();
+    if (data.length === 1) {
+      let y = (data[0] - lo) / (hi - lo);
+      if (invert) y = 1 - y;
+      ctx.beginPath();
+      ctx.arc(canvas.width / 2, canvas.height - 10 - y * (canvas.height - 20), 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   plot(values, "#3fb950", false);
   plot(drawdowns, "#ff7b72", true);
@@ -1732,8 +1769,9 @@ async function drawHistory() {
     return;
   }
   drawChart(history.series);
-  meta.textContent = history.points + " points - from " + history.first_ts + " to " + history.last_ts +
-    " - green equity, red drawdown";
+  meta.textContent = history.points + " punti - dal " + history.first_ts + " al " + history.last_ts +
+    " - finestra " + (history.window_label || history.window || windowName) +
+    " - verde patrimonio, rosso drawdown";
 }
 let labBestCurve = null;
 let labRefCurve = null;
@@ -1748,7 +1786,7 @@ function drawLabChart(best, reference) {
   if (!series.length) {
     ctx.fillStyle = "#8b949e";
     ctx.font = "12px sans-serif";
-    ctx.fillText("non disponibile: no equity curve in the lab file", 10, 24);
+    ctx.fillText("non disponibile: nessuna curva nel file del laboratorio", 10, 24);
     return;
   }
   let lo = Infinity, hi = -Infinity, n = 0;
@@ -1796,19 +1834,19 @@ async function loadStrategiesLegacy() {
       (s.win_rate == null ? NA : (s.win_rate * 100).toFixed(1) + "%") + "</td><td>" +
       num(s.avg_hours, 1) + "</td></tr>"
     ).join("");
-    host.innerHTML = "<table><thead><tr><th>strategy</th><th>trades</th><th>return</th>" +
-      "<th>avg/trade</th><th>profit factor</th><th>max drawdown</th><th>win rate</th>" +
-      "<th>avg hours</th></tr></thead><tbody>" + rows + "</tbody></table>";
+    host.innerHTML = "<table><thead><tr><th>strategia</th><th>operazioni</th><th>rendimento</th>" +
+      "<th>media per operazione</th><th>rapporto profitti/perdite</th><th>calo massimo</th><th>percentuale vincenti</th>" +
+      "<th>ore medie</th></tr></thead><tbody>" + rows + "</tbody></table>";
     const best = (body.strategies || []).find(s => s.name === body.best_by_return);
     labBestCurve = best ? best.equity_curve : null;
     labRefCurve = body.reference_curve || null;
     drawLabChart(labBestCurve, labRefCurve);
     const meta = document.getElementById("lab-meta");
     if (meta) meta.textContent =
-      "green best by return (" + (best ? esc(best.label) : NA) +
-      "), blue buy and hold - generated " + esc(body.generated_at || NA) +
-      " - costs per side " + esc(body.fee_rate_per_side) +
-      " - source " + esc(body.path);
+      "verde migliore per rendimento (" + (best ? esc(best.label) : NA) +
+      "), blu compra e tieni - generato il " + esc(body.generated_at || NA) +
+      " - costi per lato " + esc(body.fee_rate_per_side) +
+      " - fonte " + esc(body.path);
   } catch (err) {
     host.textContent = NA + ": " + err;
   }
@@ -1994,7 +2032,9 @@ async function loadGuardians() {
     const rep = (await getJson("/api/guardians")).body;
     const dot = {ok: "🟢", attenzione: "🟡", guasto: "🔴"};
     const rows = (rep.checks || []).map(function (c) {
-      return "<tr><td>" + (dot[c.status] || "⚪") + " " + esc(c.status) + "</td><td>" + esc(c.name) + "</td><td>" + esc(c.proof || "") + (c.fix ? "<div class='warn'>" + esc(c.fix) + "</div>" : "") + "</td></tr>";
+      return "<tr><td>" + (dot[c.status] || "⚪") + " " + esc(c.status) + "</td><td>" + esc(c.name) +
+        (c.explanation ? "<div class='muted'>" + esc(c.explanation) + "</div>" : "") +
+        "</td><td>" + esc(c.proof || "") + (c.fix ? "<div class='warn'>" + esc(c.fix) + "</div>" : "") + "</td></tr>";
     }).join("");
     host.innerHTML = "<div class='muted'>controllo: " + esc(rep.checked_at || "") + " \u2014 esito: " + esc(rep.overall || "") + "</div>" +
       "<table><thead><tr><th>stato</th><th>controllo</th><th>prova</th></tr></thead><tbody>" + rows + "</tbody></table>";
@@ -2018,7 +2058,7 @@ async function loadPositions() {
   try {
     const p = (await getJson("/api/positions")).body;
     if (!p.available) { host.textContent = esc(p.reason || NA); return; }
-    if (!p.positions.length) { host.textContent = "no open position (measured: the trades file has no open trade)"; return; }
+    if (!p.positions.length) { host.textContent = "nessuna posizione aperta (misurato: il file operazioni non ha operazioni aperte)"; return; }
     host.innerHTML = "<table><thead><tr><th>pair</th><th>direction</th><th>entry</th><th>now</th><th>pnl %</th><th>pnl EUR</th><th>held (h)</th><th>reason</th></tr></thead><tbody>" +
       p.positions.map(function (x) {
         const cls = x.pnl_pct == null ? "" : (x.pnl_pct >= 0 ? "ok" : "bad");
@@ -2097,13 +2137,13 @@ async function loadDecisionLog() {
         const option = document.createElement("option"); option.value = name; option.textContent = name; select.appendChild(option);
       });
     }
-    if (!payload.records.length) { host.textContent = "no decision matches this filter"; return; }
-    host.innerHTML = "<table><thead><tr><th>time</th><th>pair</th><th>strategy</th><th>signal</th><th>price</th><th>risk</th><th>outcome</th><th>reason</th></tr></thead><tbody>" +
+    if (!payload.records.length) { host.textContent = "nessuna decisione con questo filtro"; return; }
+    host.innerHTML = "<table><thead><tr><th>ora</th><th>coppia</th><th>strategia</th><th>segnale</th><th>prezzo</th><th>rischio</th><th>esito</th><th>motivo</th></tr></thead><tbody>" +
       payload.records.map(function (r) {
         return "<tr><td>" + esc(String(r.ts).slice(0, 19)) + "</td><td>" + esc(r.pair) + "</td><td>" + esc(r.strategy) +
           "</td><td>" + esc(r.signal) + "</td><td>" + num(r.price) + "</td><td>" +
-          (r.blocked_by_risk ? "<span class='bad'>blocked: " + esc((r.risk_block || {}).reason || "") + "</span>" : "allowed") +
-          "</td><td>" + esc(r.outcome || "open") + (r.outcome_pct == null ? "" : " " + pct(r.outcome_pct)) +
+          (r.blocked_by_risk ? "<span class='bad'>bloccata: " + esc((r.risk_block || {}).reason || "") + "</span>" : "permessa") +
+          "</td><td>" + esc(r.outcome || "aperta") + (r.outcome_pct == null ? "" : " " + pct(r.outcome_pct)) +
           "</td><td>" + esc(r.reason) + "</td></tr>";
       }).join("") + "</tbody></table>";
   } catch (err) { host.textContent = NA + ": " + err; }
@@ -2185,8 +2225,8 @@ async function toggleStrategy(name, on) {
   const out = document.getElementById("out");
   try {
     const data = await postJson("/api/strategy-switch", {name: name, on: on});
-    if (out) out.textContent = "strategy " + name + ": " + (data.on ? "on" : "off");
-  } catch (err) { if (out) out.textContent = "strategy switch failed: " + err.message; }
+    if (out) out.textContent = "strategia " + name + ": " + (data.on ? "attiva" : "spenta");
+  } catch (err) { if (out) out.textContent = "cambio strategia non riuscito: " + err.message; }
   loadStrategies2();
 }
 async function loadStrategies2() {
@@ -2203,11 +2243,11 @@ async function loadStrategies2() {
         "</td><td>" + pct(metrics.total_return_pct) + "</td><td>" + num(metrics.profit_factor) +
         "</td><td>" + pct(metrics.max_drawdown_pct) + "</td><td>" +
         (metrics.win_rate == null ? NA : (metrics.win_rate * 100).toFixed(1) + "%") + "</td><td>" +
-        (on ? "<span class='ok'>on</span> <button class='switch-btn' data-name='" + esc(s.name) + "' data-on='false'>Stop</button>"
-             : "<span class='warn'>off</span> <button class='switch-btn' data-name='" + esc(s.name) + "' data-on='true'>Start</button>") +
+        (on ? "<span class='ok'>attiva</span> <button class='switch-btn' data-name='" + esc(s.name) + "' data-on='false'>Spegni</button>"
+             : "<span class='warn'>spenta</span> <button class='switch-btn' data-name='" + esc(s.name) + "' data-on='true'>Accendi</button>") +
         "</td></tr>";
     }).join("");
-    host.innerHTML = "<table><thead><tr><th>strategy</th><th>name</th><th>trades</th><th>return</th><th>profit factor</th><th>max drawdown</th><th>win rate</th><th>state</th></tr></thead><tbody>" + rows + "</tbody></table>";
+    host.innerHTML = "<table><thead><tr><th>strategia</th><th>nome</th><th>operazioni</th><th>rendimento</th><th>rapporto profitti/perdite</th><th>calo massimo</th><th>percentuale vincenti</th><th>stato</th></tr></thead><tbody>" + rows + "</tbody></table>";
     host.querySelectorAll(".switch-btn").forEach(function (b) {
       b.addEventListener("click", function () { toggleStrategy(b.dataset.name, b.dataset.on === "true"); });
     });
@@ -2800,26 +2840,26 @@ async function refresh() {
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
   document.getElementById("price-meta").textContent =
-    "source: " + p.source + " - pair " + p.pair + " - " + p.ts +
+    "fonte: " + p.source + " - coppia " + p.pair + " - " + p.ts +
     (p.note ? " - " + p.note : "") +
-    (Object.keys(p.errors || {}).length ? " - errors: " + JSON.stringify(p.errors) : "");
+    (Object.keys(p.errors || {}).length ? " - errori: " + JSON.stringify(p.errors) : "");
   const feedHost = document.getElementById("live-feed");
   if (feedHost) {
     try {
       const feed = (await getJson("/api/live-feed")).body;
       const latency = feed.latency_ms == null ? "non disponibile" : feed.latency_ms + " ms";
       if (feed.available) {
-        feedHost.innerHTML = "<div class='ok'>connected - " + esc(feed.pair) + "</div>" +
-          "<div class='muted'>last tick " + esc(feed.received_at || NA) +
+        feedHost.innerHTML = "<div class='ok'>connesso - " + esc(feed.pair) + "</div>" +
+          "<div class='muted'>ultimo tick " + esc(feed.received_at || NA) +
           " - exchange " + esc(feed.exchange_ts || NA) +
-          " - latency " + latency + " (" + esc(feed.latency_note) + ")</div>";
+          " - latenza " + latency + " (" + esc(feed.latency_note) + ")</div>";
       } else {
         feedHost.innerHTML = "<div class='warn'>feed " + esc(feed.state || "?") +
-          " - the price above comes from REST</div>" +
-          "<div class='muted'>last tick " + esc(feed.received_at || NA) +
-          " - attempts " + esc(feed.attempts) +
-          " - next try in " + esc(feed.next_delay_s) + " s" +
-          (feed.last_error ? " - last error " + esc(feed.last_error) : "") + "</div>";
+          " - il prezzo sopra arriva da REST</div>" +
+          "<div class='muted'>ultimo tick " + esc(feed.received_at || NA) +
+          " - tentativi " + esc(feed.attempts) +
+          " - prossimo tentativo tra " + esc(feed.next_delay_s) + " s" +
+          (feed.last_error ? " - ultimo errore " + esc(feed.last_error) : "") + "</div>";
       }
     } catch (err) { feedHost.textContent = "non disponibile: " + err; }
   }
@@ -2832,7 +2872,7 @@ async function refresh() {
     ? '<div class="bad">HALTED: ' + esc(risk.halt_reason || "no reason stored") + "</div>"
     : (risk.paused
         ? '<div class="warn">entries blocked: the session is paused</div>'
-        : '<div class="ok">entries allowed</div>');
+        : '<div class="ok">ingressi permessi</div>');
   const staleNote = risk.state_stale
     ? '<div class="warn">state file from ' + esc(risk.state_day || "?") +
       ": these values may belong to another run</div>"
@@ -2912,41 +2952,41 @@ async function refresh() {
       (s.reason ? "<td class='bad'>" + esc(s.reason) + "</td>" : "<td></td>") + "</tr>";
   }).join("");
   document.getElementById("context").innerHTML = ctx.available
-    ? "<table><tr><th>source</th><th>status</th><th>value</th><th>read at (UTC) - latency</th><th></th></tr>" + rows + "</table>"
+    ? "<table><tr><th>fonte</th><th>stato</th><th>valore</th><th>letto alle (UTC) - latenza</th><th></th></tr>" + rows + "</table>"
     : NA + " - " + esc(ctx.note || "");
   const note = (await getJson("/api/context-note")).body;
   document.getElementById("context-note").textContent = note.text || "";
 
   const sup = (await getJson("/api/supervisor")).body;
   document.getElementById("supervisor").innerHTML = "<table>" +
-    "<tr><th>process</th><td>" + (sup.running ? "running (pid " + sup.pid + ")" : "not running") + "</td></tr>" +
-    "<tr><th>restarts last hour</th><td>" + sup.restarts_last_hour + " / " + sup.max_restarts_per_hour + "</td></tr>" +
-    "<tr><th>stopped for good</th><td>" + (sup.stopped_forever ? "yes" : "no") +
+    "<tr><th>processo</th><td>" + (sup.running ? "in esecuzione (PID " + sup.pid + ")" : "non in esecuzione") + "</td></tr>" +
+    "<tr><th>riavvii ultima ora</th><td>" + sup.restarts_last_hour + " / " + sup.max_restarts_per_hour + "</td></tr>" +
+    "<tr><th>fermato del tutto</th><td>" + (sup.stopped_forever ? "si" : "no") +
     (sup.reason ? " - " + esc(sup.reason) : "") + "</td></tr>" +
     "</table>" + (sup.last_events && sup.last_events.length
       ? "<ul>" + sup.last_events.map(e => "<li>" + esc(e.ts) + " " + esc(e.event) +
           " - " + esc(e.reason || "") + "</li>").join("") + "</ul>"
-      : "<div class='muted'>no supervisor event yet</div>");
+      : "<div class='muted'>nessun evento del supervisore</div>");
 
   const session = (await getJson("/api/status")).body;
   document.getElementById("session").innerHTML =
     "<table>" +
-    "<tr><th>process</th><td>" + (session.running ? "running (pid " + session.pid + ")" : "not running") + "</td></tr>" +
-    "<tr><th>paused</th><td>" + (session.paused ? "yes" : "no") + "</td></tr>" +
-    "<tr><th>reason</th><td>" + esc(session.reason || NA) + "</td></tr>" +
+    "<tr><th>processo</th><td>" + (session.running ? "in esecuzione (PID " + session.pid + ")" : "non in esecuzione") + "</td></tr>" +
+    "<tr><th>in pausa</th><td>" + (session.paused ? "si" : "no") + "</td></tr>" +
+    "<tr><th>motivo</th><td>" + esc(session.reason || NA) + "</td></tr>" +
     "</table>";
 
   const registry = (await getJson("/api/registry")).body;
   document.getElementById("events").innerHTML = registry.protection_events.length
-    ? "<table><tr><th>time</th><th>pair</th><th>limit</th><th>reason</th></tr>" +
+    ? "<table><tr><th>ora</th><th>coppia</th><th>limite</th><th>motivo</th></tr>" +
       registry.protection_events.map(r => "<tr><td>" + esc(r.ts) + "</td><td>" + esc(r.pair) +
         "</td><td>" + esc(r.limit_name) + "</td><td>" + esc(r.reason) + "</td></tr>").join("") + "</table>"
-    : NA + (registry.available ? " (no refusal recorded)" : ": " + esc(registry.reason));
+    : NA + (registry.available ? " (nessun rifiuto registrato)" : ": " + esc(registry.reason));
   document.getElementById("decisions").innerHTML = registry.decisions.length
-    ? "<table><tr><th>time</th><th>pair</th><th>signal</th><th>price</th><th>reason</th></tr>" +
+    ? "<table><tr><th>ora</th><th>coppia</th><th>segnale</th><th>prezzo</th><th>motivo</th></tr>" +
       registry.decisions.map(r => "<tr><td>" + esc(r.ts) + "</td><td>" + esc(r.pair) + "</td><td>" +
         esc(r.signal) + "</td><td>" + num(r.price) + "</td><td>" + esc(r.reason) + "</td></tr>").join("") + "</table>"
-    : NA + (registry.available ? " (no decision yet)" : ": " + esc(registry.reason));
+    : NA + (registry.available ? " (nessuna decisione per ora)" : ": " + esc(registry.reason));
 
   const news = (await getJson("/api/news")).body;
   document.getElementById("news").innerHTML = news.items.length
@@ -3151,11 +3191,12 @@ async function loadForward() {
   const host = document.getElementById("forward-status"); if (!host) return;
   try {
     const f = (await getJson("/api/forward")).body;
-    host.innerHTML = f.available
+    const expl = f.explanation ? "<div class='muted'>" + esc(f.explanation) + "</div>" : "";
+    host.innerHTML = (f.available
       ? "<div>ultimo punto forward: <strong>" + esc(f.last_date) + "</strong> (punti: " + esc(f.points) +
         ", età: " + esc(f.age_days) + " giorni)</div>" +
         (f.stale ? "<div class='bad'>" + esc(f.warning || "") + " — esegui: nottra-quant forward-paper</div>" : "<div class='ok'>punto recente</div>")
-      : "<div class='bad'>" + esc(f.warning || "nessun punto forward") + " — esegui: nottra-quant forward-paper</div>";
+      : "<div class='bad'>" + esc(f.warning || "nessun punto forward") + " — esegui: nottra-quant forward-paper</div>") + expl;
   } catch (err) { host.textContent = NA + ": " + err; }
 }
 async function loadStatoChart() {

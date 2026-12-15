@@ -30,6 +30,10 @@ LOG = ROOT / "reports" / "block11_forward.jsonl"
 STATE = ROOT / "paper" / "forward_state.json"
 START_EQUITY = 10000.0
 COST_PER_SIDE = 0.0015
+EXPLANATION = (
+    "Il forward paper usa pesi fissi di rischio paritario e scrive un punto al giorno "
+    "senza guardare il futuro; ogni punto viene dalle chiusure reali piu' recenti."
+)
 
 
 def _rows(path: Path) -> list[dict[str, Any]]:
@@ -62,7 +66,8 @@ def forward_status(log_path: Path = LOG) -> dict[str, Any]:
     dates = sorted(_existing_dates(Path(log_path)))
     if not dates:
         return {"available": False, "last_date": None, "points": 0,
-                "stale": True, "warning": "nessun punto forward registrato"}
+                "stale": True, "warning": "nessun punto forward registrato",
+                "explanation": EXPLANATION}
     last = dates[-1]
     try:
         age = (datetime.now(UTC).date() - datetime.fromisoformat(last).date()).days
@@ -71,6 +76,7 @@ def forward_status(log_path: Path = LOG) -> dict[str, Any]:
     stale = age is None or age > 2
     return {"available": True, "last_date": last, "points": len(dates),
             "age_days": age, "stale": stale,
+            "explanation": EXPLANATION,
             "warning": (f"ultimo punto forward del {last}: sono passati {age} giorni (>2)" if stale else "")}
 
 

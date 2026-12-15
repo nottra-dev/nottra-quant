@@ -220,8 +220,8 @@ def test_page_has_the_warning_and_the_apis_answer(server):
     with urllib.request.urlopen(base + "/", timeout=10) as response:
         body = response.read().decode("utf-8")
         assert response.status == 200
-        assert "does not predict the future" in body
-        assert "simulated" in body
+        assert "non prevede il futuro" in body
+        assert "simulato" in body
     routes = (
         "/api/price", "/api/risk", "/api/regime", "/api/registry", "/api/news",
         "/api/status", "/api/trends", "/api/context", "/api/context-note",

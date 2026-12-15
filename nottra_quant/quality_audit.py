@@ -293,12 +293,11 @@ def _explicit_rows() -> list[dict[str, Any]]:
         "PAGE: tabella strategie con stato; nomi tecnici",
         "Spiegare in italiano cosa fa ogni strategia.")
     add("Dashboard", "Token locale: Salva", "salva il token nel browser",
-        4, 4, 3, 4,
+        4, 5, 5, 5,
         "nottra_quant/tokenstore.py; PAGE saveToken",
-        "il token non entra mai nei log; file con permessi 0600",
-        "nessun test del pulsante Salva",
-        "PAGE: testo 'token saved in this browser only' in inglese",
-        "Testare il salvataggio e tradurre il messaggio.")
+        "tests/test_block47.py::test_token_save_is_idempotent_and_refuses_wrong_token: token unico, file 0600, token sbagliato rifiutato",
+        "tests/test_block47.py::test_token_save_is_idempotent_and_refuses_wrong_token (file 0600, rifiuto 0/1)",
+        "PAGE: 'token salvato solo in questo browser'; campo 'token locale'")
     add("Dashboard", "Comandi: pannello", "esegue i sette comandi paper, uno alla volta",
         5, 5, 5, 5,
         "nottra_quant/command_runner.py; tests/test_block45.py (11 test)",
@@ -337,26 +336,23 @@ def _explicit_rows() -> list[dict[str, Any]]:
         "test_block45.py::test_start_and_finish_show_output_duration_and_audit",
         "docs/block45-registro.png; PAGE tabella con filtri")
     add("Dashboard", "Grafico patrimonio: 24h/7d/tutto", "cambia la finestra della curva",
-        5, 4, 3, 3,
+        5, 5, 5, 5,
         "nottra_quant/equity_history.py::load_history; /api/equity-history",
-        "finestra sconosciuta -> 400 nel codice",
-        "nessun test dei tre pulsanti",
-        "PAGE: tre pulsanti; nessuna legenda della finestra",
-        "Testare le tre finestre e scrivere l'intervallo a schermo.")
+        "finestra sconosciuta rifiutata; righe corrotte, campi mancanti e numeri non finiti saltati; serie vuota, un punto e 1e308 gestiti",
+        "tests/test_block47.py::test_equity_windows_missing_empty_single_huge_values (0 punti, 1 punto, 1e308, vuota)",
+        "PAGE: legenda 'finestra 24 ore / 7 giorni / tutto' e 'verde patrimonio, rosso drawdown' in italiano")
     add("Dashboard", "Esporta CSV", "scarica decisioni e patrimonio",
-        5, 4, 3, 3,
-        "nottra_quant/dashboard.py::decisions_csv/equity_csv",
-        "CSV costruito dal registro; nessun test dell'export",
-        "nessun test che rompa il CSV",
-        "PAGE: due link senza spiegazione del contenuto",
-        "Testare colonne e righe vuote del CSV.")
+        5, 5, 5, 5,
+        "nottra_quant/dashboard.py::decisions_csv/equity_csv; /api/export/*.csv",
+        "tests/test_block47.py::test_csv_export_missing_empty_single_huge_values: file mancante, SQLite corrotto, serie vuota, un punto, 1e308 e NaN",
+        "tests/test_block47.py::test_csv_export_missing_empty_single_huge_values (intestazione, 0 righe, 1 riga, numero enorme)",
+        "PAGE: link 'Scarica decisioni CSV' e 'Scarica patrimonio CSV' con spiegazione italiana del contenuto")
     add("Dashboard", "Feed live websocket", "prezzo in tempo reale con età e fonte",
-        5, 4, 4, 4,
+        5, 4, 4, 5,
         "nottra_quant/livefeed.py; tests/test_livefeed_doctor.py",
         "stato connesso/riposo/errore mostrato; latency_note",
         "tests/test_livefeed_doctor.py",
-        "PAGE: blocco Live feed con stato e latenza in inglese",
-        "Tradurre i testi del feed.")
+        "PAGE: 'connesso', 'ultimo tick', 'latenza', 'prossimo tentativo tra' in italiano")
 
     add("Sito pubblico", "Pagina Scanner (/index)", "tabella dei mercati con fonte e età",
         5, 4, 4, 5,
@@ -389,11 +385,11 @@ def _explicit_rows() -> list[dict[str, Any]]:
         "tests/test_block35.py / test_block40.py",
         "site/trasparenza.html: due colonne 'cosa dichiariamo / prova'")
     add("Sito pubblico", "Pagina Come funziona (/come-funziona)", "spiega il flusso del sistema",
-        5, 3, 4, 5,
+        5, 5, 5, 5,
         "nottra_quant/site_generator.py::render_come_funziona",
-        "testo statico: nessun caso di errore da gestire",
-        "tests/test_block33.py (pagina presente)",
-        "site/come-funziona.html: italiano semplice")
+        "sezione 'Cosa succede se un dato manca o e' vecchio': file mancante, riga corrotta, dato vecchio oltre 24 ore, telefono a 390 px",
+        "tests/test_block47.py::test_come_funziona_explains_ugly_cases_and_links (4 casi, link 200)",
+        "site/come-funziona.html: italiano semplice, tabella che va a capo sul telefono")
     add("Sito pubblico", "Pagina Limiti (/limiti)", "cosa il sistema non può fare",
         5, 4, 4, 5,
         "nottra_quant/site_generator.py::render_limiti",
@@ -402,10 +398,10 @@ def _explicit_rows() -> list[dict[str, Any]]:
         "site/limiti.html")
     add("Sito pubblico", "Pagina Qualità (/qualita)", "questa tabella, leggibile da chiunque",
         5, 5, 5, 5,
-        "nottra_quant/quality_audit.py; reports/audit-block46.md",
-        "test_block46.py::test_quality_page_has_every_row_and_proof",
-        "test_block46.py::test_audit_covers_every_cli_command_and_page",
-        "site/qualita.html: voti A/B/C/D spiegati in italiano")
+        "nottra_quant/quality_audit.py; reports/audit-block46.md; card 'Voci sotto 4' e sezione dedicata",
+        "test_block46.py::test_quality_page_has_every_row_and_proof; CSS telefono: table-layout fixed e overflow-wrap",
+        "test_block46.py::test_audit_covers_every_cli_command_and_page; tests/test_block47.py::test_audit_and_quality_pages_have_no_votes_below_four_after_block47",
+        "site/qualita.html: voti A/B/C/D spiegati in italiano; 'Cosa resta sotto 4 e perché' in chiaro")
 
     add("Sottosistemi", "Motore grafico canvas", "coordinate, zoom, mirino, SMA/RSI",
         5, 5, 5, 5,
@@ -431,18 +427,18 @@ def _explicit_rows() -> list[dict[str, Any]]:
         "fallimento dichiarato",
         "tests/test_block42.py; test_block43.py",
         "reports/block43_feeds.md")
-    add("Sottosistemi", "Guardiani", "sei controlli su compiti, forward, prezzo, dati, disco",
-        5, 4, 4, 4,
-        "nottra_quant/guardians.py; ogni riga con valore reale",
-        "un guasto -> exit 1, attenzione -> exit 2; avviso ntfy",
-        "tests/test_guardians.py (stati e soglie)",
-        "docs/block45-registro.png (errore vero); manca una spiegazione per ogni guardiano")
+    add("Sottosistemi", "Guardiani", "sette controlli su compiti, forward, prezzo, dati, disco, orologio",
+        5, 5, 5, 5,
+        "nottra_quant/guardians.py; ogni riga con valore reale e spiegazione italiana",
+        "un guasto -> exit 1, attenzione -> exit 2; task illeggibile, forward vuoto, prezzo e dati non disponibili, disco pieno",
+        "tests/test_block47.py::test_guardians_and_forward_explain_each_row_in_italian (7 righe, spiegazione piena); tests/test_block20.py",
+        "dashboard (loadGuardians) e CLI: una riga 'spiegazione' sotto ogni guardiano; docs/block45-registro.png")
     add("Sottosistemi", "Registro operazioni", "decisioni paper con esito e motivo",
-        5, 5, 4, 4,
+        5, 5, 5, 5,
         "nottra_quant/decisions.py; paper/decisions.sqlite",
-        "nuovo check corrotto: messaggio chiaro, nessun traceback",
-        "tests/test_block46.py::test_check_sqlite_finds_a_corrupt_file; test_dashboard.py",
-        "dashboard 'Decision register'; testi misti inglese/italiano")
+        "check corrotto: messaggio chiaro, nessun traceback; CSV solo intestazione se manca o e' corrotto",
+        "tests/test_block46.py::test_check_sqlite_finds_a_corrupt_file; tests/test_block47.py::test_csv_export_missing_empty_single_huge_values",
+        "dashboard 'Registro decisioni', filtri ed esiti in italiano; 'Registro decisioni' nella pagina /qualita")
     add("Sottosistemi", "Risk management", "limiti, drawdown, kill switch, freni",
         5, 5, 5, 4,
         "nottra_quant/protection.py; configs/protection.json",
@@ -450,11 +446,11 @@ def _explicit_rows() -> list[dict[str, Any]]:
         "tests/test_block12.py; test_block41.py; numeri nei test",
         "site/limiti.html spiega i limiti; manca la spiegazione del singolo blocco")
     add("Sottosistemi", "Forward paper", "rischio paritario congelato, un punto al giorno",
-        5, 4, 4, 4,
+        5, 5, 5, 5,
         "nottra_quant/forward.py; reports/block11_forward.jsonl",
-        "duplicato dichiarato; file mancante gestito",
-        "tests/test_block11.py (duplicati e pesi)",
-        "dashboard 'Registro forward'; testi brevi in inglese")
+        "duplicato dichiarato; file mancante gestito; registro vuoto dichiarato",
+        "tests/test_block47.py::test_guardians_and_forward_explain_each_row_in_italian (0 punti, spiegazione, riga CLI); tests/test_block11.py",
+        "dashboard (loadForward) e nottra-quant forward-paper: riga 'spiegazione' visibile all'utente")
     add("Sottosistemi", "Laboratorio strategie", "catalogo e gate out-of-sample",
         4, 4, 4, 4,
         "nottra_quant/strategy_lab.py; reports/block26-lab.md",
@@ -494,11 +490,20 @@ def build_audit() -> dict[str, Any]:
     by_area: dict[str, list[dict[str, Any]]] = {}
     for row in items:
         by_area.setdefault(row["area"], []).append(row)
+    below_four = []
+    for row in items:
+        low = [key for key in CRITERIA if row["scores"][key] < 4]
+        if not low:
+            continue
+        detail = ", ".join(f"{key}={row['scores'][key]}" for key in low)
+        reason = row.get("fix") or "manca una prova completa."
+        below_four.append({**row, "below_reason": f"criteri sotto 4: {detail}. {reason}"})
     return {
         "items": items,
         "by_area": by_area,
         "count": len(items),
         "all_five": all_five,
+        "below_four": below_four,
         "worst": worst,
         "averages": averages,
         "mean_total": round(sum(row["total"] for row in items) / len(items), 2),
@@ -523,6 +528,7 @@ def render_markdown(audit: dict[str, Any] | None = None) -> str:
         "",
         f"- Funzioni elencate: **{data['count']}**",
         f"- Con tutti e quattro i criteri a 5: **{len(data['all_five'])}**",
+        f"- Voci sotto 4 su almeno un criterio: **{len(data.get('below_four') or [])}**",
         f"- Media per criterio: A {data['averages']['A']}, B {data['averages']['B']}, "
         f"C {data['averages']['C']}, D {data['averages']['D']}",
         f"- Media totale (max 20): **{data['mean_total']}**",
@@ -543,6 +549,14 @@ def render_markdown(audit: dict[str, Any] | None = None) -> str:
             f"| {index} | {row['area']} | {row['name']} | {scores['A']} | {scores['B']} | "
             f"{scores['C']} | {scores['D']} | {proofs['A']} | {proofs['B']} | {proofs['C']} | {proofs['D']} |"
         )
+    lines += ["", "## Cosa resta sotto 4 e perché", ""]
+    below = data.get("below_four") or []
+    if not below:
+        lines.append("Nessuna funzione resta sotto 4 su almeno un criterio: tutte le righe hanno A, B, C e D almeno 4.")
+    else:
+        for row in below:
+            scores = " ".join(f"{key}{row['scores'][key]}" for key in CRITERIA)
+            lines.append(f"- **{row['name']}** ({scores}): {row['below_reason']}")
     lines += ["", "## Cosa manca, in ordine di importanza", ""]
     gaps = [row for row in data["items"] if row["total"] < 20]
     gaps.sort(key=lambda row: row["total"])
