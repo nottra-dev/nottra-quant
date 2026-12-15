@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from . import equity_history, session, tokenstore
+from . import antiloss, equity_history, session, tokenstore
 from . import mode as mode_mod
 from .command_runner import CommandRunner
 from .context import context_overview
@@ -87,6 +87,9 @@ DECISIONS_DB = PAPER / "decisions.sqlite"
 TRADES_DB = PAPER / "trades.sqlite"
 PAPER_CONFIG = ROOT / "configs" / "paper.json"
 PROTECTION_CONFIG = ROOT / "configs" / "protection.json"
+ANTILOSS_CONFIG = ROOT / "configs" / "antiloss.json"
+ANTILOSS_STATE = ROOT / "paper" / "antiloss_state.json"
+ANTILOSS_REPORT = ROOT / "reports" / "block48.json"
 DATA_DIR = ROOT / "user_data" / "data" / "coinbase"
 
 COINBASE_URL = "https://api.exchange.coinbase.com/products/{pair}/ticker"
@@ -1270,6 +1273,65 @@ def set_protection_switch(name: str, on: bool) -> dict[str, Any]:
             "state": session.status(), "read_at": now_iso()}
 
 
+def antiloss_payload(
+    config_path: Path | None = None,
+    state_path: Path | None = None,
+    report_path: Path | None = None,
+) -> dict[str, Any]:
+    """Block 48: six rules, current values, switches, live regime and before/after."""
+    try:
+        cfg = antiloss.load_config(config_path if config_path is not None else ANTILOSS_CONFIG)
+    except (OSError, ValueError) as exc:
+        return {"available": False, "reason": f"config antiloss illeggibile: {exc.__class__.__name__}"}
+    state = antiloss.load_state(state_path if state_path is not None else ANTILOSS_STATE)
+    payload = antiloss.status_payload(cfg, state)
+    report_file = Path(report_path) if report_path is not None else ANTILOSS_REPORT
+    report: dict[str, Any] = {}
+    if report_file.exists():
+        try:
+            loaded = json.loads(report_file.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                report = loaded
+        except (OSError, ValueError):
+            report = {}
+    if not payload["state"].get("last_decision") and report.get("latest_block"):
+        block = report["latest_block"]
+        payload["state"]["last_decision"] = {
+            "ts": block.get("ts"), "allowed": block.get("allowed"),
+            "blocked_by": block.get("blocked_by"), "rule_label": block.get("rule_label"),
+            "reason": block.get("reason"), "entry": block.get("entry"),
+        }
+    payload["regime"] = antiloss.current_regime_now(cfg)
+    payload["report"] = {
+        "generated_at": report.get("generated_at"),
+        "before": report.get("before"),
+        "after": report.get("after"),
+        "survival": report.get("survival"),
+        "sources": report.get("sources"),
+        "cost": report.get("cost"),
+        "measured": report.get("measured", False),
+        "report_path": str(report_file),
+    }
+    payload["source"] = str(ANTILOSS_CONFIG)
+    return payload
+
+
+def set_antiloss_switch(name: str, on: bool, config_path: Path | None = None) -> dict[str, Any]:
+    """One real switch per anti-loss rule, persisted in configs/antiloss.json."""
+    if name not in antiloss.RULES:
+        return {"ok": False, "reason": f"unknown antiloss rule: {name}"}
+    try:
+        cfg = antiloss.set_rule_enabled(
+            name, bool(on), config_path if config_path is not None else ANTILOSS_CONFIG
+        )
+    except (OSError, ValueError) as exc:
+        return {"ok": False, "reason": f"antiloss switch failed: {exc.__class__.__name__}: {exc}"}
+    return {
+        "ok": True, "name": name, "on": bool(on),
+        "enabled": cfg.rule_enabled(name), "read_at": now_iso(),
+    }
+
+
 def live_ticks(feed: Any, limit: int = 120) -> dict[str, Any]:
     """A3/A4: recent measured ticks for the real-time price curve."""
     if feed is None:
@@ -1306,6 +1368,7 @@ PAGE = """<!doctype html>
   <p class="muted">ultimo aggiornamento: <span id="updated-at">...</span></p>
 <nav class="topnav" aria-label="sezioni">
   <a href="#stato-adesso">1. Stato adesso</a>
+  <a href="#antiloss">Motore anti-perdita (Block 48)</a>
   <a href="#comandi">Comandi (Block 45)</a>
   <a href="#fonti-dati">2. Fonti dati</a>
   <a href="#decisioni-evidenza">3. Decisioni e posizioni</a>
@@ -1332,6 +1395,12 @@ PAGE = """<!doctype html>
       <button onclick="act('emergency-stop')" class="danger">Stop di emergenza</button>
     </div>
     <div id="protection-switches" class="muted"></div>
+  </section>
+<section id="antiloss">
+    <h2>Motore anti-perdita (Block 48)</h2>
+    <p class="lead">Sei regole misurate sui dati reali. Ogni regola ha il suo interruttore e il valore attuale. Ogni ingresso rifiutato dice quale regola lo ha fermato. Lo stop di portafoglio riparte solo con un comando esplicito (<code>nottra-quant risk-resume</code>) o dopo la finestra scelta.</p>
+    <div id="antiloss-host" role="status" aria-live="polite">caricamento regole anti-perdita...</div>
+    <div style="margin-top:8px"><button onclick="act('risk-resume')">Riprendi stop (comando esplicito risk-resume)</button></div>
   </section>
 <section id="comandi">
     <h2>Comandi (Block 45)</h2>
@@ -3166,7 +3235,61 @@ async function toggleProtection(name, on) {
   try { await postJson("/api/protection-switch", {name: name, on: on}); } catch (err) { /* shown below */ }
   loadProtectionSwitches();
 }
+async function toggleAntiLoss(name, on) {
+  try { await postJson("/api/antiloss-switch", {name: name, on: on}); } catch (err) { /* shown below */ }
+  loadAntiLoss();
+}
+function _alPct(value) {
+  if (value == null) return "non misurato";
+  return String(Number(value).toFixed(4)).replace(".", ",") + "%";
+}
+async function loadAntiLoss() {
+  const host = document.getElementById("antiloss-host"); if (!host) return;
+  try {
+    const d = (await getJson("/api/antiloss")).body;
+    if (!d.available) { host.textContent = NA + ": " + (d.reason || "config assente"); return; }
+    const reg = d.regime || {};
+    const st = d.state || {};
+    const last = st.last_decision || {};
+    const rep = d.report || {};
+    const before = rep.before || null;
+    const after = rep.after || null;
+    const surv = rep.survival || {};
+    let html = "";
+    html += "<div class='al-box " + (reg.blocked ? "bad" : "ok") + "'><strong>Regime ora: " + esc(reg.label || "non misurato") + "</strong> - " + esc(reg.decision || "non misurato") +
+      "<br><span class='muted'>ADX " + num(reg.adx) + " (soglia " + num((reg.thresholds || {}).adx_min) + ") · range " + num(reg.range_pct, 4) + "% (soglia " + num((reg.thresholds || {}).range_min_pct, 4) + "%) · ATR " + num(reg.atr_pct, 4) + "%. Chi decide: " + esc(reg.decider || NA) + ". Candela " + esc(reg.candle || NA) + " · fonte " + esc(reg.source || NA) + "</span></div>";
+    html += "<div class='al-box " + (last.allowed ? "ok" : "bad") + "'><strong>Ultima decisione: " + (last.allowed ? "INGRESSO PERMESSO" : "NON ENTRO") + "</strong><br>" + esc(last.reason || "nessuna decisione registrata") +
+      "<br><span class='muted'>Regola che lo ha fermato: " + esc(last.rule_label || last.blocked_by || "nessuna") + " · ora " + esc(last.ts || NA) + "</span></div>";
+    if (st.portfolio_stop_active) html += "<div class='al-box bad'><strong>" + esc(st.portfolio_stop_reason || "STOP DI PORTAFOGLIO ATTIVO") + "</strong></div>";
+    if (st.streak_stop_active) html += "<div class='al-box bad'><strong>" + esc(st.streak_stop_reason || "BLOCCO PERDITE ATTIVO") + "</strong></div>";
+    html += "<table><thead><tr><th>Regola</th><th>Interruttore</th><th>Valore attuale</th><th>Perche</th></tr></thead><tbody>" + (d.rules || []).map(function (r) {
+      return "<tr><td>" + esc(r.label) + "</td><td>" + (r.on ? "attiva" : "<strong>SPENTA</strong>") + " <button data-antiloss='" + esc(r.name) + "' data-on='" + (!r.on) + "'>" + (r.on ? "spegni" : "accendi") + "</button></td><td>" + esc(r.value) + "</td><td class='muted'>" + esc(r.why) + "</td></tr>";
+    }).join("") + "</tbody></table>";
+    if (before && after) {
+      html += "<h3 style='margin:12px 0 4px;font-size:15px'>Prima / dopo sullo stesso periodo e sugli stessi dati (42 trade reali, 10-12 dicembre 2026)</h3>" +
+        "<table><thead><tr><th>Misura</th><th>Prima (nessuna regola)</th><th>Dopo (sei regole)</th></tr></thead><tbody>" +
+        "<tr><td>Operazioni</td><td>" + esc(before.operations) + "</td><td>" + esc(after.operations) + "</td></tr>" +
+        "<tr><td>Vincenti</td><td>" + esc(String(before.win_rate_text || "non misurato").replace(".", ",")) + "</td><td>" + esc(after.win_rate_text || "non misurato") + "</td></tr>" +
+        "<tr><td>Calo massimo</td><td>" + esc(_alPct(before.max_drawdown_pct)) + "</td><td>" + esc(_alPct(after.max_drawdown_pct)) + "</td></tr>" +
+        "<tr><td>Rendimento</td><td>" + esc(_alPct(before.return_pct)) + "</td><td>" + esc(_alPct(after.return_pct)) + "</td></tr>" +
+        "</tbody></table>";
+    } else {
+      html += "<p class='muted'>Prima/dopo: non misurato (report Block 48 assente)</p>";
+    }
+    if (surv && surv.measured && surv.enabled !== false) {
+      html += "<div class='al-box'><strong>Simulazione di sopravvivenza (10.000 conti, stesse regole):</strong> probabilita di finire sotto il limite " + esc(_alPct(surv.probability_below_limit_pct)) +
+        "; serie di perdite peggiore " + esc(surv.worst_losing_streak) + "; conto finale peggiore " + esc(num(surv.worst_final_equity)) + " USD; mediano " + esc(num(surv.median_final_equity)) + " USD; ingressi eseguiti " + esc(surv.executed_trades_total) +
+        "<br><span class='muted'>" + esc(surv.note || "") + "</span></div>";
+    } else {
+      html += "<p class='muted'>Simulazione di sopravvivenza: " + esc((surv && (surv.reason || surv.status)) || "non misurato") + "</p>";
+    }
+    html += "<p class='muted'>Stato: massimo " + esc(num(st.peak_equity)) + " USD, ultimo " + esc(num(st.last_equity)) + " USD, calo " + esc(num(st.drawdown_pct)) + "%, perdite di fila " + esc(st.consecutive_losses) + ".</p>";
+    host.innerHTML = html;
+  } catch (err) { host.textContent = NA + ": " + err; }
+}
 document.addEventListener("click", function (event) {
+  const bn = event.target && event.target.closest ? event.target.closest("[data-antiloss]") : null;
+  if (bn) { toggleAntiLoss(bn.getAttribute("data-antiloss"), bn.getAttribute("data-on") === "true"); return; }
   const btn = event.target && event.target.closest ? event.target.closest("[data-protection]") : null;
   if (btn) toggleProtection(btn.getAttribute("data-protection"), btn.getAttribute("data-on") === "true");
 });
@@ -3392,8 +3515,8 @@ try {
   const delayLabel = document.getElementById("cmd-sync");
   if (savedDelay && delayLabel) delayLabel.textContent = "ultimo ritardo misurato: " + savedDelay + " ms (eventi del server)";
 } catch (err) { /* private mode */ }
-initChartPointer(); refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAvvisi(); loadForward(); loadCommands(); startCommandEvents();
-setInterval(function () { refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadAvvisi(); loadForward(); }, 5000);
+initChartPointer(); refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAntiLoss(); loadAvvisi(); loadForward(); loadCommands(); startCommandEvents();
+setInterval(function () { refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadAntiLoss(); loadAvvisi(); loadForward(); }, 5000);
 </script>
 </body>
 </html>
@@ -3415,6 +3538,12 @@ COMMANDS_CSS = """
 .cmd-audit th,.cmd-audit td{white-space:nowrap}
 .cmd-audit td:last-child{white-space:normal;min-width:260px;overflow-wrap:anywhere}
 @media(max-width:560px){.cmd-audit table{min-width:640px;font-size:var(--t1)}.cmd-grid{grid-template-columns:minmax(0,1fr)}}
+.al-box{background:var(--inset);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;margin:8px 0;line-height:1.5}
+.al-box.ok{border-color:var(--pos)}
+.al-box.bad{border-color:var(--neg);background:rgba(248,81,73,.08)}
+#antiloss-host table{width:100%;table-layout:auto}
+#antiloss-host td,#antiloss-host th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+@media(max-width:560px){#antiloss-host table{font-size:var(--t1)}}
 """
 PAGE = PAGE.replace("/*CSS34*/", SHARED_CSS + DASHBOARD_ONLY_CSS + COMMANDS_CSS)
 
@@ -3583,6 +3712,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, agent_memory())
             elif path == "/api/limits":
                 self._json(200, limit_values())
+            elif path == "/api/antiloss":
+                self._json(200, antiloss_payload())
             elif path == "/api/health":
                 self._json(200, process_health())
             elif path == "/api/system-health":
@@ -3832,6 +3963,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
             name = str(payload.get("name", ""))
             on = bool(payload.get("on"))
             result = set_protection_switch(name, on)
+            self._json(200 if result.get("ok") else 400, result)
+            return
+        if path == "/api/antiloss-switch":
+            name = str(payload.get("name", ""))
+            on = bool(payload.get("on"))
+            result = set_antiloss_switch(name, on)
             self._json(200 if result.get("ok") else 400, result)
             return
         if path == "/api/chart-levels":

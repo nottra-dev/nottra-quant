@@ -241,6 +241,7 @@ def weekly(args: argparse.Namespace) -> None:
 
 
 def risk(args: argparse.Namespace) -> None:
+    from . import antiloss
     from .dashboard import write_risk_state
     from .protection import ProtectionGuard, load_limits
 
@@ -248,8 +249,11 @@ def risk(args: argparse.Namespace) -> None:
     guard = ProtectionGuard(load_limits(args.config), args.state)
     status = guard.status()
     write_risk_state(guard)
+    al_cfg = antiloss.load_config()
+    al_state = antiloss.load_state()
+    al_payload = antiloss.status_payload(al_cfg, al_state)
     if args.json:
-        print(json.dumps(status, indent=2))
+        print(json.dumps({**status, "antiloss": al_payload}, indent=2))
         return
     print(f"protection config: {args.config}")
     print(f"state file: {args.state}")
@@ -269,15 +273,35 @@ def risk(args: argparse.Namespace) -> None:
         print("run: nottra-quant risk-resume")
     else:
         print("entries allowed")
+    print("-- motore anti-perdita (Block 48) --")
+    for rule in al_payload["rules"]:
+        print(f"  {rule['label']}: {'attiva' if rule['on'] else 'SPENTA'} - {rule['value']}")
+    al_st = al_payload["state"]
+    if al_st["portfolio_stop_active"]:
+        print(f"  {al_st['portfolio_stop_reason']}")
+    if al_st["streak_stop_active"]:
+        print(f"  {al_st['streak_stop_reason']}")
+    decision = al_st.get("last_decision") or {}
+    if decision:
+        print(f"  ultima decisione: {decision.get('reason', 'non disponibile')}")
+        print(f"  regola che lo ha fermato: {decision.get('rule_label') or decision.get('blocked_by') or 'nessuna'}")
+    if al_st["portfolio_stop_active"] or al_st["streak_stop_active"]:
+        print("run: nottra-quant risk-resume")
 
 
 def risk_resume(args: argparse.Namespace) -> None:
+    from . import antiloss
     from .protection import ProtectionGuard, load_limits
 
     _declare_source(f"{args.config} e {args.state} (stato protezione paper locale)")
     guard = ProtectionGuard(load_limits(args.config), args.state)
     message = guard.resume(datetime.now(UTC), args.note)
     print(f"risk-resume: {message}")
+    al_cfg = antiloss.load_config()
+    al_state = antiloss.load_state()
+    al_message = antiloss.resume_all(al_state, datetime.now(UTC), al_cfg, note=args.note)
+    antiloss.save_state(al_state)
+    print(f"antiloss-resume: {al_message}")
 
 
 def paper_reset(args: argparse.Namespace) -> None:

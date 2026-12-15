@@ -231,7 +231,8 @@ class PaperBroker:
         return trade
 
     def open(self, price: float, ts: datetime | str, pair: str,
-             tag: str | None = None, feed_id: str = "", feed_label: str = "") -> PaperPosition | None:
+             tag: str | None = None, feed_id: str = "", feed_label: str = "",
+             stake_amount: float | None = None, stop_pct: float | None = None) -> PaperPosition | None:
         ts = parse_ts(ts)
         if self.state.position is not None:
             return None
@@ -243,7 +244,10 @@ class PaperBroker:
         self._sync_guard(guard)
         if not allowed:
             return None
-        stake = min(position_size(self.equity, self.limits), self.state.cash)
+        if stake_amount is not None and stake_amount > 0:
+            stake = min(float(stake_amount), self.state.cash)
+        else:
+            stake = min(position_size(self.equity, self.limits), self.state.cash)
         if stake <= 0:
             return None
         fill = self._buy_fill(price)
@@ -256,7 +260,11 @@ class PaperBroker:
             amount=amount,
             stake=stake,
             entry_fee=entry_fee,
-            stop_price=stop_price(fill, self.limits),
+            stop_price=(
+                fill * (1.0 - float(stop_pct) / 100.0)
+                if stop_pct is not None and 0 < float(stop_pct) < 100
+                else stop_price(fill, self.limits)
+            ),
             take_price=take_profit_price(fill, self.limits),
             tag=tag,
             feed_id=feed_id,

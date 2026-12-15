@@ -105,6 +105,14 @@ def test_approval_on_synthetic_candles_writes_memory_and_report(tmp_path: Path) 
     # The repo's real protection state is halted (see paper/protection_state.json
     # on the dev machine), so the test passes its own healthy guard in tmp_path.
     guard = ProtectionGuard(ProtectionLimits(), tmp_path / "protection_state.json")
+    from nottra_quant import antiloss
+
+    al_cfg = antiloss.AntiLossConfig(
+        portfolio_stop_enabled=False, volatility_size_enabled=False,
+        cost_filter_enabled=False, regime_filter_enabled=False,
+        loss_streak_enabled=False, survival_sim_enabled=False,
+    )
+    al_state = tmp_path / "al_state.json"
 
     proposal = propose(
         config=config,
@@ -117,6 +125,8 @@ def test_approval_on_synthetic_candles_writes_memory_and_report(tmp_path: Path) 
         memory_path=memory_path,
         guard=guard,
         now=datetime(2026, 1, 12, 10, 0, tzinfo=UTC),
+        antiloss_config=al_cfg,
+        antiloss_state_path=al_state,
     )
     assert proposal.action == "open"
     assert proposal.status == "pending"
@@ -136,6 +146,8 @@ def test_approval_on_synthetic_candles_writes_memory_and_report(tmp_path: Path) 
         broker_state_path=broker_state,
         memory_path=memory_path,
         now=datetime(2026, 1, 12, 10, 5, tzinfo=UTC),
+        antiloss_config=al_cfg,
+        antiloss_state_path=al_state,
     )
     assert result["ok"] is True
     assert result["proposal"]["status"] == "executed"
@@ -175,6 +187,8 @@ def test_approval_on_synthetic_candles_writes_memory_and_report(tmp_path: Path) 
         broker_state_path=broker_state,
         memory_path=memory_path,
         now=datetime(2026, 1, 12, 11, 5, tzinfo=UTC),
+        antiloss_config=al_cfg,
+        antiloss_state_path=al_state,
     )
     assert close_result["ok"] is True
 

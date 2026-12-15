@@ -39,6 +39,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from . import antiloss
 from . import context as context_mod
 from .decisions import DecisionLog
 from .files import atomic_write_json
@@ -77,6 +78,7 @@ CREATE TABLE IF NOT EXISTS proposals (
     result_pct REAL,
     result_abs REAL,
     outcome TEXT,
+    blocked_rule TEXT NOT NULL DEFAULT '',
     recorded_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS proposals_status ON proposals (status);
@@ -116,6 +118,7 @@ class Proposal:
     result_pct: float | None = None
     result_abs: float | None = None
     outcome: str | None = None
+    blocked_rule: str = ""
     id: int | None = None
 
     def as_dict(self) -> dict[str, Any]:
@@ -140,6 +143,10 @@ class ProposalLog:
         if "decision_score" not in cols:
             self.connection.execute(
                 "ALTER TABLE proposals ADD COLUMN decision_score TEXT NOT NULL DEFAULT '{}'"
+            )
+        if "blocked_rule" not in cols:
+            self.connection.execute(
+                "ALTER TABLE proposals ADD COLUMN blocked_rule TEXT NOT NULL DEFAULT ''"
             )
         self.connection.commit()
         # Block 32: old databases carry a CHECK without the new statuses.
@@ -169,8 +176,8 @@ class ProposalLog:
         cursor = self.connection.execute(
             "INSERT INTO proposals (ts, action, pair, strategy, size_pct, price, reason,"
             " consensus, consensus_needed, signals, filters, memory_used, decision_score, status,"
-            " reject_reason, recorded_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " reject_reason, blocked_rule, recorded_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 proposal.ts,
                 proposal.action,
@@ -187,6 +194,7 @@ class ProposalLog:
                 json.dumps(proposal.decision_score, sort_keys=True, default=str),
                 proposal.status,
                 proposal.reject_reason,
+                proposal.blocked_rule,
                 now_iso(),
             ),
         )
@@ -324,6 +332,7 @@ class ProposalLog:
             result_pct=row["result_pct"],
             result_abs=row["result_abs"],
             outcome=row["outcome"],
+            blocked_rule=(row["blocked_rule"] or "") if "blocked_rule" in keys else "",
             id=int(row["id"]),
         )
 
@@ -854,6 +863,9 @@ def propose(
     paused: bool = False,
     decisions_path: Path | str | None = None,
     mode_state: Any = None,
+    antiloss_config: antiloss.AntiLossConfig | None = None,
+    antiloss_state_path: Path | str | None = None,
+    antiloss_state: antiloss.AntiLossState | None = None,
 ) -> Proposal:
     """One cycle. Writes the proposal, applies the filters, returns it."""
     config = config or AgentConfig()
@@ -926,6 +938,60 @@ def propose(
         status = "pending" if consensus >= config.min_consensus else "below_consensus"
         if frame is None:
             status = "below_consensus"
+    blocked_rule = ""
+    antiloss_payload: dict[str, Any] | None = None
+    antiloss_reason = ""
+    if action == "open" and frame is not None:
+        al_cfg = antiloss_config if antiloss_config is not None else antiloss.load_config()
+        al_state = (
+            antiloss_state
+            if antiloss_state is not None
+            else antiloss.load_state(antiloss_state_path)
+        )
+        al_features = antiloss.regime_features(frame, al_cfg)
+        entry_price = float(price) if price is not None else float(frame["close"].iloc[-1])
+        al_result = antiloss.evaluate_entry(
+            equity=equity,
+            entry=entry_price,
+            atr_pct=al_features.get("atr_pct"),
+            adx=al_features.get("adx"),
+            range_pct=al_features.get("range_pct"),
+            now=stamp,
+            state=al_state,
+            cfg=al_cfg,
+            expected_move_pct=al_features.get("atr_pct"),
+            source=config.pair,
+        )
+        if antiloss_state is None:
+            antiloss.save_state(al_state, antiloss_state_path)
+        for item in al_result["checks"]:
+            results.append(
+                FilterResult(f"antiloss_{item['rule']}", bool(item["ok"]), item["reason"])
+            )
+        antiloss_payload = {
+            "allowed": al_result["allowed"],
+            "blocked_by": al_result["blocked_by"],
+            "rule_label": al_result["rule_label"],
+            "reason": al_result["reason"],
+            "cost": al_result["cost"],
+            "regime": al_result["regime"],
+            "sizing": al_result["sizing"],
+            "features": {
+                "atr_pct": al_features.get("atr_pct"),
+                "adx": al_features.get("adx"),
+                "range_pct": al_features.get("range_pct"),
+            },
+            "checks": al_result["checks"],
+        }
+        if not al_result["allowed"]:
+            antiloss_reason = al_result["reason"]
+            if blocking is None:
+                blocking = "blocked_risk"
+                status = "blocked_risk"
+                blocked_rule = str(al_result["blocked_by"] or "antiloss")
+        elif al_result["allowed"] and equity > 0:
+            size_pct = float(al_result["sizing"]["stake"]) / float(equity)
+            size_pct = max(0.0, min(1.0, size_pct))
     memory_entry = memory_lesson_for(action, memory_data) if action != "none" else None
     if memory_entry is None and action != "none":
         memory_entry = memory_latest(memory_data)
@@ -935,6 +1001,8 @@ def propose(
     for item in results:
         if item.name == "risk" and not item.ok:
             risk_note = item.reason
+    if blocked_rule and antiloss_reason:
+        risk_note = antiloss_reason
     stake = equity * size_pct if size_pct is not None else None
     reason = build_reason(
         action=action,
@@ -963,7 +1031,18 @@ def propose(
         filters=[asdict(item) for item in results],
         memory_used=[str(memory_entry.get("ts"))] if memory_entry else [],
         status=status,
+        reject_reason=antiloss_reason if blocked_rule else "",
+        blocked_rule=blocked_rule,
     )
+    if antiloss_payload is not None:
+        proposal.signals["antiloss"] = {
+            "allowed": antiloss_payload["allowed"],
+            "blocked_by": antiloss_payload["blocked_by"],
+            "rule_label": antiloss_payload["rule_label"],
+            "reason": antiloss_payload["reason"],
+            "sizing": antiloss_payload["sizing"],
+            "features": antiloss_payload["features"],
+        }
     # Block 12 D18: attach the single decision score with its factors.
     try:
         summary = regime_summary(frame) if frame is not None else {"available": False}
@@ -1057,6 +1136,8 @@ def propose(
         risk_parity_extended_source=rp_extended_source,
         signals={k: (None if v is None else bool(v)) for k, v in signals.items()},
     )
+    if antiloss_payload is not None:
+        proposal.decision_score["antiloss"] = antiloss_payload
     log = ProposalLog(proposals_path)
     try:
         log.record(proposal)
@@ -1076,7 +1157,19 @@ def propose(
 def _execute_open(broker: PaperBroker, proposal: Proposal, when: datetime) -> tuple[bool, str, float | None, float | None, str | None]:
     if proposal.price is None:
         return False, "no price recorded on the proposal", None, None, None
-    pos = broker.open(proposal.price, when, proposal.pair)
+    plan = None
+    for source in (proposal.signals, proposal.decision_score):
+        if isinstance(source, dict):
+            item = source.get("antiloss")
+            if isinstance(item, dict) and isinstance(item.get("sizing"), dict):
+                plan = item["sizing"]
+                break
+    stake_amount = plan.get("stake") if plan else None
+    stop_pct = plan.get("stop_pct") if plan else None
+    pos = broker.open(
+        proposal.price, when, proposal.pair,
+        stake_amount=stake_amount, stop_pct=stop_pct,
+    )
     if pos is None:
         return False, "paper broker refused the entry (risk guard or already open)", None, None, None
     return True, "paper entry opened", None, None, None
@@ -1118,6 +1211,8 @@ def execute_approved(
     now: datetime | None = None,
     mode_state: Any = None,
     guard: Any = None,
+    antiloss_config: antiloss.AntiLossConfig | None = None,
+    antiloss_state_path: Path | str | None = None,
 ) -> dict[str, Any]:
     """Run an approved proposal. Never automatic.
 
@@ -1163,6 +1258,39 @@ def execute_approved(
                 return {"ok": False, "reason": reason, "mode": "live",
                         "protection": block.limit,
                         "proposal": executed.as_dict() if executed else None}
+        al_meta = None
+        if isinstance(proposal.decision_score, dict):
+            candidate = proposal.decision_score.get("antiloss")
+            if isinstance(candidate, dict) and isinstance(candidate.get("sizing"), dict):
+                al_meta = candidate
+        if proposal.action == "open" and al_meta is not None:
+            al_cfg = antiloss_config if antiloss_config is not None else antiloss.load_config()
+            al_state = antiloss.load_state(antiloss_state_path)
+            feats = al_meta.get("features") or {}
+            gate = antiloss.evaluate_entry(
+                equity=broker.equity,
+                entry=float(proposal.price or 0.0),
+                atr_pct=feats.get("atr_pct"),
+                adx=feats.get("adx"),
+                range_pct=feats.get("range_pct"),
+                now=stamp,
+                state=al_state,
+                cfg=al_cfg,
+                expected_move_pct=feats.get("atr_pct"),
+                source=proposal.pair,
+            )
+            antiloss.save_state(al_state, antiloss_state_path)
+            if not gate["allowed"]:
+                reason = gate["reason"]
+                executed = log.mark_executed(proposal_id, False, None, None, None, reason)
+                return {"ok": False, "reason": reason, "blocked_by": gate["blocked_by"],
+                        "proposal": executed.as_dict() if executed else None}
+            if isinstance(proposal.signals, dict):
+                proposal.signals["antiloss"] = {
+                    "allowed": True,
+                    "sizing": gate["sizing"],
+                    "features": feats,
+                }
         if proposal.action == "open":
             ok, detail, pct, absolute, outcome = _execute_open(broker, proposal, stamp)
         elif proposal.action == "close":
@@ -1187,6 +1315,13 @@ def execute_approved(
                 _notify("protection", f"Esecuzione paper fallita ({proposal.action})",
                         price=proposal.price, reason=detail, now=stamp)
         if proposal.action == "close" and ok:
+            with contextlib.suppress(Exception):
+                al_cfg_close = antiloss_config or antiloss.load_config()
+                al_state_close = antiloss.load_state(antiloss_state_path)
+                antiloss.record_trade_result(
+                    al_state_close, float(absolute or 0.0), stamp, al_cfg_close
+                )
+                antiloss.save_state(al_state_close, antiloss_state_path)
             save_memory_entry(
                 {
                     "ts": proposal.ts,
@@ -1411,9 +1546,21 @@ def make_blocked_proposal(
     status: str,
     explanation: dict[str, Any] | None = None,
     stamp: str | None = None,
+    blocked_rule: str = "block32_limits",
+    checks: list[dict[str, Any]] | None = None,
 ) -> Proposal:
     asset = str((row or {}).get("asset") or "?")
     pair = PAIR_BY_ASSET.get(asset, asset)
+    filters: list[dict[str, Any]] = [
+        {"name": blocked_rule, "ok": False, "reason": reason}
+    ]
+    for item in checks or []:
+        if not item.get("ok"):
+            filters.append({
+                "name": f"antiloss_{item.get('rule')}",
+                "ok": False,
+                "reason": item.get("reason"),
+            })
     return Proposal(
         ts=stamp or now_iso(),
         action="none",
@@ -1425,10 +1572,12 @@ def make_blocked_proposal(
         consensus=0,
         consensus_needed=0,
         signals={"asset": asset, "explanation": explanation or {}, "blocked": reason},
-        filters=[{"name": "block32_limits", "ok": False, "reason": reason}],
+        filters=filters,
         memory_used=[],
         decision_score={"explanation": explanation or {}, "status": status},
         status=status,
+        reject_reason=reason,
+        blocked_rule=blocked_rule,
     )
 
 
@@ -1440,6 +1589,8 @@ def propose_from_scanner(
     news_payload: dict[str, Any] | None = None,
     now: datetime | None = None,
     max_per_day: int = AGENT32_MAX_PER_DAY,
+    antiloss_config: antiloss.AntiLossConfig | None = None,
+    antiloss_state_path: Path | str | None = None,
 ) -> list[Proposal]:
     """Write proposals for the top scanner assets. Limits stop the rest.
 
@@ -1531,38 +1682,105 @@ def propose_from_scanner(
                     }
                 score = row.get("score")
                 score_text = _fmt_num_it(float(score), 4) if score is not None else "n/d"
-                proposal = Proposal(
-                    ts=stamp.isoformat(),
-                    action="open",
-                    pair=pair,
-                    strategy=AGENT32_STRATEGY,
-                    size_pct=0.20,
-                    price=price,
-                    reason=f"{asset} in cima allo scanner (punteggio {score_text}): {row.get('reason_text') or ''}",
-                    consensus=1,
-                    consensus_needed=1,
-                    signals={
-                        "asset": asset,
-                        "score": row.get("score"),
-                        "reason_text": row.get("reason_text"),
-                        "price": row.get("price"),
-                        "data_at": row.get("data_at"),
-                        "market": row.get("market"),
-                        "news_count": len(items),
-                        "explanation": explanation,
-                        **feed_ctx,
-                    },
-                    filters=[
-                        {
-                            "name": "block32_limits",
-                            "ok": True,
-                            "reason": "dati freschi, filtro volume superato, sotto il tetto giornaliero",
-                        }
-                    ],
-                    memory_used=[],
-                    decision_score={"explanation": explanation},
-                    status="pending",
+                al_cfg = antiloss_config if antiloss_config is not None else antiloss.load_config()
+                al_state = antiloss.load_state(antiloss_state_path)
+                al_feats: dict[str, Any] = {
+                    "atr_pct": row.get("atr_pct"),
+                    "adx": row.get("adx"),
+                    "range_pct": row.get("range_pct"),
+                }
+                if al_feats["atr_pct"] is None or al_feats["adx"] is None or al_feats["range_pct"] is None:
+                    try:
+                        from pathlib import Path as _P
+
+                        import pandas as _pd
+
+                        candle_path = _P(antiloss.CANDLES_1M)
+                        if pair == "BTC/USDT" and candle_path.exists():
+                            frame_now = _pd.read_feather(candle_path)
+                            al_feats = antiloss.regime_features(frame_now, al_cfg)
+                    except Exception:  # noqa: BLE001 - declared as non misurato
+                        pass
+                al_equity = float(al_cfg.survival_start_balance)
+                al_entry = float(price) if price is not None else float(scanner_price or 1.0)
+                al_result = antiloss.evaluate_entry(
+                    equity=al_equity,
+                    entry=al_entry,
+                    atr_pct=al_feats.get("atr_pct"),
+                    adx=al_feats.get("adx"),
+                    range_pct=al_feats.get("range_pct"),
+                    now=stamp,
+                    state=al_state,
+                    cfg=al_cfg,
+                    expected_move_pct=al_feats.get("atr_pct"),
+                    source=pair,
                 )
+                antiloss.save_state(al_state, antiloss_state_path)
+                if not al_result["allowed"]:
+                    proposal = make_blocked_proposal(
+                        row,
+                        reason=al_result["reason"],
+                        status="blocked_risk",
+                        explanation=explanation,
+                        stamp=stamp.isoformat(),
+                        blocked_rule=str(al_result["blocked_by"] or "antiloss"),
+                        checks=al_result["checks"],
+                    )
+                else:
+                    al_filters = [
+                        {
+                            "name": f"antiloss_{item['rule']}",
+                            "ok": bool(item["ok"]),
+                            "reason": item["reason"],
+                        }
+                        for item in al_result["checks"]
+                    ]
+                    al_size_pct = (
+                        float(al_result["sizing"]["stake"]) / al_equity
+                        if al_equity > 0 else 0.20
+                    )
+                    proposal = Proposal(
+                        ts=stamp.isoformat(),
+                        action="open",
+                        pair=pair,
+                        strategy=AGENT32_STRATEGY,
+                        size_pct=max(0.0, min(1.0, al_size_pct)),
+                        price=price,
+                        reason=f"{asset} in cima allo scanner (punteggio {score_text}): {row.get('reason_text') or ''}",
+                        consensus=1,
+                        consensus_needed=1,
+                        signals={
+                            "asset": asset,
+                            "score": row.get("score"),
+                            "reason_text": row.get("reason_text"),
+                            "price": row.get("price"),
+                            "data_at": row.get("data_at"),
+                            "market": row.get("market"),
+                            "news_count": len(items),
+                            "explanation": explanation,
+                            "antiloss": {
+                                "allowed": True,
+                                "sizing": al_result["sizing"],
+                                "features": {
+                                    "atr_pct": al_feats.get("atr_pct"),
+                                    "adx": al_feats.get("adx"),
+                                    "range_pct": al_feats.get("range_pct"),
+                                },
+                            },
+                            **feed_ctx,
+                        },
+                        filters=[
+                            {
+                                "name": "block32_limits",
+                                "ok": True,
+                                "reason": "dati freschi, filtro volume superato, sotto il tetto giornaliero",
+                            },
+                            *al_filters,
+                        ],
+                        memory_used=[],
+                        decision_score={"explanation": explanation, "antiloss": al_result},
+                        status="pending",
+                    )
             log.record(proposal)
             created.append(proposal)
         return created

@@ -1114,7 +1114,69 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
         + "</tbody></table></div>"
         + f"<script>{SORT_SCRIPT}</script>"
     )
+    body.append(render_block48_section())
     return _page("Risultati", "".join(body))
+
+
+def render_block48_section() -> str:
+    """Block 48: before/after table and six rules from the real report."""
+    report_path = ROOT / "reports" / "block48.json"
+    if not report_path.exists():
+        return '<section><h2>Motore anti-perdita (Block 48)</h2><p>non misurato: report block48.json assente</p></section>'
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return '<section><h2>Motore anti-perdita (Block 48)</h2><p>non misurato: report block48.json illeggibile</p></section>'
+    if not report.get("measured"):
+        reason = html.escape(str(report.get("reason") or "dati assenti"))
+        return f'<section><h2>Motore anti-perdita (Block 48)</h2><p>non misurato: {reason}</p></section>'
+    before = report["before"]
+    after = report["after"]
+    def exact_pct(value: Any) -> str:
+        return f"{float(value):.4f}".replace(".", ",") + "%"
+
+    rows = [
+        ("Operazioni", str(before["operations"]), str(after["operations"])),
+        ("Vincenti", str(before["win_rate_text"]).replace(".", ","), str(after["win_rate_text"])),
+        ("Calo massimo", exact_pct(before["max_drawdown_pct"]), exact_pct(after["max_drawdown_pct"])),
+        ("Rendimento", exact_pct(before["return_pct"]), exact_pct(after["return_pct"])),
+    ]
+    table = "".join(
+        f"<tr><td>{html.escape(a)}</td><td class='n'>{html.escape(b)}</td><td class='n'>{html.escape(c)}</td></tr>"
+        for a, b, c in rows
+    )
+    rules = "".join(
+        f"<tr><td>{html.escape(str(r.get('label')))}</td><td>{'attiva' if r.get('on') else 'SPENTA'}</td>"
+        f"<td>{html.escape(str(r.get('value')))}</td></tr>"
+        for r in report.get("rules", [])
+    )
+    surv = report.get("survival") or {}
+    if surv.get("measured") and surv.get("enabled") is not False:
+        survival = (
+            f"probabilita di finire sotto il limite {_fmt_num(surv.get('probability_below_limit_pct'))}%, "
+            f"serie di perdite peggiore {html.escape(str(surv.get('worst_losing_streak')))}, "
+            f"conto finale peggiore {_fmt_num(surv.get('worst_final_equity'))} USD, "
+            f"mediano {_fmt_num(surv.get('median_final_equity'))} USD, "
+            f"ingressi eseguiti {html.escape(str(surv.get('executed_trades_total')))}."
+        )
+    else:
+        survival = "non misurato: " + html.escape(str(surv.get("reason") or surv.get("status") or "dati assenti"))
+    latest = report.get("latest_block") or {}
+    return (
+        '<section><h2>Motore anti-perdita (Block 48): prima e dopo sugli stessi dati</h2>'
+        '<p class="lead">Stessi 42 trade reali (10-12 dicembre 2026), stesse candele 1m. '
+        'Nessun numero stimato: il dopo con le sei regole non apre nessuna delle 42 operazioni perche il costo totale e troppo alto rispetto al movimento atteso.</p>'
+        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Misura</th>'
+        '<th>Prima (nessuna regola)</th><th>Dopo (sei regole)</th></tr></thead><tbody>'
+        + table + "</tbody></table></div>"
+        f'<p class="muted">Ultima decisione registrata: {html.escape(str(latest.get("reason") or "non disponibile"))} '
+        f'(regola: {html.escape(str(latest.get("rule_label") or "nessuna"))}).</p>'
+        '<h3>Le sei regole e il valore scelto</h3>'
+        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Regola</th><th>Stato</th><th>Valore</th>'
+        "</tr></thead><tbody>" + rules + "</tbody></table></div>"
+        f'<p><strong>Simulazione di sopravvivenza</strong> (10.000 conti, stesse regole): {survival}</p>'
+        "</section>"
+    )
 
 
 def render_qualita() -> str:

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from nottra_quant import agent as agent_mod
+from nottra_quant import antiloss
 from nottra_quant.agent_news import (
     news_for_asset,
     parse_feed_items,
@@ -100,10 +101,20 @@ def test_missing_volume_declared_in_explanation():
     assert expl["news"] == ["nessuna notizia recente per AAPL nelle fonti gratuite controllate"]
 
 
+def _al_off(tmp_path):
+    cfg = antiloss.AntiLossConfig(
+        portfolio_stop_enabled=False, volatility_size_enabled=False,
+        cost_filter_enabled=False, regime_filter_enabled=False,
+        loss_streak_enabled=False, survival_sim_enabled=False,
+    )
+    return {"antiloss_config": cfg, "antiloss_state_path": tmp_path / "al_state.json"}
+
+
 def test_propose_writes_pending_and_never_executes(tmp_path):
     db = tmp_path / "p.sqlite"
     created = agent_mod.propose_from_scanner(
-        top=1, proposals_path=db, scan=_scan([ROW]), news_payload=_news_payload(), now=NOW
+        top=1, proposals_path=db, scan=_scan([ROW]), news_payload=_news_payload(), now=NOW,
+        **_al_off(tmp_path),
     )
     assert len(created) == 1
     proposal = created[0]
@@ -124,7 +135,8 @@ def test_stale_data_blocks(tmp_path):
     db = tmp_path / "p.sqlite"
     row = {**ROW, "stale": True}
     created = agent_mod.propose_from_scanner(
-        top=1, proposals_path=db, scan=_scan([row]), news_payload=_news_payload(), now=NOW
+        top=1, proposals_path=db, scan=_scan([row]), news_payload=_news_payload(), now=NOW,
+        **_al_off(tmp_path),
     )
     assert created[0].status == "blocked_stale"
     assert created[0].action == "none"
@@ -148,10 +160,12 @@ def test_daily_cap_blocks(tmp_path):
     db = tmp_path / "p.sqlite"
     rows = [ROW, {**ROW, "asset": "MSFT"}, {**ROW, "asset": "SPY"}, {**ROW, "asset": "QQQ"}]
     agent_mod.propose_from_scanner(
-        top=2, proposals_path=db, scan=_scan(rows), news_payload=_news_payload(), now=NOW
+        top=2, proposals_path=db, scan=_scan(rows), news_payload=_news_payload(), now=NOW,
+        **_al_off(tmp_path),
     )
     created = agent_mod.propose_from_scanner(
-        top=2, proposals_path=db, scan=_scan(rows), news_payload=_news_payload(), now=NOW
+        top=2, proposals_path=db, scan=_scan(rows), news_payload=_news_payload(), now=NOW,
+        **_al_off(tmp_path),
     )
     # third proposal of the day was pending (#3 cap), fourth hits the cap
     statuses = [p.status for p in created]
@@ -162,7 +176,8 @@ def test_daily_cap_blocks(tmp_path):
 def test_log_round_trip_and_export(tmp_path):
     db = tmp_path / "p.sqlite"
     agent_mod.propose_from_scanner(
-        top=1, proposals_path=db, scan=_scan([ROW]), news_payload=_news_payload(), now=NOW
+        top=1, proposals_path=db, scan=_scan([ROW]), news_payload=_news_payload(), now=NOW,
+        **_al_off(tmp_path),
     )
     data = agent_mod.log_export(db)
     assert data["available"] is True
@@ -176,7 +191,8 @@ def test_log_round_trip_and_export(tmp_path):
 def test_expire_pending_after_24h(tmp_path):
     db = tmp_path / "p.sqlite"
     agent_mod.propose_from_scanner(
-        top=1, proposals_path=db, scan=_scan([ROW]), news_payload=_news_payload(), now=NOW
+        top=1, proposals_path=db, scan=_scan([ROW]), news_payload=_news_payload(), now=NOW,
+        **_al_off(tmp_path),
     )
     log = agent_mod.ProposalLog(db)
     try:
@@ -191,7 +207,8 @@ def test_expire_pending_after_24h(tmp_path):
 def test_no_approval_means_no_order(tmp_path):
     db = tmp_path / "p.sqlite"
     created = agent_mod.propose_from_scanner(
-        top=1, proposals_path=db, scan=_scan([ROW]), news_payload=_news_payload(), now=NOW
+        top=1, proposals_path=db, scan=_scan([ROW]), news_payload=_news_payload(), now=NOW,
+        **_al_off(tmp_path),
     )
     proposal = created[0]
     result = agent_mod.execute_approved(
