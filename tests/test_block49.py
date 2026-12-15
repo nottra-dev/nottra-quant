@@ -282,7 +282,7 @@ def test_build_report_missing_sources_writes_non_misurato_report(tmp_path):
 
 
 def test_dashboard_antiloss_payload_uses_block49_fees_horizons_and_default(tmp_path, monkeypatch):
-    assert dashboard.ANTILOSS_REPORT.name == "block49.json"
+    assert dashboard.ANTILOSS_REPORT.name == "block50.json"
     cfg_path = tmp_path / "antiloss.json"
     antiloss.save_config(antiloss.load_config(), cfg_path)
     monkeypatch.setattr(
@@ -323,7 +323,7 @@ def test_dashboard_page_mentions_block49_default_fee_and_horizons():
     assert "Fee ufficiali per mercato" in page
     assert "Motore per mercato e orizzonte" in page
     assert "Costo massimo perche almeno un orizzonte passi il filtro" in page
-    assert "Block 48-49" in page
+    assert "Block 48-50" in page
     assert "/api/antiloss" in page
 
 

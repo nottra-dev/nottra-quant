@@ -76,7 +76,24 @@ ENABLED_FIELDS = {
     "regime_filter": "regime_filter_enabled",
     "loss_streak": "loss_streak_enabled",
     "survival_sim": "survival_sim_enabled",
+    "exit_trailing": "exit_trailing_enabled",
+    "exit_partial": "exit_partial_enabled",
+    "exit_time": "exit_time_enabled",
+    "exit_breakeven": "exit_breakeven_enabled",
 }
+EXIT_RULES = (
+    "exit_trailing",
+    "exit_partial",
+    "exit_time",
+    "exit_breakeven",
+)
+EXIT_RULE_LABELS = {
+    "exit_trailing": "Uscita 1 - stop mobile (ATR)",
+    "exit_partial": "Uscita 2 - prendita parziale",
+    "exit_time": "Uscita 3 - chiusura a tempo massimo",
+    "exit_breakeven": "Uscita 4 - stop a pari dopo il primo guadagno pari al rischio",
+}
+ALL_RULES = RULES + EXIT_RULES
 
 
 def _fmt(value: float | None, digits: int = 4) -> str:
@@ -120,6 +137,16 @@ class AntiLossConfig:
     survival_limit_pct: float = 10.0
     default_horizon: str = "1h"
     default_horizon_reason: str = ""
+    exit_trailing_enabled: bool = True
+    trailing_atr_mult: float = 1.5
+    exit_partial_enabled: bool = True
+    partial_tp_r: float = 1.0
+    partial_tp_pct: float = 50.0
+    exit_time_enabled: bool = True
+    max_hold_bars: int = 20
+    exit_breakeven_enabled: bool = True
+    breakeven_at_r: float = 1.0
+    exit_config_reason: str = ""
 
     def validate(self) -> None:
         if self.default_horizon not in CANDLES_BY_TIMEFRAME:
@@ -153,6 +180,16 @@ class AntiLossConfig:
             raise ValueError("survival_start_balance must be positive")
         if not 0 < self.survival_limit_pct < 100:
             raise ValueError("survival_limit_pct must be in (0, 100)")
+        if self.trailing_atr_mult <= 0:
+            raise ValueError("trailing_atr_mult must be positive")
+        if self.partial_tp_r <= 0:
+            raise ValueError("partial_tp_r must be positive")
+        if not 0 < self.partial_tp_pct < 100:
+            raise ValueError("partial_tp_pct must be in (0, 100)")
+        if self.max_hold_bars < 1:
+            raise ValueError("max_hold_bars must be >= 1")
+        if self.breakeven_at_r <= 0:
+            raise ValueError("breakeven_at_r must be positive")
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -1052,6 +1089,40 @@ def status_payload(
         }
         for rule in RULES
     ]
+    exit_values = {
+        "exit_trailing": (
+            f"stop mobile = {_fmt(cfg.trailing_atr_mult, 1)} x ATR%; "
+            "si alza solo, mai si abbassa"
+        ),
+        "exit_partial": (
+            f"chiude {_fmt(cfg.partial_tp_pct, 0)}% della posizione a "
+            f"{_fmt(cfg.partial_tp_r, 1)}R (guadagno pari a "
+            f"{_fmt(cfg.partial_tp_r, 1)} volte il rischio)"
+        ),
+        "exit_time": (
+            f"chiude la posizione rimasta al close dopo {cfg.max_hold_bars} candele"
+        ),
+        "exit_breakeven": (
+            f"porta lo stop a pari (prezzo di ingresso) dopo un guadagno di "
+            f"{_fmt(cfg.breakeven_at_r, 1)}R"
+        ),
+    }
+    exit_whys = {
+        "exit_trailing": "blocca il guadagno quando il prezzo torna indietro seguendo la volatilita' ATR",
+        "exit_partial": "mette in cassaforte una parte del guadagno senza chiudere tutta la posizione",
+        "exit_time": "una posizione che non si muove consuma tempo e rischio: dopo N candele si chiude",
+        "exit_breakeven": "dopo aver guadagnato quanto il rischio, la perdita massima torna zero al netto dello stop a pari",
+    }
+    exits = [
+        {
+            "name": rule,
+            "label": EXIT_RULE_LABELS[rule],
+            "on": cfg.rule_enabled(rule),
+            "value": exit_values[rule],
+            "why": exit_whys[rule],
+        }
+        for rule in EXIT_RULES
+    ]
     drawdown = (
         (state.peak_equity - state.last_equity) / state.peak_equity * 100.0
         if state.peak_equity > 0
@@ -1060,6 +1131,8 @@ def status_payload(
     return {
         "available": True,
         "rules": rules,
+        "exits": exits,
+        "exit_config_reason": cfg.exit_config_reason,
         "costs": costs,
         "state": {
             "peak_equity": round(state.peak_equity, 2),

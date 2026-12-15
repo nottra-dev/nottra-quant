@@ -732,6 +732,7 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
             "Nessun registro disponibile nel file dati web. "
             "Nessun numero viene mostrato.</p>"
         )
+        body.append(render_block50_section())
         return _page("Risultati", "".join(body))
     cards = [
         ("Operazioni (tutte)", res.get("total")),
@@ -1114,7 +1115,7 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
         + "</tbody></table></div>"
         + f"<script>{SORT_SCRIPT}</script>"
     )
-    body.append(render_block49_section())
+    body.append(render_block50_section())
     return _page("Risultati", "".join(body))
 
 
@@ -1259,6 +1260,249 @@ def render_block49_section() -> str:
         "</tr></thead><tbody>" + rules + "</tbody></table></div>"
         f'<p><strong>Simulazione di sopravvivenza</strong> (10.000 conti, stesse regole, orizzonte scelto): {survival}</p>'
         "</section>"
+    )
+
+
+def render_block50_section() -> str:
+    """Block 50: long real data, switchable exits, 70/30 test, portfolio."""
+    report_path = ROOT / "reports" / "block50.json"
+    heading = "Motore anti-perdita (Block 48-50)"
+    if not report_path.exists():
+        return f'<section><h2>{heading}</h2><p>non misurato: report block50.json assente</p></section>'
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return f'<section><h2>{heading}</h2><p>non misurato: report block50.json illeggibile</p></section>'
+    if not report.get("measured"):
+        reason = html.escape(str(report.get("reason") or "dati assenti"))
+        return f'<section><h2>{heading}</h2><p>non misurato: {reason}</p></section>'
+
+    def pct(value: Any, digits: int = 4, signed: bool = False) -> str:
+        if value is None:
+            return "non misurato"
+        sign = "+" if signed and float(value) > 0 else ""
+        return f"{sign}{float(value):.{digits}f}".replace(".", ",") + "%"
+
+    def usd(value: Any) -> str:
+        if value is None:
+            return "non misurato"
+        return _fmt_num(value, 4) + " USD"
+
+    def txt(value: Any) -> str:
+        return html.escape(str(value)) if value not in (None, "") else "non misurato"
+
+    source = report.get("source") or {}
+    period = source.get("period") or {}
+    split = report.get("split") or {}
+    grid = report.get("grid") or {}
+    chosen = report.get("chosen") or {}
+    before_after = report.get("before_after") or {}
+    before = before_after.get("before") or {}
+    after = before_after.get("after") or {}
+    portfolio = report.get("portfolio") or {}
+    best = portfolio.get("best_single_market_out_of_sample")
+    pm = portfolio.get("out_of_sample") or {}
+    worst = report.get("worst_losing_streak") or {}
+    fees = report.get("fees") or {}
+    fee_line = (
+        f'<p class="muted">Fee usata: {html.escape(str(fees.get("chosen_market_label") or ""))}, '
+        f'{_fmt_num(fees.get("chosen_fee_taker_pct"), 2)}% taker per lato = '
+        f'{_fmt_num(fees.get("chosen_fee_roundtrip_pct"), 2)}% andata/ritorno. Fonte ufficiale: '
+        f'<a href="{html.escape(str(fees.get("source_blog_url") or ""))}" target="_blank" rel="noopener">'
+        "Coinbase Advanced, 16 settembre 2026</a>; spread e slippage misurati restano inclusi.</p>"
+    )
+    source_html = (
+        f'<p><strong>Fonte e periodo dei dati:</strong> {html.escape(str(source.get("exchange") or ""))}, '
+        f'candele pubbliche 1h, endpoint <code>{html.escape(str(source.get("endpoint") or ""))}</code>. '
+        f'{html.escape(str(period.get("rows_per_market") or ""))} candele per mercato dal '
+        f'{html.escape(str(period.get("first") or ""))} al {html.escape(str(period.get("last") or ""))} '
+        f'({html.escape(str(period.get("days") or ""))} giorni), 5 mercati: BTC/USD, ETH/USD, SOL/USD, '
+        f'BNB/USD, XRP/USD.</p>'
+    )
+    split_html = (
+        f'<p><strong>Divisione 70/30:</strong> primi 70% = {html.escape(str(split.get("train_rows") or ""))} '
+        f'candele ({html.escape(str((split.get("train_period") or {}).get("first") or ""))} .. '
+        f'{html.escape(str((split.get("train_period") or {}).get("last") or ""))}) usati solo per '
+        f'scegliere i parametri; ultimo 30% = {html.escape(str(split.get("test_rows") or ""))} candele '
+        f'({html.escape(str((split.get("test_period") or {}).get("first") or ""))} .. '
+        f'{html.escape(str((split.get("test_period") or {}).get("last") or ""))}) usati solo per misurare. '
+        f'{html.escape(str(split.get("note") or ""))}.</p>'
+    )
+    chosen_html = (
+        f'<div class="state"><strong>Configurazione uscite scelta: {txt(chosen.get("label"))}</strong> - '
+        f'{txt(chosen.get("reason"))}<br><span class="muted">Griglia: '
+        f'{html.escape(str(grid.get("combinations") or ""))} combinazioni; '
+        f'{html.escape(str(grid.get("criterion") or ""))}. Dentro campione (portafoglio): '
+        f'{pct((chosen.get("in_sample") or {}).get("return_pct"), 4, True)} su '
+        f'{html.escape(str((chosen.get("in_sample") or {}).get("operations") or "non misurato"))} operazioni, '
+        f'calo {pct((chosen.get("in_sample") or {}).get("max_drawdown_pct"))}; fuori campione: '
+        f'{pct((chosen.get("out_of_sample") or {}).get("return_pct"), 4, True)} su '
+        f'{html.escape(str((chosen.get("out_of_sample") or {}).get("operations") or "non misurato"))} operazioni, '
+        f'calo {pct((chosen.get("out_of_sample") or {}).get("max_drawdown_pct"))}. '
+        f'Confronto: {txt((chosen.get("difference") or {}).get("difference_note"))}.</span></div>'
+    )
+
+    market_rows = []
+    for row in report.get("final_table") or []:
+        if not row.get("measured"):
+            market_rows.append(
+                f"<tr><td>{txt(row.get('market'))}</td>"
+                f"<td class='n'>{pct(row.get('in_sample_return_pct'), 4, True)}</td>"
+                "<td class='n'>0</td><td colspan='7'>non misurato (0 operazioni)</td></tr>"
+            )
+            continue
+        market_rows.append(
+            f"<tr><td>{txt(row.get('market'))}</td>"
+            f"<td class='n'>{pct(row.get('in_sample_return_pct'), 4, True)}</td>"
+            f"<td class='n'>{html.escape(str(row.get('operations')))}</td>"
+            f"<td class='n'>{txt(row.get('win_rate_text'))}</td>"
+            f"<td class='n'>{pct(row.get('avg_win_pct'))}</td>"
+            f"<td class='n'>{pct(row.get('avg_loss_pct'))}</td>"
+            f"<td class='n'>{txt(row.get('profit_factor_text'))}</td>"
+            f"<td class='n'>{usd(row.get('avg_trade_usd'))}</td>"
+            f"<td class='n'>{pct(row.get('max_drawdown_pct'))}</td>"
+            f"<td class='n'>{pct(row.get('return_pct'), 4, True)}</td></tr>"
+        )
+    markets_html = (
+        '<h3>Tabella per mercato (fuori campione, ultimo 30%; dentro = rendimento primo 70%)</h3>'
+        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Mercato</th>'
+        '<th>Dentro 70%</th><th>Operazioni</th><th>Vincenti</th><th>Guadagno medio</th>'
+        '<th>Perdita media</th><th>Profit factor</th><th>Guadagno medio USD/op</th>'
+        '<th>Calo massimo</th><th>Rendimento</th></tr></thead><tbody>'
+        + "".join(market_rows) + "</tbody></table></div>"
+    )
+    non_measured = report.get("non_measured") or []
+    if non_measured:
+        markets_html += (
+            '<p class="muted">Non misurato (0 operazioni fuori campione): '
+            + html.escape(", ".join(str(item.get("market")) for item in non_measured)) + ".</p>"
+        )
+    market_details = report.get("markets") or {}
+    diff_parts = [
+        f"{symbol}: {market_details[symbol]['difference']['difference_note']}"
+        for symbol in ("BTC/USD", "ETH/USD", "SOL/USD", "BNB/USD", "XRP/USD")
+        if (market_details.get(symbol) or {}).get("difference", {}).get("very_different")
+    ]
+    if diff_parts:
+        markets_html += (
+            '<p class="muted">Dentro/fuori per mercato, molto diversi: '
+            + html.escape("; ".join(diff_parts)) + ".</p>"
+        )
+
+    if best:
+        bm = best.get("metrics") or {}
+        portfolio_rows = [
+            ("Mercato", "5 mercati insieme", str(best.get("market"))),
+            ("Operazioni", str(pm.get("operations")), str(bm.get("operations"))),
+            ("Vincenti", txt(pm.get("win_rate_text")), txt(bm.get("win_rate_text"))),
+            ("Guadagno medio", pct(pm.get("avg_win_pct")), pct(bm.get("avg_win_pct"))),
+            ("Perdita media", pct(pm.get("avg_loss_pct")), pct(bm.get("avg_loss_pct"))),
+            ("Profit factor", txt(pm.get("profit_factor_text")), txt(bm.get("profit_factor_text"))),
+            ("Guadagno medio USD/op", usd(pm.get("avg_trade_usd")), usd(bm.get("avg_trade_usd"))),
+            ("Calo massimo", pct(pm.get("max_drawdown_pct")), pct(bm.get("max_drawdown_pct"))),
+            ("Rendimento", pct(pm.get("return_pct"), 4, True), pct(bm.get("return_pct"), 4, True)),
+        ]
+    else:
+        portfolio_rows = [("Tutte le misure", "non misurato", "non misurato")]
+    portfolio_table = "".join(
+        f"<tr><td>{html.escape(a)}</td><td class='n'>{html.escape(str(b))}</td>"
+        f"<td class='n'>{html.escape(str(c))}</td></tr>"
+        for a, b, c in portfolio_rows
+    )
+    portfolio_html = (
+        '<h3>Portafoglio 5 mercati contro singolo mercato migliore (fuori campione)</h3>'
+        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Misura</th>'
+        '<th>Portafoglio 5 mercati</th><th>Miglior singolo mercato</th></tr></thead><tbody>'
+        + portfolio_table + "</tbody></table></div>"
+        f'<p><strong>Risposta:</strong> {txt(portfolio.get("note"))}.</p>'
+    )
+    vs_in = portfolio.get("vs_best_single_in_sample") or {}
+    if vs_in:
+        portfolio_html += (
+            f'<p class="muted">Dentro campione: {txt(vs_in.get("note"))} '
+            f'({pct(vs_in.get("portfolio_return_pct"), 4, True)} contro '
+            f'{txt(vs_in.get("best_market"))} {pct(vs_in.get("best_return_pct"), 4, True)}).</p>'
+        )
+
+    ba_rows = [
+        ("Operazioni", str(before.get("operations")), str(after.get("operations"))),
+        ("Vincenti", txt(before.get("win_rate_text")), txt(after.get("win_rate_text"))),
+        ("Guadagno medio", pct(before.get("avg_win_pct")), pct(after.get("avg_win_pct"))),
+        ("Perdita media", pct(before.get("avg_loss_pct")), pct(after.get("avg_loss_pct"))),
+        ("Profit factor", txt(before.get("profit_factor_text")), txt(after.get("profit_factor_text"))),
+        ("Guadagno medio USD/op", usd(before.get("avg_trade_usd")), usd(after.get("avg_trade_usd"))),
+        ("Calo massimo", pct(before.get("max_drawdown_pct")), pct(after.get("max_drawdown_pct"))),
+        ("Rendimento", pct(before.get("return_pct"), 4, True), pct(after.get("return_pct"), 4, True)),
+        ("Serie perdite peggiore", str(before.get("worst_losing_streak")), str(after.get("worst_losing_streak"))),
+    ]
+    ba_html = (
+        '<h3>Prima / dopo (portafoglio 5 mercati, ultimo 30%, 1000 USD condivisi)</h3>'
+        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Misura</th>'
+        '<th>Prima (nessuna regola, uscite vecchie)</th><th>Dopo (configurazione scelta)</th>'
+        "</tr></thead><tbody>"
+        + "".join(
+            f"<tr><td>{html.escape(a)}</td><td class='n'>{html.escape(str(b))}</td>"
+            f"<td class='n'>{html.escape(str(c))}</td></tr>"
+            for a, b, c in ba_rows
+        )
+        + "</tbody></table></div>"
+        f'<p class="muted">{txt(before_after.get("scope"))}.</p>'
+    )
+
+    exits_rows = "".join(
+        f"<tr><td>{txt(item.get('label'))}</td><td>{'attiva' if item.get('on') else 'SPENTA'}</td>"
+        f"<td>{txt(item.get('value'))}</td></tr>"
+        for item in report.get("exits", [])
+    )
+    exits_html = (
+        '<h3>Uscite: ognuna con il suo interruttore</h3>'
+        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Uscita</th>'
+        '<th>Stato</th><th>Valore</th></tr></thead><tbody>' + exits_rows + "</tbody></table></div>"
+    )
+    rules_rows = "".join(
+        f"<tr><td>{txt(item.get('label'))}</td><td>{'attiva' if item.get('on') else 'SPENTA'}</td>"
+        f"<td>{txt(item.get('value'))}</td></tr>"
+        for item in report.get("rules", [])
+    )
+    rules_html = (
+        '<h3>Le sei regole anti-perdita</h3>'
+        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Regola</th>'
+        '<th>Stato</th><th>Valore</th></tr></thead><tbody>' + rules_rows + "</tbody></table></div>"
+    )
+    worst_by_market = worst.get("by_market_out_of_sample") or {}
+    worst_html = (
+        '<p><strong>Serie di perdite peggiore (fuori campione):</strong> portafoglio '
+        f"{txt(worst.get('portfolio_out_of_sample'))}; per mercato "
+        + html.escape(", ".join(
+            f"{symbol} {worst_by_market.get(symbol) if worst_by_market.get(symbol) is not None else 'non misurato'}"
+            for symbol in ("BTC/USD", "ETH/USD", "SOL/USD", "BNB/USD", "XRP/USD")
+        ))
+        + ".</p>"
+    )
+    surv = report.get("survival") or {}
+    if surv.get("measured") and surv.get("enabled") is not False:
+        survival = (
+            f"probabilita di finire sotto il limite {_fmt_num(surv.get('probability_below_limit_pct'), 4)}%, "
+            f"serie di perdite peggiore {html.escape(str(surv.get('worst_losing_streak')))}, "
+            f"conto finale peggiore {_fmt_num(surv.get('worst_final_equity'))} USD, "
+            f"mediano {_fmt_num(surv.get('median_final_equity'))} USD, "
+            f"migliore {_fmt_num(surv.get('best_final_equity'))} USD, "
+            f"ingressi eseguiti {html.escape(str(surv.get('executed_trades_total')))} su "
+            f"{html.escape(str(surv.get('evaluations_total')))} valutazioni. "
+            f"{html.escape(str(surv.get('source') or surv.get('note') or ''))}"
+        )
+    else:
+        survival = "non misurato: " + html.escape(str(surv.get("reason") or surv.get("status") or "dati assenti"))
+    return (
+        f'<section><h2>{heading}: dati lunghi, uscite e verifica dentro/fuori campione</h2>'
+        '<p class="lead">Dati reali Coinbase 1h su cinque mercati, 70% per scegliere e '
+        '30% solo per misurare, quattro uscite con interruttore, tabella per mercato e '
+        'confronto portafoglio contro singolo mercato. Nessun numero inventato: se un dato '
+        'manca e\' scritto non misurato.</p>'
+        + source_html + fee_line + split_html + chosen_html + markets_html
+        + portfolio_html + ba_html + exits_html + worst_html + rules_html
+        + f'<p><strong>Simulazione di sopravvivenza</strong> (10.000 conti, stesse regole, configurazione scelta): {survival}</p>'
+        + "</section>"
     )
 
 

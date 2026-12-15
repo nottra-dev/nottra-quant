@@ -89,8 +89,9 @@ PAPER_CONFIG = ROOT / "configs" / "paper.json"
 PROTECTION_CONFIG = ROOT / "configs" / "protection.json"
 ANTILOSS_CONFIG = ROOT / "configs" / "antiloss.json"
 ANTILOSS_STATE = ROOT / "paper" / "antiloss_state.json"
-ANTILOSS_REPORT = ROOT / "reports" / "block49.json"
-ANTILOSS_REPORT_FALLBACK = ROOT / "reports" / "block48.json"
+ANTILOSS_REPORT = ROOT / "reports" / "block50.json"
+ANTILOSS_REPORT_FALLBACK = ROOT / "reports" / "block49.json"
+ANTILOSS_REPORT_FALLBACK_2 = ROOT / "reports" / "block48.json"
 DATA_DIR = ROOT / "user_data" / "data" / "coinbase"
 
 COINBASE_URL = "https://api.exchange.coinbase.com/products/{pair}/ticker"
@@ -1290,8 +1291,10 @@ def antiloss_payload(
         report_file = Path(report_path)
     elif ANTILOSS_REPORT.exists():
         report_file = ANTILOSS_REPORT
-    else:
+    elif ANTILOSS_REPORT_FALLBACK.exists():
         report_file = ANTILOSS_REPORT_FALLBACK
+    else:
+        report_file = ANTILOSS_REPORT_FALLBACK_2
     report: dict[str, Any] = {}
     if report_file.exists():
         try:
@@ -1300,8 +1303,9 @@ def antiloss_payload(
                 report = loaded
         except (OSError, ValueError):
             report = {}
+    is_block50 = report.get("block") == 50
     is_block49 = report.get("block") == 49 and isinstance(report.get("chosen"), dict)
-    chosen = report.get("chosen") if is_block49 else None
+    chosen = report.get("chosen") if (is_block49 or is_block50) else None
     if not payload["state"].get("last_decision") and report.get("latest_block"):
         block = report["latest_block"]
         payload["state"]["last_decision"] = {
@@ -1310,35 +1314,64 @@ def antiloss_payload(
             "reason": block.get("reason"), "entry": block.get("entry"),
         }
     payload["regime"] = antiloss.current_regime_now(cfg)
-    payload["report"] = {
-        "generated_at": report.get("generated_at"),
-        "before": (chosen or {}).get("before") if is_block49 else report.get("before"),
-        "after": (chosen or {}).get("after") if is_block49 else report.get("after"),
-        "survival": report.get("survival"),
-        "sources": report.get("sources"),
-        "cost": report.get("cost") or ({
-            "total_cost_pct": ((chosen or {}).get("total_cost_pct")),
-            "threshold_pct": ((chosen or {}).get("threshold_pct")),
-            "multiple": 3.0,
-        } if is_block49 else None),
-        "fees": report.get("fees"),
-        "horizons": report.get("final_table"),
-        "non_measured": report.get("non_measured"),
-        "max_cost": report.get("max_cost"),
-        "chosen": chosen,
-        "default_horizon": report.get("default_horizon"),
-        "default_horizon_reason": report.get("default_horizon_reason"),
-        "chosen_market_label": report.get("chosen_market_label"),
-        "measured": report.get("measured", False),
-        "report_path": str(report_file),
-    }
+    if is_block50:
+        payload["report"] = {
+            "block": 50,
+            "generated_at": report.get("generated_at"),
+            "measured": report.get("measured", False),
+            "default_horizon": report.get("default_horizon"),
+            "default_horizon_reason": report.get("default_horizon_reason"),
+            "exit_config_reason": report.get("exit_config_reason") or (chosen or {}).get("reason"),
+            "chosen": chosen,
+            "selection": report.get("selection"),
+            "grid": report.get("grid"),
+            "split": report.get("split"),
+            "source": report.get("source"),
+            "fees": report.get("fees"),
+            "final_table": report.get("final_table"),
+            "markets": report.get("markets"),
+            "non_measured": report.get("non_measured"),
+            "portfolio": report.get("portfolio"),
+            "before_after": report.get("before_after"),
+            "before": (report.get("before_after") or {}).get("before"),
+            "after": (report.get("before_after") or {}).get("after"),
+            "worst_losing_streak": report.get("worst_losing_streak"),
+            "survival": report.get("survival"),
+            "exits": report.get("exits"),
+            "rules": report.get("rules"),
+            "chosen_market_label": report.get("chosen_market_label"),
+            "report_path": str(report_file),
+        }
+    else:
+        payload["report"] = {
+            "generated_at": report.get("generated_at"),
+            "before": (chosen or {}).get("before") if is_block49 else report.get("before"),
+            "after": (chosen or {}).get("after") if is_block49 else report.get("after"),
+            "survival": report.get("survival"),
+            "sources": report.get("sources"),
+            "cost": report.get("cost") or ({
+                "total_cost_pct": ((chosen or {}).get("total_cost_pct")),
+                "threshold_pct": ((chosen or {}).get("threshold_pct")),
+                "multiple": 3.0,
+            } if is_block49 else None),
+            "fees": report.get("fees"),
+            "horizons": report.get("final_table"),
+            "non_measured": report.get("non_measured"),
+            "max_cost": report.get("max_cost"),
+            "chosen": chosen,
+            "default_horizon": report.get("default_horizon"),
+            "default_horizon_reason": report.get("default_horizon_reason"),
+            "chosen_market_label": report.get("chosen_market_label"),
+            "measured": report.get("measured", False),
+            "report_path": str(report_file),
+        }
     payload["source"] = str(ANTILOSS_CONFIG)
     return payload
 
 
 def set_antiloss_switch(name: str, on: bool, config_path: Path | None = None) -> dict[str, Any]:
     """One real switch per anti-loss rule, persisted in configs/antiloss.json."""
-    if name not in antiloss.RULES:
+    if name not in antiloss.ALL_RULES:
         return {"ok": False, "reason": f"unknown antiloss rule: {name}"}
     try:
         cfg = antiloss.set_rule_enabled(
@@ -1417,8 +1450,8 @@ PAGE = """<!doctype html>
     <div id="protection-switches" class="muted"></div>
   </section>
 <section id="antiloss">
-    <h2>Motore anti-perdita (Block 48-49)</h2>
-    <p class="lead">Sei regole misurate sui dati reali, fee ufficiali per mercato, orizzonti 15m/1h/4h/1d e prima/dopo sull'orizzonte scelto. Ogni regola ha il suo interruttore e il valore attuale. Ogni ingresso rifiutato dice quale regola lo ha fermato. Lo stop di portafoglio riparte solo con un comando esplicito (<code>nottra-quant risk-resume</code>) o dopo la finestra scelta.</p>
+    <h2>Motore anti-perdita (Block 48-50)</h2>
+    <p class="lead">Sei regole misurate sui dati reali, fee ufficiali per mercato, quattro uscite con interruttore (stop mobile ATR, prendita parziale, tempo massimo, stop a pari), dati 1h su cinque mercati divisi 70/30 e confronto portafoglio contro singolo mercato. Ogni ingresso rifiutato dice quale regola lo ha fermato. Lo stop di portafoglio riparte solo con un comando esplicito (<code>nottra-quant risk-resume</code>) o dopo la finestra scelta.</p>
     <div id="antiloss-host" role="status" aria-live="polite">caricamento regole anti-perdita...</div>
     <div style="margin-top:8px"><button onclick="act('risk-resume')">Riprendi stop (comando esplicito risk-resume)</button></div>
   </section>
@@ -3280,10 +3313,25 @@ async function loadAntiLoss() {
     const horizons = rep.horizons || [];
     const nonMeasured = rep.non_measured || [];
     const maxCost = rep.max_cost || null;
+    const isB50 = rep.block === 50;
+    const exits = rep.exits || d.exits || [];
+    const marketsRows = rep.final_table || [];
+    const sourceB50 = rep.source || null;
+    const splitB50 = rep.split || null;
+    const gridB50 = rep.grid || null;
+    const portfolioB50 = rep.portfolio || null;
+    const worstB50 = rep.worst_losing_streak || null;
     let html = "";
     if (rep.default_horizon || d.default_horizon) {
       html += "<div class='al-box ok'><strong>Orizzonte predefinito agente: " + esc(rep.default_horizon || d.default_horizon) + "</strong> - " + esc(rep.default_horizon_reason || d.default_horizon_reason || "non misurato") +
-        (chosen ? "<br><span class='muted'>Mercato fee: " + esc(chosen.market_label || "") + ", " + esc(num(chosen.fee_taker_pct, 2)) + "% taker per lato = " + esc(num(chosen.fee_roundtrip_pct, 2)) + "% andata/ritorno; ATR medio " + esc(num(chosen.atr_mean_pct, 4)) + "%, costo totale " + esc(num(chosen.total_cost_pct, 4)) + "%, soglia 3x " + esc(num(chosen.threshold_pct, 4)) + "%.</span>" : "") + "</div>";
+        (isB50 ? "<br><span class='muted'>Configurazione uscite e motivo: nel riquadro Block 50 qui sotto.</span>" : (chosen ? "<br><span class='muted'>Mercato fee: " + esc(chosen.market_label || "") + ", " + esc(num(chosen.fee_taker_pct, 2)) + "% taker per lato = " + esc(num(chosen.fee_roundtrip_pct, 2)) + "% andata/ritorno; ATR medio " + esc(num(chosen.atr_mean_pct, 4)) + "%, costo totale " + esc(num(chosen.total_cost_pct, 4)) + "%, soglia 3x " + esc(num(chosen.threshold_pct, 4)) + "%.</span>" : "")) + "</div>";
+    }
+    if (isB50 && chosen) {
+      html += "<div class='al-box ok'><strong>Configurazione uscite scelta (Block 50): " + esc(chosen.label || "non misurato") + "</strong> - " + esc(chosen.reason || rep.exit_config_reason || "non misurato") + "</div>";
+    }
+    if (isB50 && sourceB50 && sourceB50.period) {
+      html += "<div class='al-box'><strong>Dati reali:</strong> " + esc(sourceB50.exchange || "Coinbase Exchange") + " candele 1h, " + esc(sourceB50.period.rows_per_market) + " candele per mercato dal " + esc(sourceB50.period.first) + " al " + esc(sourceB50.period.last) + " (" + esc(sourceB50.period.days) + " giorni), 5 mercati." +
+        (splitB50 ? " <br><span class='muted'>Primi 70%: " + esc(splitB50.train_rows) + " candele (" + esc((splitB50.train_period || {}).first || "") + " .. " + esc((splitB50.train_period || {}).last || "") + ") per scegliere i parametri; ultimo 30%: " + esc(splitB50.test_rows) + " candele (" + esc((splitB50.test_period || {}).first || "") + " .. " + esc((splitB50.test_period || {}).last || "") + ") solo per misurare." + (gridB50 ? " Griglia: " + esc(gridB50.combinations) + " combinazioni." : "") + "</span>" : "") + "</div>";
     }
     if (fees && fees.markets && fees.markets.length) {
       html += "<h3 style='margin:12px 0 4px;font-size:15px'>Fee ufficiali per mercato (Coinbase Advanced, livello base; lette " + esc(fees.read_at || "") + ")</h3>" +
@@ -3302,28 +3350,97 @@ async function loadAntiLoss() {
     html += "<table><thead><tr><th>Regola</th><th>Interruttore</th><th>Valore attuale</th><th>Perche</th></tr></thead><tbody>" + (d.rules || []).map(function (r) {
       return "<tr><td>" + esc(r.label) + "</td><td>" + (r.on ? "attiva" : "<strong>SPENTA</strong>") + " <button data-antiloss='" + esc(r.name) + "' data-on='" + (!r.on) + "'>" + (r.on ? "spegni" : "accendi") + "</button></td><td>" + esc(r.value) + "</td><td class='muted'>" + esc(r.why) + "</td></tr>";
     }).join("") + "</tbody></table>";
-    if (horizons && horizons.length) {
-      html += "<h3 style='margin:12px 0 4px;font-size:15px'>Motore per mercato e orizzonte (solo operazioni eseguite davvero, BTC/USD 365 giorni reali)</h3>" +
-        "<table><thead><tr><th>Mercato</th><th>Orizzonte</th><th>ATR% medio</th><th>Costo totale</th><th>Passa filtro</th><th>Operazioni</th><th>Vincenti</th><th>Calo massimo</th><th>Rendimento</th></tr></thead><tbody>" +
-        horizons.map(function (h) {
-          return "<tr><td>" + esc(h.market) + "</td><td>" + esc(h.horizon_label || h.horizon) + "</td><td>" + esc(num(h.atr_mean_pct, 4)) + "%</td><td>" + esc(num(h.total_cost_pct, 4)) + "%</td><td>" + (h.passes_filter_mean ? "si" : "no") + "</td><td>" + esc(h.operations) + "</td><td>" + esc(h.win_rate_text || "non misurato") + "</td><td>" + esc(_alPct(h.max_drawdown_pct)) + "</td><td>" + esc(_alPct(h.return_pct)) + "</td></tr>";
-        }).join("") + "</tbody></table>" +
-        (nonMeasured.length ? "<p class='muted'>Non misurato (0 operazioni, niente numeri inventati): " + nonMeasured.map(function (x) { return esc(x.market + " " + (x.horizon_label || x.horizon)); }).join(", ") + ".</p>" : "");
+    if (exits && exits.length) {
+      html += "<h3 style='margin:12px 0 4px;font-size:15px'>Uscite (Block 50): ognuna con il suo interruttore</h3>" +
+        "<table><thead><tr><th>Uscita</th><th>Interruttore</th><th>Valore attuale</th><th>Perche</th></tr></thead><tbody>" +
+        exits.map(function (r) {
+          return "<tr><td>" + esc(r.label) + "</td><td>" + (r.on ? "attiva" : "<strong>SPENTA</strong>") + " <button data-antiloss='" + esc(r.name) + "' data-on='" + (!r.on) + "'>" + (r.on ? "spegni" : "accendi") + "</button></td><td>" + esc(r.value) + "</td><td class='muted'>" + esc(r.why) + "</td></tr>";
+        }).join("") + "</tbody></table>";
     }
-    if (maxCost) {
-      html += "<div class='al-box'><strong>Costo massimo perche almeno un orizzonte passi il filtro:</strong> totale " + esc(num(maxCost.max_total_cost_pct, 4)) + "% (ATR medio " + esc(num(maxCost.best_atr_mean_pct, 4)) + "% / 3, orizzonte " + esc(maxCost.best_horizon || "") + "); commissione andata/ritorno massima " + esc(num(maxCost.max_commission_roundtrip_pct, 4)) + "%; per lato massimo " + esc(num(maxCost.max_fee_per_side_pct, 4)) + "%." +
-        (maxCost.for_default_horizon ? "<br><span class='muted'>Per l'orizzonte scelto " + esc(maxCost.for_default_horizon.horizon) + ": costo totale massimo " + esc(num(maxCost.for_default_horizon.max_total_cost_pct, 4)) + "%, per lato massimo " + esc(num(maxCost.for_default_horizon.max_fee_per_side_pct, 4)) + "%.</span>" : "") + "</div>";
-    }
-    if (before && after) {
-      html += "<h3 style='margin:12px 0 4px;font-size:15px'>Prima / dopo sull'orizzonte scelto (" + esc((chosen && chosen.horizon) || rep.default_horizon || "") + ", BTC/USD, stessi 1000 USD, stessi dati reali)</h3>" +
-        "<table><thead><tr><th>Misura</th><th>Prima (nessuna regola)</th><th>Dopo (sei regole)</th></tr></thead><tbody>" +
-        "<tr><td>Operazioni</td><td>" + esc(before.operations) + "</td><td>" + esc(after.operations) + "</td></tr>" +
-        "<tr><td>Vincenti</td><td>" + esc(String(before.win_rate_text || "non misurato").replace(".", ",")) + "</td><td>" + esc(after.win_rate_text || "non misurato") + "</td></tr>" +
-        "<tr><td>Calo massimo</td><td>" + esc(_alPct(before.max_drawdown_pct)) + "</td><td>" + esc(_alPct(after.max_drawdown_pct)) + "</td></tr>" +
-        "<tr><td>Rendimento</td><td>" + esc(_alPct(before.return_pct)) + "</td><td>" + esc(_alPct(after.return_pct)) + "</td></tr>" +
-        "</tbody></table>";
+    if (isB50) {
+      html += "<h3 style='margin:12px 0 4px;font-size:15px'>Tabella per mercato (fuori campione, ultimo 30%; dentro = rendimento primo 70%)</h3>" +
+        "<table><thead><tr><th>Mercato</th><th>Operazioni</th><th>Vincenti</th><th>Guadagno medio</th><th>Perdita media</th><th>Profit factor</th><th>Guadagno medio USD/op</th><th>Calo massimo</th><th>Rendimento</th><th>Dentro 70%</th></tr></thead><tbody>" +
+        marketsRows.map(function (r) {
+          if (!r.measured) {
+            return "<tr><td>" + esc(r.market) + "</td><td>0</td><td colspan='7'>non misurato (0 operazioni)</td><td>" + esc(_alPct(r.in_sample_return_pct)) + "</td></tr>";
+          }
+          return "<tr><td>" + esc(r.market) + "</td><td>" + esc(r.operations) + "</td><td>" + esc(r.win_rate_text || "non misurato") + "</td><td>" + esc(_alPct(r.avg_win_pct)) + "</td><td>" + esc(_alPct(r.avg_loss_pct)) + "</td><td>" + esc(r.profit_factor_text || "non misurato") + "</td><td>" + esc(num(r.avg_trade_usd, 4)) + " USD</td><td>" + esc(_alPct(r.max_drawdown_pct)) + "</td><td>" + esc(_alPct(r.return_pct)) + "</td><td>" + esc(_alPct(r.in_sample_return_pct)) + "</td></tr>";
+        }).join("") + "</tbody></table>";
+      if (nonMeasured.length) html += "<p class='muted'>Non misurato (0 operazioni fuori campione): " + nonMeasured.map(function (x) { return esc(x.market); }).join(", ") + ".</p>";
+      const marketDetails = rep.markets || {};
+      const diffParts = Object.keys(marketDetails).filter(function (k) { return marketDetails[k] && marketDetails[k].difference && marketDetails[k].difference.very_different; }).map(function (k) { return k + ": " + (marketDetails[k].difference.difference_note || ""); });
+      if (diffParts.length) html += "<p class='muted'>Dentro/fuori per mercato, molto diversi: " + esc(diffParts.join("; ")) + ".</p>";
+      if (chosen && chosen.difference) {
+        const ci = chosen.in_sample || {};
+        const co = chosen.out_of_sample || {};
+        html += "<div class='al-box'><strong>Dentro / fuori campione (portafoglio):</strong> " + esc(chosen.difference.difference_note || "non misurato") +
+          "<br><span class='muted'>Dentro: " + esc(ci.operations != null ? ci.operations : "non misurato") + " operazioni, rendimento " + esc(_alPct(ci.return_pct)) + ", calo " + esc(_alPct(ci.max_drawdown_pct)) + "; fuori: " + esc(co.operations != null ? co.operations : "non misurato") + " operazioni, rendimento " + esc(_alPct(co.return_pct)) + ", calo " + esc(_alPct(co.max_drawdown_pct)) + ".</span></div>";
+      }
+      if (portfolioB50) {
+        const pm = portfolioB50.out_of_sample || {};
+        const best = portfolioB50.best_single_market_out_of_sample || null;
+        const bm = best ? (best.metrics || {}) : {};
+        const val = function (m, key, kind) { if (!m) return "non misurato"; const v = m[key]; if (v == null) return "non misurato"; if (kind === "pct") return _alPct(v); if (kind === "usd") return num(v, 4) + " USD"; return String(v); };
+        html += "<h3 style='margin:12px 0 4px;font-size:15px'>Portafoglio 5 mercati contro singolo mercato migliore (fuori campione)</h3>" +
+          "<table><thead><tr><th>Misura</th><th>Portafoglio 5 mercati</th><th>Miglior singolo mercato</th></tr></thead><tbody>" +
+          "<tr><td>Mercato</td><td>5 mercati insieme</td><td>" + esc(best ? best.market : "non misurato") + "</td></tr>" +
+          "<tr><td>Operazioni</td><td>" + esc(pm.operations != null ? pm.operations : "non misurato") + "</td><td>" + esc(best && bm.operations != null ? bm.operations : "non misurato") + "</td></tr>" +
+          "<tr><td>Vincenti</td><td>" + esc(pm.win_rate_text || "non misurato") + "</td><td>" + esc(best ? (bm.win_rate_text || "non misurato") : "non misurato") + "</td></tr>" +
+          "<tr><td>Guadagno medio</td><td>" + esc(val(pm, "avg_win_pct", "pct")) + "</td><td>" + esc(best ? val(bm, "avg_win_pct", "pct") : "non misurato") + "</td></tr>" +
+          "<tr><td>Perdita media</td><td>" + esc(val(pm, "avg_loss_pct", "pct")) + "</td><td>" + esc(best ? val(bm, "avg_loss_pct", "pct") : "non misurato") + "</td></tr>" +
+          "<tr><td>Profit factor</td><td>" + esc(pm.profit_factor_text || "non misurato") + "</td><td>" + esc(best ? (bm.profit_factor_text || "non misurato") : "non misurato") + "</td></tr>" +
+          "<tr><td>Guadagno medio USD/op</td><td>" + esc(val(pm, "avg_trade_usd", "usd")) + "</td><td>" + esc(best ? val(bm, "avg_trade_usd", "usd") : "non misurato") + "</td></tr>" +
+          "<tr><td>Calo massimo</td><td>" + esc(val(pm, "max_drawdown_pct", "pct")) + "</td><td>" + esc(best ? val(bm, "max_drawdown_pct", "pct") : "non misurato") + "</td></tr>" +
+          "<tr><td>Rendimento</td><td>" + esc(val(pm, "return_pct", "pct")) + "</td><td>" + esc(best ? val(bm, "return_pct", "pct") : "non misurato") + "</td></tr>" +
+          "</tbody></table><p><strong>Risposta:</strong> " + esc(portfolioB50.note || "non misurato") + ".</p>";
+        if (portfolioB50.vs_best_single_in_sample) {
+          const vis = portfolioB50.vs_best_single_in_sample;
+          html += "<p class='muted'>Dentro campione: " + esc(vis.note || "non misurato") + " (" + esc(vis.portfolio_return_pct != null ? _alPct(vis.portfolio_return_pct) : "non misurato") + " contro " + esc(vis.best_market || "non misurato") + " " + esc(vis.best_return_pct != null ? _alPct(vis.best_return_pct) : "non misurato") + ").</p>";
+        }
+      }
+      if (before && after) {
+        html += "<h3 style='margin:12px 0 4px;font-size:15px'>Prima / dopo (portafoglio 5 mercati, ultimo 30%, 1000 USD condivisi)</h3>" +
+          "<table><thead><tr><th>Misura</th><th>Prima (nessuna regola, uscite vecchie)</th><th>Dopo (configurazione scelta)</th></tr></thead><tbody>" +
+          "<tr><td>Operazioni</td><td>" + esc(before.operations) + "</td><td>" + esc(after.operations) + "</td></tr>" +
+          "<tr><td>Vincenti</td><td>" + esc(before.win_rate_text || "non misurato") + "</td><td>" + esc(after.win_rate_text || "non misurato") + "</td></tr>" +
+          "<tr><td>Guadagno medio</td><td>" + esc(_alPct(before.avg_win_pct)) + "</td><td>" + esc(_alPct(after.avg_win_pct)) + "</td></tr>" +
+          "<tr><td>Perdita media</td><td>" + esc(_alPct(before.avg_loss_pct)) + "</td><td>" + esc(_alPct(after.avg_loss_pct)) + "</td></tr>" +
+          "<tr><td>Profit factor</td><td>" + esc(before.profit_factor_text || "non misurato") + "</td><td>" + esc(after.profit_factor_text || "non misurato") + "</td></tr>" +
+          "<tr><td>Guadagno medio USD/op</td><td>" + esc(num(before.avg_trade_usd, 4)) + " USD</td><td>" + esc(num(after.avg_trade_usd, 4)) + " USD</td></tr>" +
+          "<tr><td>Calo massimo</td><td>" + esc(_alPct(before.max_drawdown_pct)) + "</td><td>" + esc(_alPct(after.max_drawdown_pct)) + "</td></tr>" +
+          "<tr><td>Rendimento</td><td>" + esc(_alPct(before.return_pct)) + "</td><td>" + esc(_alPct(after.return_pct)) + "</td></tr>" +
+          "<tr><td>Serie perdite peggiore</td><td>" + esc(before.worst_losing_streak != null ? before.worst_losing_streak : "non misurato") + "</td><td>" + esc(after.worst_losing_streak != null ? after.worst_losing_streak : "non misurato") + "</td></tr>" +
+          "</tbody></table><p class='muted'>" + esc((rep.before_after || {}).scope || "") + "</p>";
+      } else {
+        html += "<p class='muted'>Prima/dopo: non misurato (report Block 50 assente)</p>";
+      }
+      if (worstB50) {
+        html += "<div class='al-box'><strong>Serie di perdite peggiore (fuori campione):</strong> portafoglio " + esc(worstB50.portfolio_out_of_sample != null ? worstB50.portfolio_out_of_sample : "non misurato") + "; per mercato " + esc(Object.keys(worstB50.by_market_out_of_sample || {}).map(function (k) { const v = worstB50.by_market_out_of_sample[k]; return k + " " + (v != null ? v : "non misurato"); }).join(", ")) + ".</div>";
+      }
     } else {
-      html += "<p class='muted'>Prima/dopo: non misurato (report Block 48/49 assente)</p>";
+      if (horizons && horizons.length) {
+        html += "<h3 style='margin:12px 0 4px;font-size:15px'>Motore per mercato e orizzonte (solo operazioni eseguite davvero, BTC/USD 365 giorni reali)</h3>" +
+          "<table><thead><tr><th>Mercato</th><th>Orizzonte</th><th>ATR% medio</th><th>Costo totale</th><th>Passa filtro</th><th>Operazioni</th><th>Vincenti</th><th>Calo massimo</th><th>Rendimento</th></tr></thead><tbody>" +
+          horizons.map(function (h) {
+            return "<tr><td>" + esc(h.market) + "</td><td>" + esc(h.horizon_label || h.horizon) + "</td><td>" + esc(num(h.atr_mean_pct, 4)) + "%</td><td>" + esc(num(h.total_cost_pct, 4)) + "%</td><td>" + (h.passes_filter_mean ? "si" : "no") + "</td><td>" + esc(h.operations) + "</td><td>" + esc(h.win_rate_text || "non misurato") + "</td><td>" + esc(_alPct(h.max_drawdown_pct)) + "</td><td>" + esc(_alPct(h.return_pct)) + "</td></tr>";
+          }).join("") + "</tbody></table>" +
+          (nonMeasured.length ? "<p class='muted'>Non misurato (0 operazioni, niente numeri inventati): " + nonMeasured.map(function (x) { return esc(x.market + " " + (x.horizon_label || x.horizon)); }).join(", ") + ".</p>" : "");
+      }
+      if (maxCost) {
+        html += "<div class='al-box'><strong>Costo massimo perche almeno un orizzonte passi il filtro:</strong> totale " + esc(num(maxCost.max_total_cost_pct, 4)) + "% (ATR medio " + esc(num(maxCost.best_atr_mean_pct, 4)) + "% / 3, orizzonte " + esc(maxCost.best_horizon || "") + "); commissione andata/ritorno massima " + esc(num(maxCost.max_commission_roundtrip_pct, 4)) + "%; per lato massimo " + esc(num(maxCost.max_fee_per_side_pct, 4)) + "%." +
+          (maxCost.for_default_horizon ? "<br><span class='muted'>Per l'orizzonte scelto " + esc(maxCost.for_default_horizon.horizon) + ": costo totale massimo " + esc(num(maxCost.for_default_horizon.max_total_cost_pct, 4)) + "%, per lato massimo " + esc(num(maxCost.for_default_horizon.max_fee_per_side_pct, 4)) + "%.</span>" : "") + "</div>";
+      }
+      if (before && after) {
+        html += "<h3 style='margin:12px 0 4px;font-size:15px'>Prima / dopo sull'orizzonte scelto (" + esc((chosen && chosen.horizon) || rep.default_horizon || "") + ", BTC/USD, stessi 1000 USD, stessi dati reali)</h3>" +
+          "<table><thead><tr><th>Misura</th><th>Prima (nessuna regola)</th><th>Dopo (sei regole)</th></tr></thead><tbody>" +
+          "<tr><td>Operazioni</td><td>" + esc(before.operations) + "</td><td>" + esc(after.operations) + "</td></tr>" +
+          "<tr><td>Vincenti</td><td>" + esc(String(before.win_rate_text || "non misurato").replace(".", ",")) + "</td><td>" + esc(after.win_rate_text || "non misurato") + "</td></tr>" +
+          "<tr><td>Calo massimo</td><td>" + esc(_alPct(before.max_drawdown_pct)) + "</td><td>" + esc(_alPct(after.max_drawdown_pct)) + "</td></tr>" +
+          "<tr><td>Rendimento</td><td>" + esc(_alPct(before.return_pct)) + "</td><td>" + esc(_alPct(after.return_pct)) + "</td></tr>" +
+          "</tbody></table>";
+      } else {
+        html += "<p class='muted'>Prima/dopo: non misurato (report Block 48/49 assente)</p>";
+      }
     }
     if (surv && surv.measured && surv.enabled !== false) {
       html += "<div class='al-box'><strong>Simulazione di sopravvivenza (10.000 conti, stesse regole, orizzonte scelto):</strong> probabilita di finire sotto il limite " + esc(_alPct(surv.probability_below_limit_pct)) +

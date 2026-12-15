@@ -12,7 +12,7 @@
   "cost_multiple": 3.0,
   "commission_roundtrip_pct": 0.2,
   "slippage_measured_pct": 0.0083,
-  "spread_measured_pct": 0.000022,
+  "spread_measured_pct": 2.2e-05,
   "regime_filter_enabled": true,
   "regime_min_adx": 20.0,
   "regime_min_range_pct": 0.1,
@@ -24,5 +24,15 @@
   "survival_start_balance": 1000.0,
   "survival_limit_pct": 10.0,
   "default_horizon": "1h",
-  "default_horizon_reason": "unico orizzonte con operazioni reali che passa il filtro costo (ATR medio 0,6643% >= 3 x costo 0,2083% = 0,6250%) e rende netto positivo (+1,2228% su 57 operazioni, fee Coinbase internazionale 0,10%/lato)"
+  "default_horizon_reason": "unico orizzonte con operazioni reali che passa il filtro costo (ATR medio 0,6643% >= 3 x costo 0,2083% = 0,6250%) e rende netto positivo (+1,2228% su 57 operazioni, fee Coinbase internazionale 0,10%/lato)",
+  "exit_trailing_enabled": false,
+  "trailing_atr_mult": 1.5,
+  "exit_partial_enabled": false,
+  "partial_tp_r": 1.0,
+  "partial_tp_pct": 50.0,
+  "exit_time_enabled": true,
+  "max_hold_bars": 20,
+  "exit_breakeven_enabled": false,
+  "breakeven_at_r": 1.0,
+  "exit_config_reason": "scelta solo sul primo 70%: rendimento netto del portafoglio +8,3305% su 253 operazioni e calo massimo 9,5053% tra 54 combinazioni (almeno 20 operazioni); uscite scelte: stop mobile spento; prendita spenta; tempo massimo 20 candele; stop a pari spento"
 }
