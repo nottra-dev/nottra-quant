@@ -50,3 +50,4 @@ logs/tasks/
 # Block 27: local API keys, never commit
 configs/data_keys.local.json
 paper/chart_levels.json
+user_data/scanner51/

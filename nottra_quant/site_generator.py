@@ -493,8 +493,176 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
         f"<div class=\"table-wrap\"><table class=\"site-scan\"><thead>{head}</thead><tbody>{''.join(body_rows)}</tbody></table></div>"
         f"<script>{SCRIPT}</script>"
     )
+    body += render_block51_section(now=stamp)
     body += _transparency_section()
     return _page("Scanner", body)
+
+
+def _block51_report() -> dict[str, Any] | None:
+    path = ROOT / "reports" / "block51.json"
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and data.get("available") else None
+
+
+def _b51_num(value: Any, digits: int = 2, signed: bool = False) -> str:
+    if value is None:
+        return "non misurato"
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "non misurato"
+    sign = "+" if signed and number > 0 else ""
+    return f"{sign}{number:.{digits}f}".replace(".", ",")
+
+
+def _b51_price(value: Any) -> str:
+    if value is None:
+        return "non misurato"
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "non misurato"
+    digits = 2 if abs(number) >= 1000 else (4 if abs(number) >= 1 else 6)
+    return _b51_num(number, digits)
+
+
+def _b51_when(value: Any) -> str:
+    text = str(value or "")
+    if not text:
+        return "non misurato"
+    return text.replace("T", " ")[:16] + " UTC" if "+" in text or "Z" in text else text[:16]
+
+
+def _b51_history_cell(hist: dict[str, Any] | None) -> str:
+    if not hist:
+        return "non misurato"
+    parts = []
+    for window in ("30", "60", "100"):
+        stat = (hist.get("windows") or {}).get(window) or {}
+        if stat.get("measured"):
+            parts.append(
+                f"{window}: {stat['target_hit_count']}/{stat['evaluated']} "
+                f"({_b51_num(stat['target_hit_pct'], 1)}%), "
+                f"{_b51_num(stat['avg_gain_pct'], 2, signed=True)}%, "
+                f"{_b51_num(stat['avg_time_bars'], 1)} sedute"
+            )
+        else:
+            parts.append(f"{window}: non misurato")
+    return " · ".join(parts)
+
+
+def render_block51_section(*, now: datetime | None = None) -> str:
+    """Public Block 51 scanner section, compact and without external links."""
+    report = _block51_report()
+    if not report:
+        return ""
+    _ = now
+    summary = report.get("summary") or {}
+    period = report.get("data_period") or {}
+    rows = list(report.get("rows") or [])
+    rules = list(report.get("rules") or [])
+    generated = _b51_when(report.get("generated_at"))
+    html_parts = [
+        '<div id="scanner51">',
+        "<h2>Scanner Block 51: scanner largo, motivi e punteggio</h2>",
+        '<p class="lead">29 mercati: i 17 gia\' seguiti piu\' indici e azioni dalla fonte gratuita. '
+        "Ogni segnale mostra il motivo con i numeri veri, la regola che l\'ha generato, l\'esito storico "
+        "sugli ultimi 30/60/100 segnali e il punteggio qualita\' 0-100 con cinque componenti. "
+        "Un segnale che non passa le regole anti-perdita compare come scartato con la regola che l\'ha fermato. "
+        "Nessun segnale e' un consiglio e nessun rendimento e' promesso.</p>",
+        '<p class="muted">Ultimo giro: ' + html.escape(generated) + " (modo " + html.escape(str(report.get("data_mode") or "non dichiarato")) + "). ",
+        "Dati: Coinbase Exchange candele pubbliche 1g (crypto) e Yahoo Finance chart API, pubblica senza chiave, "
+        "candele 1g (indici, azioni, ETF, materie prime). Periodo: "
+        + html.escape(str(period.get("first") or "non misurato")) + " - "
+        + html.escape(str(period.get("last") or "non misurato")) + ".</p>",
+        '<div class="cards">',
+    ]
+    cards = [
+        ("Mercati", summary.get("mercati")),
+        ("Ingressi validi", summary.get("ingressi_validi")),
+        ("Scartati", summary.get("scartati")),
+        ("Punteggio medio", summary.get("punteggio_medio")),
+        ("Copertura punteggio", str(_b51_num(summary.get("copertura_punteggio_pct"), 1)) + "%"),
+    ]
+    for label, value in cards:
+        shown = "non misurato" if value is None else (_b51_num(value, 1) if isinstance(value, (int, float)) else str(value))
+        html_parts.append(
+            f'<div class="card"><p class="label">{html.escape(label)}</p>'
+            f'<p class="value">{html.escape(shown)}</p></div>'
+        )
+    html_parts.append("</div>")
+    sources = report.get("sources") or []
+    if sources:
+        html_parts.append('<p class="muted">Stato fonti: ' + " · ".join(
+            html.escape(f"{s.get('label') or s.get('provider')}: {s.get('status')} (ok {s.get('ok')}, errori {s.get('failed')}, cache {s.get('cache')})")
+            for s in sources
+        ) + ".</p>")
+    html_parts.append(
+        '<div class="table-wrap"><table class="site-scan"><thead><tr>'
+        "<th>Mercato</th><th>Prezzo e ora</th><th>Segnale e motivo</th><th>Punteggio</th>"
+        "<th>Esito storico regola</th><th>Motore</th></tr></thead><tbody>"
+    )
+    for row in rows:
+        comps = row.get("components") or {}
+        if row.get("score") is None:
+            score_html = '<span class="badge warn">non misurato</span>'
+        else:
+            score_html = (
+                f"<strong>{_b51_num(row.get('score'), 1)}/100</strong>"
+                + "<br><span class=\"muted\">T " + _b51_num((comps.get("trend") or {}).get("value"), 0)
+                + " · V " + _b51_num((comps.get("volume") or {}).get("value"), 0)
+                + " · Vol " + _b51_num((comps.get("volatility") or {}).get("value"), 0)
+                + " · R " + _b51_num((comps.get("regime") or {}).get("value"), 0)
+                + " · C " + _b51_num((comps.get("cost") or {}).get("value"), 0) + "</span>"
+            )
+        sig_cls = "ok" if row.get("signal") == "rialzista" else ("bad" if row.get("signal") == "ribassista" else "")
+        status_cls = "ok" if row.get("entry_status") == "ingresso valido" else ("bad" if row.get("entry_status") == "scartato" else "warn")
+        blocked = ("<br><span class=\"muted\">" + html.escape(str(row.get("blocked_rule_label") or "")) + "</span>") if row.get("blocked_rule_label") else ""
+        price_part = "non misurato" if row.get("price") is None else (
+            _b51_price(row.get("price")) + " " + html.escape(str(row.get("currency") or ""))
+            + "<br><span class=\"muted\">" + html.escape(_b51_when(row.get("price_at"))) + "</span>"
+        )
+        change_part = "non misurato" if row.get("change_pct") is None else _b51_num(row.get("change_pct"), 2, signed=True) + "%"
+        html_parts.append(
+            "<tr><td><strong>" + html.escape(str(row.get("asset") or "")) + "</strong><br>"
+            "<span class=\"muted\">" + html.escape(str(row.get("name") or "")) + " · " + html.escape(str(row.get("kind") or ""))
+            + "<br>fonte: " + html.escape(str(row.get("source") or "non dichiarata")) + "</span></td>"
+            "<td class=\"n\">" + price_part + "<br>" + change_part + "</td>"
+            "<td><span class=\"badge " + sig_cls + "\">" + html.escape(str(row.get("signal") or "non misurato")) + "</span> "
+            "<span class=\"muted\">" + html.escape(str(row.get("rule_label") or "")) + "</span><br>"
+            "<span class=\"muted\">" + html.escape(str(row.get("reason") or "non misurato")) + "</span></td>"
+            "<td>" + score_html + "</td>"
+            "<td>" + html.escape(_b51_history_cell(row.get("rule_history"))) + "</td>"
+            "<td><span class=\"badge " + status_cls + "\">" + html.escape(str(row.get("entry_status") or "non misurato")) + "</span>" + blocked + "</td></tr>"
+        )
+    html_parts.append("</tbody></table></div>")
+    html_parts.append("<h3>Regole dello scanner</h3><ul>")
+    for rule in rules:
+        html_parts.append("<li><strong>" + html.escape(str(rule.get("label") or "")) + "</strong> (" + html.escape(str(rule.get("id") or "")) + ", " + html.escape(str(rule.get("direction_label") or "")) + "): " + html.escape(str(rule.get("description") or "")) + ".</li>")
+    html_parts.append("</ul><h3>Esito storico per regola</h3><div class=\"table-wrap\"><table class=\"site-scan\"><thead><tr><th>Regola</th><th>Ultimi 30</th><th>Ultimi 60</th><th>Ultimi 100</th></tr></thead><tbody>")
+    for item in (report.get("history") or {}).values():
+        cells = []
+        for window in ("30", "60", "100"):
+            stat = (item.get("windows") or {}).get(window) or {}
+            if stat.get("measured"):
+                cells.append(f"{stat['target_hit_count']}/{stat['evaluated']} target ({_b51_num(stat['target_hit_pct'], 1)}%), guadagno medio {_b51_num(stat['avg_gain_pct'], 2, signed=True)}%, tempo medio {_b51_num(stat['avg_time_bars'], 1)} sedute")
+            else:
+                cells.append(str(stat.get("reason") or "non misurato"))
+        html_parts.append("<tr><td>" + html.escape(str(item.get("label") or "")) + "</td>" + "".join("<td>" + html.escape(c) + "</td>" for c in cells) + "</tr>")
+    html_parts.append("</tbody></table></div><p class=\"muted\">Esito: ingresso alla chiusura del segnale, target +2% (rialzista) o -2% (ribassista) toccato da massimo/minimo entro 20 sedute, altrimenti uscita alla chiusura della 20a seduta. Guadagno medio su tutti i segnali chiusi, senza costi. Sotto 30/60/100 segnali chiusi il valore e' non misurato.</p>")
+    html_parts.append("<h3>Come si calcola il punteggio</h3><p>" + html.escape(str((report.get("config") or {}).get("score_formula") or "")) + ".</p><ul>"
+        "<li><strong>Forza del trend</strong> (25%): ADX 14, 10 o meno = 0, 40 o piu' = 100, lineare in mezzo.</li>"
+        "<li><strong>Volume</strong> (20%): volume relativo (ultima seduta / media 20 precedenti), 0,5x = 0, 2,0x = 100.</li>"
+        "<li><strong>Volatilita'</strong> (20%): volatilita' annualizzata 20 sedute, 20% o meno = 100, 80% o piu' = 0.</li>"
+        "<li><strong>Regime</strong> (20%): in movimento = 100, instabile = 50, piatto = 0.</li>"
+        "<li><strong>Costo</strong> (15%): ATR% contro soglia costo (3 x costo totale), 1x soglia = 0, 3x soglia = 100.</li></ul>")
+    html_parts.append("<p class=\"muted\">Test aggiunti: <code>tests/test_block51.py</code>; stato delle fonti e storico giri in <code>paper/scanner51/</code>.</p></div>")
+    return "".join(html_parts)
 
 
 def render_come_funziona() -> str:

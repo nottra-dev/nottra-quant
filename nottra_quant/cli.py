@@ -1123,6 +1123,38 @@ def scan_cmd(args: argparse.Namespace) -> None:
 
 
 
+def scan51_cmd(args: argparse.Namespace) -> None:
+    """Block 51: wide scanner with real reasons, history and quality score."""
+    from .scanner51 import run_and_store51
+
+    _declare_source(
+        "Coinbase Exchange candele pubbliche 1g e Yahoo Finance chart API (pubblica, senza chiave)"
+    )
+    cached = bool(getattr(args, "cached", False) or getattr(args, "no_refresh", False))
+    rep = run_and_store51(
+        cached_only=cached,
+        refresh=not cached,
+        config_path=getattr(args, "config", None) or None,
+    )
+    if getattr(args, "json", False):
+        print(json.dumps(rep, indent=2, default=str))
+        return
+    s = rep.get("summary") or {}
+    print(
+        f"scanner Block 51: {s.get('mercati', 0)} mercati, "
+        f"{s.get('ingressi_validi', 0)} ingressi validi, {s.get('scartati', 0)} scartati, "
+        f"{s.get('nessun_segnale', 0)} senza segnale, {s.get('non_misurato', 0)} non misurati; "
+        f"punteggio medio {s.get('punteggio_medio', 'non misurato')}"
+    )
+    for row in (rep.get("rows") or [])[:10]:
+        print(
+            f"  {row['asset']}: {row['signal']} [{row['rule']}] score={row['score']} "
+            f"{row['entry_status']} ({row['price']} @ {row['price_at']}) - {row['reason']}"
+        )
+    print("json: reports/block51.json")
+    print("runtime: paper/scanner51/latest.json e paper/scanner51/history.jsonl")
+
+
 def site_build_cmd(args) -> None:
     """Block 33: regenerate site/ from the real scanner report."""
     import json as _json
@@ -1552,6 +1584,14 @@ def _build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--cached", action="store_true", help="solo cache locale, niente rete")
     scan_p.add_argument("--no-refresh", action="store_true", help="usa solo la cache locale (come --cached)")
     scan_p.add_argument("--json", action="store_true")
+    scan51_p = sub.add_parser(
+        "scan51",
+        help="scanner Block 51: 29 mercati, motivi con numeri, esito storico e punteggio qualita",
+    )
+    scan51_p.add_argument("--cached", action="store_true", help="solo cache locale, niente rete")
+    scan51_p.add_argument("--no-refresh", action="store_true", help="usa solo la cache locale (come --cached)")
+    scan51_p.add_argument("--config", default=None, help="file JSON di configurazione")
+    scan51_p.add_argument("--json", action="store_true")
     site_p = sub.add_parser(
         "site-build",
         help="costruisce il sito statico pubblico dai dati veri dello scanner",
@@ -1757,6 +1797,8 @@ def dispatch(args: argparse.Namespace) -> None:
         feeds_cmd(args)
     elif args.command == "scan":
         scan_cmd(args)
+    elif args.command == "scan51":
+        scan51_cmd(args)
     elif args.command == "site-build":
         site_build_cmd(args)
     elif args.command == "pause":

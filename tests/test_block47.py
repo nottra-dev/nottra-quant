@@ -992,7 +992,7 @@ def test_forward_paper_cli_explains_output_and_fails_on_missing_cache(monkeypatc
 def test_audit_and_quality_pages_have_no_votes_below_four_after_block47():
     audit = quality_audit.build_audit()
     assert audit["mean_total"] > 16.13
-    assert audit["count"] == 103
+    assert audit["count"] == 104
     below = [row for row in audit["items"] if min(row["scores"].values()) < 4]
     assert len(below) == 0
     assert len(audit["below_four"]) == 0
@@ -1002,4 +1002,4 @@ def test_audit_and_quality_pages_have_no_votes_below_four_after_block47():
     page = site_generator.render_qualita()
     assert "Nessuna funzione resta sotto 4" in page
     assert "Voci sotto 4 su almeno un criterio" in page
-    assert len(audit["items"]) == 103
+    assert len(audit["items"]) == 104

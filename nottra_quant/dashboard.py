@@ -1422,6 +1422,7 @@ PAGE = """<!doctype html>
 <nav class="topnav" aria-label="sezioni">
   <a href="#stato-adesso">1. Stato adesso</a>
   <a href="#antiloss">Motore anti-perdita (Block 48)</a>
+  <a href="#scanner">Scanner (Block 51)</a>
   <a href="#comandi">Comandi (Block 45)</a>
   <a href="#fonti-dati">2. Fonti dati</a>
   <a href="#decisioni-evidenza">3. Decisioni e posizioni</a>
@@ -1597,13 +1598,23 @@ PAGE = """<!doctype html>
     <div id="engine29">...</div>
   </section>
 <section id="scanner">
-    <h2>Scanner — fatti, non previsioni (Block 30)</h2>
-    <p class="lead">Per ogni mercato guardato trovi solo fatti passati: trend vs media 200 giorni, forza a 1/3/12 mesi, volatilità, distanza dai massimi a 52 settimane e forza contro lo S&amp;P 500. Il punteggio ordina i fatti, non prevede il futuro. Tocca una riga per vedere il motivo.</p>
-    <div class="field">Cerca <input type="search" id="scan-q" placeholder="simbolo, es. BTC"></div>
-    <div class="field">Mercato
-      <select id="scan-market"><option value="tutti">tutti</option><option value="crypto">crypto</option><option value="azioni">azioni</option></select>
+    <h2>Scanner (Block 51) — 29 mercati, motivi con numeri e punteggio</h2>
+    <p class="lead">Mercati già seguiti più azioni e indici dalla fonte gratuita. Ogni riga mostra prezzo con orario, variazione, segnale con il motivo e i numeri veri, regola che l'ha generato, esito storico sugli ultimi 30/60/100 segnali e punteggio qualità 0-100 con cinque componenti cliccabili. Un segnale che non passa le regole anti-perdita compare come scartato con la regola che l'ha fermato. Nessun segnale è un consiglio.</p>
+    <div class="scan51-top">
+      <div class="scan51-status" id="scan51-updated">caricamento ultimo giro...</div>
+      <div><button type="button" id="scan51-refresh">Aggiorna ora</button></div>
     </div>
-    <div id="scanner-host">...</div>
+    <div class="scan51-src-list" id="scan51-sources" aria-live="polite"></div>
+    <div class="scan51-cards" id="scan51-cards"></div>
+    <div class="scan51-toolbar" role="search" aria-label="Filtri scanner">
+      <label>Cerca <input type="search" id="scan51-q" placeholder="simbolo, nome, regola..." autocomplete="off"></label>
+      <label>Direzione <select id="scan51-direction"><option value="tutte">tutte</option><option value="rialzista">rialzista</option><option value="ribassista">ribassista</option><option value="nessun segnale">nessun segnale</option></select></label>
+      <label>Ordina <select id="scan51-sort"><option value="score">punteggio</option><option value="change_pct">variazione</option><option value="price">prezzo</option><option value="name">nome</option><option value="signal">segnale</option></select></label>
+      <label class="scan51-check"><input type="checkbox" id="scan51-valid"> Solo ingressi validi</label>
+      <label class="scan51-check"><input type="checkbox" id="scan51-cost"> Solo mercati che passano il costo</label>
+    </div>
+    <details class="scan51-runs" id="scan51-runs"><summary>Storico ultimi giri (file runtime)</summary><div id="scan51-runs-body">...</div></details>
+    <div id="scanner-host" class="scan51-tablewrap" role="region" aria-live="polite" aria-label="Tabella scanner Block 51">...</div>
   </section>
 <section id="avvisi-work">
     <h2>Avvisi</h2>
@@ -2100,53 +2111,320 @@ async function loadEngine29() {
     host.innerHTML = html;
   } catch (err) { host.textContent = "Confronto motori non disponibile: " + err; }
 }
-async function loadScanner() {
-  const host = document.getElementById("scanner-host"); if (!host) return;
-  try {
-    const rep = (await getJson("/api/scanner")).body;
-    if (!rep.available) { host.textContent = rep.reason || "..."; return; }
-    const q = (document.getElementById("scan-q").value || "").toUpperCase();
-    const mk = document.getElementById("scan-market").value;
-    let kept = (rep.kept || []).filter(function (r) {
-      return (!q || r.asset.indexOf(q) >= 0) && (mk === "tutti" || r.market === mk);
-    });
-    const sortKey = host.dataset.sort || "score";
-    kept.sort(function (a, b) {
-      const va = a[sortKey], vb = b[sortKey];
-      if (typeof va === "string" || typeof vb === "string") return String(va).localeCompare(String(vb));
-      return (vb == null ? -1e18 : vb) - (va == null ? -1e18 : va);
-    });
-    const th = function (label, key) { const active = (sortKey === key); return "<th><button type='button' aria-sort='" + (active ? "ascending" : "none") + "' aria-label='Ordina per " + label + "' data-scan-sort='" + key + "'>" + label + "</button></th>"; };
-    const srcMap = {}; Object.keys(rep.refresh || {}).forEach(function (a) { srcMap[a] = (rep.refresh[a] || {}).source || ""; });
-    const f = rep.filters || {};
-    let html = "<div class='muted'>scansione: " + esc(rep.generated_at || "") + " — guardati " + esc(rep.assets_seen) + ", nel punteggio " + kept.length + ", dato non aggiornato " + ((rep.stale || []).length) + "; tolti volume basso " + esc(f.removed_low_volume || 0) + ", tolti volatilità alta " + esc(f.removed_high_volatility || 0) + "; volume misurato per " + esc(f.volume_measured_count || 0) + " asset</div>";
-    html += "<div class='scan-wrap'><table class='scan'><thead><tr>" + th("asset", "asset") + th("punteggio", "score") + th("trend", "above_ma200") + th("forza 1m%", "mom1_pct") + th("forza 3m%", "mom3_pct") + th("forza 12m%", "mom12_pct") + th("volatilità 20g%", "volatility_20d_pct") + th("volume rel.", "relative_volume") + th("volume (fonte)", "volume_measured") + th("prezzo", "price") + th("fonte e eta'", "source") + th("ora dato", "data_at") + "</tr></thead><tbody>";
-    html += kept.map(function (r) {
-      const why = r.reason_text || (r.reason || []).join("; ");
-      const vol = (r.relative_volume == null) ? "non disponibile" : num(r.relative_volume);
-      const srcName = srcMap[r.asset] || "fonte non dichiarata";
-      const volNote = (r.volume_measured === false || r.relative_volume == null) ? "non disponibile" : "misurato";
-      const ageMin = r.age_minutes == null ? null : Number(r.age_minutes);
-      const ageTxt = ageMin == null ? "eta' non disponibile" : (ageMin < 1.5 ? Math.round(ageMin * 60) + " s" : (ageMin < 90 ? Math.round(ageMin) + " min" : (ageMin < 2880 ? (ageMin / 60).toFixed(1).replace(".", ",") + " h" : (ageMin / 1440).toFixed(1).replace(".", ",") + " giorni")));
-      const staleBadge = r.stale ? " <span class='badge bad'>dato non aggiornato</span>" : "";
-      return "<tr data-scan-asset='" + esc(r.asset) + "' tabindex='0'><td>" + esc(r.asset) + "</td><td>" + num(r.score) + "</td><td>" + (r.above_ma200 ? "sopra MA200" : "sotto MA200") + "</td><td>" + num(r.mom1_pct) + "</td><td>" + num(r.mom3_pct) + "</td><td>" + num(r.mom12_pct) + "</td><td>" + num(r.volatility_20d_pct) + "</td><td>" + esc(vol) + "</td><td>" + esc(volNote) + "<div class='muted'>" + esc(srcName) + "</div></td><td>" + num(r.price) + "</td><td>" + esc(srcName) + " - eta' " + esc(ageTxt) + staleBadge + "</td><td>" + esc(r.data_at || "") + "</td></tr>" +
-        "<tr class='scan-detail' hidden><td colspan='12'><div class='scan-reason'><strong>" + esc(r.asset) + ": </strong>" + esc(why) + " Fonte: " + esc(srcName) + ", eta' " + esc(ageTxt) + "; volume: " + esc(volNote) + ".</div></td></tr>";
-    }).join("");
-    html += "</tbody></table></div>";
-    if ((rep.stale || []).length) {
-      html += "<div class='muted'>dato non aggiornato: " + rep.stale.map(function (r) { return esc(r.asset); }).join(", ") + "</div>";
-    }
-    host.innerHTML = html;
-  } catch (err) { host.textContent = "Scanner non disponibile: " + err; }
+const SCAN51 = { data: null, query: "", direction: "tutte", sort: "score", sortDir: "desc", validOnly: false, costOnly: false, selected: null, openComp: {}, loading: false, lastFetch: 0, errorUntil: 0 };
+function s51Num(v, digits) {
+  if (v === null || v === undefined || !isFinite(Number(v))) return "non misurato";
+  const d = digits === undefined ? 2 : digits;
+  return Number(v).toLocaleString("it-IT", {minimumFractionDigits: d, maximumFractionDigits: d});
 }
-document.addEventListener("click", function (event) {
-  const row = event.target && event.target.closest ? event.target.closest("[data-scan-asset]") : null;
-  if (row) { const d = row.nextElementSibling; if (d) d.hidden = !d.hidden; }
-  const s = event.target && event.target.closest ? event.target.closest("[data-scan-sort]") : null;
-  if (s) { const h = document.getElementById("scanner-host"); h.dataset.sort = s.getAttribute("data-scan-sort"); loadScanner(); }
+function s51Pct(v, digits, signed) {
+  if (v === null || v === undefined || !isFinite(Number(v))) return "non misurato";
+  const n = Number(v);
+  const d = digits === undefined ? 2 : digits;
+  const text = s51Num(Math.abs(n), d) + "%";
+  if (n > 0) return (signed === false ? "" : "+") + text;
+  if (n < 0) return "-" + text;
+  return text;
+}
+function s51Price(v) {
+  if (v === null || v === undefined || !isFinite(Number(v))) return "non misurato";
+  const n = Number(v);
+  const a = Math.abs(n);
+  const d = a >= 1000 ? 2 : (a >= 1 ? 4 : 6);
+  return s51Num(n, d);
+}
+function s51Utc(iso) {
+  if (!iso) return "non misurato";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  const p = function (n) { return String(n).padStart(2, "0"); };
+  return d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate()) + " " + p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + " UTC";
+}
+function s51BadgeClass(status) {
+  if (status === "ok" || status === "ingresso valido" || status === "misurato") return "ok";
+  if (status === "scartato" || status === "giu" || status === "dato fermo" || status === "dati mancanti") return "bad";
+  return "warn";
+}
+function s51ScoreBar(score) {
+  if (score === null || score === undefined) return "<span class='badge warn'>non misurato</span>";
+  const v = Math.max(0, Math.min(100, Number(score)));
+  const cls = v >= 70 ? "hi" : (v >= 45 ? "mid" : "lo");
+  return "<strong>" + s51Num(v, 1) + "</strong><span class='muted'>/100</span><div class='scan51-bar'><span class='" + cls + "' style='width:" + v + "%'></span></div>";
+}
+function s51ChartSVG(row) {
+  const spark = (row.spark || []).filter(function (p) { return p && p.c !== null && p.c !== undefined && isFinite(Number(p.c)); });
+  if (spark.length < 2) return "<div class='muted'>grafico non misurato: candele insufficienti</div>";
+  const closes = spark.map(function (p) { return Number(p.c); });
+  const lo = Math.min.apply(null, closes), hi = Math.max.apply(null, closes);
+  const span = (hi - lo) || Math.max(Math.abs(hi) * 0.001, 1e-9);
+  const W = 300, H = 100, pad = 7;
+  const pts = closes.map(function (c, i) {
+    const x = pad + i * (W - 2 * pad) / Math.max(1, closes.length - 1);
+    const y = H - pad - (c - lo) / span * (H - 2 * pad);
+    return x.toFixed(1) + "," + y.toFixed(1);
+  }).join(" ");
+  const color = closes[closes.length - 1] >= closes[0] ? "#3fb950" : "#ff7b72";
+  return "<svg class='scan51-chart' viewBox='0 0 300 100' preserveAspectRatio='none' role='img' aria-label='grafico prezzo ultime " + closes.length + " sedute chiuse, da " + s51Price(lo) + " a " + s51Price(hi) + "'>" +
+    "<line x1='0' y1='25' x2='300' y2='25' stroke='#21262d' stroke-width='1'></line>" +
+    "<line x1='0' y1='50' x2='300' y2='50' stroke='#21262d' stroke-width='1'></line>" +
+    "<line x1='0' y1='75' x2='300' y2='75' stroke='#21262d' stroke-width='1'></line>" +
+    "<polyline fill='none' stroke='" + color + "' stroke-width='2' points='" + pts + "'></polyline>" +
+    "</svg><div class='muted'>" + spark.length + " sedute chiuse: min " + s51Price(lo) + " · max " + s51Price(hi) + " · ultima " + s51Price(closes[closes.length - 1]) + "</div>";
+}
+function s51HistoryTable(row) {
+  const hist = row.rule_history || ((SCAN51.data || {}).history || {})[row.rule];
+  if (!hist) return "<p class='muted'>Esito storico: non misurato (nessuna regola applicabile).</p>";
+  let html = "<table class='scan51-history-table'><thead><tr><th>Finestra</th><th>Segnali</th><th>Target toccati</th><th>Guadagno medio</th><th>Tempo medio</th></tr></thead><tbody>";
+  ["30", "60", "100"].forEach(function (w) {
+    const st = (hist.windows || {})[w] || {};
+    if (st.measured) {
+      html += "<tr><td>ultimi " + w + "</td><td class='scan51-num'>" + st.evaluated + "</td><td>" + st.target_hit_count + "/" + st.evaluated + " (" + s51Num(st.target_hit_pct, 1) + "%)</td><td class='scan51-num'>" + s51Pct(st.avg_gain_pct, 2) + "</td><td class='scan51-num'>" + s51Num(st.avg_time_bars, 2) + " sedute</td></tr>";
+    } else {
+      html += "<tr><td>ultimi " + w + "</td><td colspan='4'><span class='badge warn'>non misurato</span> <span class='muted'>" + esc(st.reason || ("servono " + w + " segnali chiusi")) + "</span></td></tr>";
+    }
+  });
+  html += "</tbody></table><p class='muted'>Regola " + esc(hist.rule) + ": ingresso alla chiusura del segnale, target " + (hist.direction === "short" ? "-" : "+") + s51Num(hist.target_pct, 1) + "% toccato da massimo/minimo entro " + hist.horizon_bars + " sedute, altrimenti uscita alla chiusura della " + hist.horizon_bars + "a seduta. Guadagno medio su tutti i segnali chiusi, senza costi. Segnali chiusi totali: " + hist.total_closed + ".</p>";
+  return html;
+}
+function s51Detail(row) {
+  const comps = row.components || {};
+  const keys = ["trend", "volume", "volatility", "regime", "cost"];
+  let compHtml = "<div class='scan51-comp-grid'>";
+  keys.forEach(function (k) {
+    const c = comps[k] || {label: k, value: null, weight: "", formula: "", detail: "non misurato"};
+    const openKey = row.asset + ":" + k;
+    const open = !!SCAN51.openComp[openKey];
+    compHtml += "<button type='button' class='scan51-comp' data-scan51-comp='" + k + "' data-scan51-row='" + esc(row.asset) + "' aria-expanded='" + (open ? "true" : "false") + "'><span class='lbl'>" + esc(c.label) + "</span><span class='val'>" + (c.measured ? s51Num(c.value, 1) + "/100" : "non misurato") + "</span><span class='w'>peso " + esc(String(c.weight)) + "%</span></button>";
+  });
+  compHtml += "</div>";
+  keys.forEach(function (k) {
+    const c = comps[k] || {};
+    if (!SCAN51.openComp[row.asset + ":" + k]) return;
+    compHtml += "<div class='scan51-comp-detail'><strong>" + esc(c.label || k) + "</strong> — " + esc(c.detail || "non misurato") + "<br>Formula: " + esc(c.formula || "non misurata") + (c.measured ? " · valore grezzo: " + esc(String(c.raw)) : "") + "</div>";
+  });
+  let checksHtml = "";
+  if (row.anti_loss && (row.anti_loss.checks || []).length) {
+    checksHtml = "<ul class='scan51-check-list'>" + row.anti_loss.checks.map(function (ch) {
+      return "<li><span class='badge " + (ch.ok ? "ok" : "bad") + "'>" + (ch.ok ? "ok" : "no") + "</span><span><strong>" + esc(ch.label) + "</strong>: " + esc(ch.reason) + "</span></li>";
+    }).join("") + "</ul>";
+  } else if (row.entry_status === "scartato") {
+    checksHtml = "<p class='muted'>" + esc(row.blocked_rule_label || "regola") + ": " + esc(row.blocked_reason || "non misurato") + "</p>";
+  } else if (row.entry_status === "nessun segnale") {
+    checksHtml = "<p class='muted'>Nessun segnale generato: il motore anti-perdita non deve fermare nulla. Motivo con numeri: " + esc(row.reason) + "</p>";
+  } else {
+    checksHtml = "<p class='muted'>Stato motore: " + esc(row.entry_status || "non misurato") + (row.blocked_reason ? " — " + esc(row.blocked_reason) : "") + "</p>";
+  }
+  const ind = row.indicators || {};
+  const statusBadge = "<span class='badge " + s51BadgeClass(row.entry_status) + "'>" + esc(row.entry_status || "non misurato") + "</span>";
+  const sigBadge = row.signal === "rialzista" ? "ok" : (row.signal === "ribassista" ? "bad" : "warn");
+  const priceTitle = row.price_at ? " title='" + esc(row.price_at) + "'" : "";
+  return "<div class='scan51-panel'>" +
+    "<div class='scan51-panel-head'><div><strong>" + esc(row.asset) + " · " + esc(row.name) + "</strong> <span class='badge'>" + esc(row.kind) + "</span> <span class='badge " + sigBadge + "'>" + esc(row.signal) + "</span> " + statusBadge + "</div><div class='muted'>" + esc(row.rule_label || "") + "</div></div>" +
+    "<div class='scan51-grid2'>" +
+      "<div class='scan51-box'><h4>Grafico e prezzo</h4>" + s51ChartSVG(row) + "<dl class='scan51-kv'><dt>Prezzo</dt><dd>" + s51Price(row.price) + " " + esc(row.currency) + "</dd><dt>Orario</dt><dd" + priceTitle + ">" + esc(row.price_at || "non misurato") + "</dd><dt>Variazione</dt><dd class='" + ((Number(row.change_pct) || 0) >= 0 ? "scan51-pos" : "scan51-neg") + "'>" + s51Pct(row.change_pct, 2) + "</dd><dt>Ultima candela chiusa</dt><dd>" + esc(row.data_at || "non misurato") + "</dd><dt>Fonte</dt><dd>" + esc(row.source || "non dichiarata") + " <span class='badge " + s51BadgeClass(row.source_status === "ok" ? "ok" : "warn") + "'>" + esc(row.source_status || "non dichiarato") + "</span></dd></dl></div>" +
+      "<div class='scan51-box'><h4>Segnale e motore anti-perdita</h4><p><strong>Regola:</strong> " + esc(row.rule_label || "nessuna") + " <span class='muted'>(" + esc(row.rule || "") + ")</span></p><p class='scan51-reason-cell'>" + esc(row.reason || "non misurato") + "</p>" + checksHtml + "</div>" +
+      "<div class='scan51-box'><h4>Punteggio qualità: " + (row.score === null || row.score === undefined ? "non misurato" : s51Num(row.score, 1) + "/100") + "</h4><p class='muted'>" + esc(row.score_formula || (SCAN51.data.config || {}).score_formula || "") + "</p>" + compHtml + (row.score_measured ? "" : "<p class='muted'>Componenti mancanti: " + esc((row.score_missing || []).join(", ") || "non misurato") + "</p>") + "</div>" +
+    "</div>" +
+    "<div class='scan51-grid2'>" +
+      "<div class='scan51-box'><h4>Esito storico della regola</h4>" + s51HistoryTable(row) + "</div>" +
+      "<div class='scan51-box'><h4>Indicatori misurati (ultima candela chiusa)</h4><dl class='scan51-kv'><dt>RSI 14</dt><dd>" + s51Num(ind.rsi14, 1) + "</dd><dt>Media 20 / 50 / 200</dt><dd>" + s51Price(ind.sma20) + " / " + s51Price(ind.sma50) + " / " + s51Price(ind.sma200) + "</dd><dt>Prezzo vs medie</dt><dd>" + s51Pct(ind.ma20_pct, 2) + " vs 20 · " + s51Pct(ind.ma50_pct, 2) + " vs 50 · " + s51Pct(ind.ma200_pct, 2) + " vs 200</dd><dt>ADX 14</dt><dd>" + s51Num(ind.adx14, 1) + "</dd><dt>ATR 14 / range</dt><dd>" + s51Pct(ind.atr_pct, 2, false) + " / " + s51Pct(ind.range_pct, 2, false) + "</dd><dt>Volume vs media 20</dt><dd>" + s51Num(ind.volume_ratio, 2) + " volte (media " + s51Num(ind.volume_mean20, 0) + ")" + (row.cost_check && !row.cost_check.ok ? "<br><span class='muted'>" + esc(row.cost_check.reason || "") + "</span>" : "") + "</dd><dt>Volatilità 20 sedute</dt><dd>" + s51Pct(ind.volatility_20d_pct, 1, false) + " annualizzata</dd></dl></div>" +
+    "</div></div>";
+}
+function s51FilteredRows() {
+  const rep = SCAN51.data || {};
+  const rows = (rep.rows || []).slice();
+  const q = (SCAN51.query || "").trim().toLowerCase();
+  const out = rows.filter(function (r) {
+    if (q) {
+      const hay = [r.asset, r.name, r.kind, r.ticker, r.signal, r.rule, r.rule_label, r.reason].join(" ").toLowerCase();
+      if (hay.indexOf(q) < 0) return false;
+    }
+    if (SCAN51.direction !== "tutte" && r.signal !== SCAN51.direction) return false;
+    if (SCAN51.validOnly && r.entry_status !== "ingresso valido") return false;
+    if (SCAN51.costOnly && r.cost_ok !== true) return false;
+    return true;
+  });
+  const key = SCAN51.sort;
+  const dir = SCAN51.sortDir === "asc" ? 1 : -1;
+  out.sort(function (a, b) {
+    let va = a[key], vb = b[key];
+    if (key === "signal") { va = a.signal + " " + a.rule; vb = b.signal + " " + b.rule; }
+    if (va === null || va === undefined) return 1;
+    if (vb === null || vb === undefined) return -1;
+    if (typeof va === "string" || typeof vb === "string") return String(va).localeCompare(String(vb)) * (dir);
+    return (Number(va) - Number(vb)) * dir;
+  });
+  return out;
+}
+function scan51RenderTable() {
+  const host = document.getElementById("scanner-host"); if (!host) return;
+  const rows = s51FilteredRows();
+  const th = function (label, key, cls) {
+    const active = SCAN51.sort === key;
+    const aria = active ? (SCAN51.sortDir === "asc" ? "ascending" : "descending") : "none";
+    return "<th class='" + (cls || "") + "'><button type='button' aria-sort='" + aria + "' aria-label='Ordina per " + esc(label) + "' data-scan-sort='" + key + "'>" + esc(label) + (active ? (SCAN51.sortDir === "asc" ? " ↑" : " ↓") : "") + "</button></th>";
+  };
+  let html = "<table class='scan51'><thead><tr>" + th("Mercato", "name") + th("Prezzo e orario", "price") + th("Variazione", "change_pct") + th("Segnale e motivo", "signal") + th("Punteggio qualità", "score") + th("Motore", "entry_status") + "<th></th></tr></thead><tbody>";
+  if (!rows.length) {
+    html += "<tr><td colspan='7' class='muted'>Nessun mercato corrisponde ai filtri. Azzera la ricerca o cambia i filtri.</td></tr>";
+  }
+  rows.forEach(function (r) {
+    const selected = SCAN51.selected === r.asset;
+    const sigBadge = r.signal === "rialzista" ? "ok" : (r.signal === "ribassista" ? "bad" : (r.signal === "nessun segnale" ? "" : "warn"));
+    const statusCls = s51BadgeClass(r.entry_status);
+    const blocked = r.blocked_rule_label ? "<div class='scan51-sub'>" + esc(r.blocked_rule_label) + "</div>" : "";
+    const chgCls = r.change_pct === null || r.change_pct === undefined ? "" : (Number(r.change_pct) >= 0 ? "scan51-pos" : "scan51-neg");
+    let chips = "";
+    if (r.components && Object.keys(r.components).length) {
+      const short = {trend: "T", volume: "V", volatility: "Vol", regime: "R", cost: "C"};
+      chips = "<div class='scan51-chips'>" + ["trend", "volume", "volatility", "regime", "cost"].map(function (k) {
+        const c = r.components[k] || {};
+        return "<button type='button' class='scan51-chip' data-scan51-comp='" + k + "' data-scan51-row='" + esc(r.asset) + "' title='" + esc(c.label || k) + "' aria-label='Componente " + esc(c.label || k) + " di " + esc(r.asset) + "'>" + short[k] + " " + (c.measured ? s51Num(c.value, 0) : "?") + "</button>";
+      }).join("") + "</div>";
+    }
+    const srcBadge = r.source_status && r.source_status !== "ok" ? " <span class='badge warn'>" + esc(r.source_status) + "</span>" : "";
+    html += "<tr class='scan51-row" + (selected ? " selected" : "") + "' data-scan51-row='" + esc(r.asset) + "' tabindex='0' aria-expanded='" + (selected ? "true" : "false") + "'>" +
+      "<td class='scan51-c-sym'><div class='scan51-sym'>" + esc(r.asset) + "</div><div class='scan51-sub'>" + esc(r.name) + " · " + esc(r.kind) + "</div></td>" +
+      "<td class='scan51-c-price'><div class='scan51-num'>" + s51Price(r.price) + " " + esc(r.currency) + "</div><div class='scan51-sub'>" + esc(s51Utc(r.price_at)) + "</div><div class='scan51-sub'>" + esc(r.source || "") + srcBadge + "</div></td>" +
+      "<td class='scan51-num scan51-c-chg " + chgCls + "'>" + s51Pct(r.change_pct, 2) + "</td>" +
+      "<td class='scan51-c-sig'><span class='badge " + sigBadge + "'>" + esc(r.signal) + "</span><div class='scan51-sub'><strong>" + esc(r.rule || "") + "</strong></div><div class='scan51-reason-cell scan51-sm-hide'>" + esc(r.reason || "non misurato") + "</div></td>" +
+      "<td class='scan51-c-score'>" + s51ScoreBar(r.score) + chips + "</td>" +
+      "<td class='scan51-c-status'><span class='badge " + statusCls + "'>" + esc(r.entry_status || "non misurato") + "</span>" + blocked + "</td>" +
+      "<td class='scan51-c-act'><button type='button' class='scan51-chip' data-scan51-toggle='" + esc(r.asset) + "' aria-label='Apri scheda di " + esc(r.asset) + "'>" + (selected ? "Chiudi" : "Scheda") + "</button></td></tr>";
+    if (selected) html += "<tr class='scan51-detail'><td colspan='7'>" + s51Detail(r) + "</td></tr>";
+  });
+  html += "</tbody></table>";
+  host.innerHTML = html;
+}
+function scan51Render() {
+  const rep = SCAN51.data; if (!rep) return;
+  const sum = rep.summary || {};
+  const updated = document.getElementById("scan51-updated");
+  if (updated) {
+    updated.innerHTML = "<span class='scan51-pill " + (rep.data_mode === "rete" ? "ok" : "warn") + "'>ultimo giro " + esc(s51Utc(rep.generated_at)) + "</span>" +
+      "<span class='scan51-pill'>modo " + esc(rep.data_mode || "non dichiarato") + "</span>" +
+      "<span class='scan51-pill'>" + esc(sum.mercati || 0) + " mercati</span>" +
+      "<span class='scan51-pill'>aggiornamento automatico ogni 15 s (dati ogni " + esc((rep.config || {}).refresh_max_age_s || 300) + " s)</span>" +
+      (rep.refresh_error ? "<span class='scan51-pill bad'>ultimo aggiornamento non riuscito: " + esc(rep.refresh_error) + "</span>" : "");
+  }
+  const srcHost = document.getElementById("scan51-sources");
+  if (srcHost) {
+    const srcs = rep.sources || [];
+    srcHost.innerHTML = srcs.length ? srcs.map(function (s) {
+      const st = s.status === "ok" ? "ok" : (s.status === "giu" ? "bad" : "warn");
+      return "<span class='scan51-pill " + st + "' title='" + esc(s.last_error || "") + "'>fonte " + esc(s.label || s.provider) + ": " + esc(s.status) + " · ok " + esc(s.ok) + " · errori " + esc(s.failed) + (s.cache ? " · cache " + esc(s.cache) : "") + "</span>";
+    }).join("") : "<span class='muted'>stato fonti: non misurato</span>";
+  }
+  const cards = document.getElementById("scan51-cards");
+  if (cards) {
+    const cardData = [
+      ["Mercati", sum.mercati == null ? "non misurato" : sum.mercati, "punteggio misurato " + (sum.punteggio_misurato == null ? "non misurato" : sum.punteggio_misurato)],
+      ["Ingressi validi", sum.ingressi_validi == null ? "non misurato" : sum.ingressi_validi, "passano tutte le regole anti-perdita"],
+      ["Scartati", sum.scartati == null ? "non misurato" : sum.scartati, "fermati da una regola anti-perdita"],
+      ["Nessun segnale", sum.nessun_segnale == null ? "non misurato" : sum.nessun_segnale, "nessuna regola soddisfatta"],
+      ["Punteggio medio", sum.punteggio_medio == null ? "non misurato" : s51Num(sum.punteggio_medio, 1), "copertura " + (sum.copertura_punteggio_pct == null ? "non misurato" : s51Num(sum.copertura_punteggio_pct, 1) + "%")],
+      ["Storico giri", rep.runtime_history_count == null ? "non misurato" : rep.runtime_history_count, "file runtime paper/scanner51"],
+    ];
+    cards.innerHTML = cardData.map(function (c) { return "<div class='scan51-card'><div class='k'>" + esc(c[0]) + "</div><div class='v'>" + esc(c[1]) + "</div><div class='s'>" + esc(c[2]) + "</div></div>"; }).join("");
+  }
+  const runsHost = document.getElementById("scan51-runs-body");
+  if (runsHost) {
+    const runs = (rep.runtime_history || []).slice().reverse();
+    runsHost.innerHTML = runs.length ? runs.slice(0, 8).map(function (x) {
+      return "<div>" + esc(s51Utc(x.generated_at)) + " · " + esc(x.data_mode || "") + " · mercati " + esc(x.markets) + " · ingressi " + esc(x.valid_entries) + " · scartati " + esc(x.discarded) + " · nessun segnale " + esc(x.no_signal) + " · non misurato " + esc(x.not_measured) + " · punteggio medio " + esc(x.avg_score == null ? "non misurato" : s51Num(x.avg_score, 1)) + "</div>";
+    }).join("") : "<div class='muted'>nessun giro precedente nel file runtime</div>";
+  }
+  scan51RenderTable();
+}
+async function loadScanner51(auto, force) {
+  const host = document.getElementById("scanner-host"); if (!host) return;
+  if (SCAN51.loading) return;
+  const now = Date.now();
+  if (!auto && !force && SCAN51.lastFetch && now - SCAN51.lastFetch < 8000) return;
+  if (auto && !force && now < SCAN51.errorUntil) return;
+  SCAN51.loading = true;
+  const btn = document.getElementById("scan51-refresh");
+  if (force && btn) { btn.disabled = true; btn.textContent = "Aggiornamento..."; }
+  try {
+    const url = force ? "/api/scanner51?force=1" : (auto ? "/api/scanner51?auto=1" : "/api/scanner51");
+    const res = await getJson(url);
+    if (res.status && res.status !== 200) throw new Error("HTTP " + res.status);
+    const rep = res.body || {};
+    SCAN51.lastFetch = Date.now();
+    if (!rep.available) { host.textContent = rep.reason || "Scanner Block 51 non disponibile"; return; }
+    if (rep.refresh_error) SCAN51.errorUntil = Date.now() + 60000;
+    SCAN51.data = rep;
+    if (!SCAN51.selected || !(rep.rows || []).some(function (r) { return r.asset === SCAN51.selected; })) {
+      const first = (rep.rows || []).find(function (r) { return r.entry_status === "ingresso valido"; }) || (rep.rows || []).find(function (r) { return r.rule !== "nessuna"; }) || (rep.rows || [])[0];
+      SCAN51.selected = first ? first.asset : null;
+    }
+    scan51Render();
+  } catch (err) {
+    if (SCAN51.data) { scan51Render(); } else { host.textContent = "Scanner Block 51 non disponibile: " + err; }
+  } finally {
+    SCAN51.loading = false;
+    if (btn) { btn.disabled = false; btn.textContent = "Aggiorna ora"; }
+  }
+}
+document.addEventListener("input", function (event) {
+  if (!event.target) return;
+  if (event.target.id === "scan51-q") { SCAN51.query = event.target.value || ""; scan51RenderTable(); }
 });
-["scan-q", "scan-market"].forEach(function (id) {
-  document.addEventListener("input", function (event) { if (event.target && event.target.id === id) loadScanner(); });
+document.addEventListener("change", function (event) {
+  if (!event.target) return;
+  const id = event.target.id;
+  if (id === "scan51-direction") { SCAN51.direction = event.target.value; scan51RenderTable(); }
+  if (id === "scan51-sort") { SCAN51.sort = event.target.value; SCAN51.sortDir = (event.target.value === "name" || event.target.value === "signal") ? "asc" : "desc"; scan51RenderTable(); }
+  if (id === "scan51-valid") { SCAN51.validOnly = !!event.target.checked; scan51RenderTable(); }
+  if (id === "scan51-cost") { SCAN51.costOnly = !!event.target.checked; scan51RenderTable(); }
+});
+document.addEventListener("click", function (event) {
+  const target = event.target;
+  if (!target || !target.closest) return;
+  if (target.closest("#scan51-refresh")) { loadScanner51(false, true); return; }
+  const comp = target.closest("[data-scan51-comp]");
+  if (comp) {
+    const asset = comp.getAttribute("data-scan51-row") || "";
+    const key = comp.getAttribute("data-scan51-comp") || "";
+    const openKey = asset + ":" + key;
+    SCAN51.openComp[openKey] = !SCAN51.openComp[openKey];
+    SCAN51.selected = asset;
+    scan51RenderTable();
+    return;
+  }
+  const toggle = target.closest("[data-scan51-toggle]");
+  if (toggle) {
+    const asset = toggle.getAttribute("data-scan51-toggle") || "";
+    SCAN51.selected = SCAN51.selected === asset ? null : asset;
+    scan51RenderTable();
+    return;
+  }
+  const sortBtn = target.closest("[data-scan-sort]");
+  if (sortBtn) {
+    const key = sortBtn.getAttribute("data-scan-sort") || "score";
+    if (SCAN51.sort === key) SCAN51.sortDir = SCAN51.sortDir === "asc" ? "desc" : "asc";
+    else { SCAN51.sort = key; SCAN51.sortDir = (key === "name" || key === "signal") ? "asc" : "desc"; }
+    const sel = document.getElementById("scan51-sort"); if (sel) sel.value = SCAN51.sort;
+    scan51RenderTable();
+    return;
+  }
+  const row = target.closest("tr[data-scan51-row]");
+  if (row) {
+    const asset = row.getAttribute("data-scan51-row") || "";
+    SCAN51.selected = SCAN51.selected === asset ? null : asset;
+    scan51RenderTable();
+  }
+});
+document.addEventListener("keydown", function (event) {
+  if (!event.target || !event.target.matches) return;
+  if (event.key === "Enter" || event.key === " ") {
+    if (event.target.matches("tr[data-scan51-row]")) {
+      event.preventDefault();
+      const asset = event.target.getAttribute("data-scan51-row") || "";
+      SCAN51.selected = SCAN51.selected === asset ? null : asset;
+      scan51RenderTable();
+    }
+  }
 });
 async function loadGuardians() {
   const host = document.getElementById("guardians"); if (!host) return;
@@ -2957,7 +3235,7 @@ async function loadTransparency() {
 }
 async function refresh() {
   initChartPointer();
-  loadStrategies2(); loadLab26(); loadEngine29(); loadScanner(); loadDataSources(); loadExchanges(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView(); loadCosts(); loadNewsContext(); loadTransparency(); loadChart();
+  loadStrategies2(); loadLab26(); loadEngine29(); loadScanner51(false); loadDataSources(); loadExchanges(); loadHealth(); loadExtUniverse(); loadWfRegister(); loadGuardians(); loadSysHealth(); loadPositions(); loadAgent(); loadDecisionLog(); loadCharts(); loadLimitsView(); loadCosts(); loadNewsContext(); loadTransparency(); loadChart();
   const price = await getJson("/api/price");
   const p = price.body;
   document.getElementById("price").textContent = p.available ? num(p.price) + " " + p.quote : NA;
@@ -3681,8 +3959,9 @@ try {
   const delayLabel = document.getElementById("cmd-sync");
   if (savedDelay && delayLabel) delayLabel.textContent = "ultimo ritardo misurato: " + savedDelay + " ms (eventi del server)";
 } catch (err) { /* private mode */ }
-initChartPointer(); refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAntiLoss(); loadAvvisi(); loadForward(); loadCommands(); startCommandEvents();
+initChartPointer(); refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadProtectionSwitches(); loadAntiLoss(); loadAvvisi(); loadForward(); loadCommands(); startCommandEvents(); loadScanner51(true);
 setInterval(function () { refresh(); loadMode(); loadStato(); loadStatoCards(); loadActivity(); loadStatoChart(); loadAntiLoss(); loadAvvisi(); loadForward(); }, 5000);
+setInterval(function () { if (!document.hidden) loadScanner51(true); }, 15000);
 </script>
 </body>
 </html>
@@ -3843,6 +4122,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
             elif path == "/api/scanner":
                 from .scanner import load_scan as _load_scan
                 self._json(200, _load_scan())
+            elif path == "/api/scanner51":
+                from .scanner51 import ensure_fresh51, load_latest51
+                _auto = (query.get("auto") or ["0"])[0] == "1"
+                _force = (query.get("force") or ["0"])[0] == "1"
+                if _auto or _force:
+                    self._json(200, ensure_fresh51(auto=_auto, force=_force))
+                else:
+                    self._json(200, load_latest51())
             elif path == "/api/guardians":
                 from .guardians import run_guardians as _run_g
                 self._json(200, _run_g())
