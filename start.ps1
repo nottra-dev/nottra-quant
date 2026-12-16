@@ -6,7 +6,7 @@
 #   3. checks the environment (doctor)
 #   4. downloads the public Coinbase candles into the local cache
 #   5. runs the test suite (ruff + pytest with coverage) - stops if red
-#   6. opens the local dashboard on 127.0.0.1:8787
+#   6. opens the local dashboard on 127.0.0.1:8795
 #
 # Usage:
 #   powershell -ExecutionPolicy Bypass -File .\start.ps1 [-SkipTests] [-SkipData] [-Port 8900] [-NoOpen]
@@ -17,7 +17,7 @@
 param(
     [switch]$SkipTests,
     [switch]$SkipData,
-    [int]$Port = 8787,
+    [int]$Port = 8795,
     [switch]$NoOpen
 )
 

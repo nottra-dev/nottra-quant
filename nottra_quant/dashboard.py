@@ -2301,10 +2301,21 @@ function scan51Render() {
   const sum = rep.summary || {};
   const updated = document.getElementById("scan51-updated");
   if (updated) {
-    updated.innerHTML = "<span class='scan51-pill " + (rep.data_mode === "rete" ? "ok" : "warn") + "'>ultimo giro " + esc(s51Utc(rep.generated_at)) + "</span>" +
-      "<span class='scan51-pill'>modo " + esc(rep.data_mode || "non dichiarato") + "</span>" +
+    const threshold = Number((rep.config || {}).refresh_max_age_s || 300);
+    const genMs = Date.parse(rep.generated_at || "");
+    const ageS = isNaN(genMs) ? null : Math.max(0, Math.round((Date.now() - genMs) / 1000));
+    const ageTxt = ageS === null ? "eta' dati: non misurato" : ("eta' dati: " + ageS + " s");
+    const staleData = ageS !== null && ageS > threshold;
+    const updatedCount = (rep.rows || []).filter(function (r) { return r.stale !== true && r.data_status === "ok"; }).length;
+    const healthCls = rep.refresh_error ? "bad" : (staleData ? "warn" : "ok");
+    const healthTxt = rep.refresh_error ? "ultimo giro: FALLITO" : (staleData ? "ultimo giro: OK ma dati vecchi oltre " + threshold + " s" : "ultimo giro: OK");
+    updated.innerHTML = "<span class='scan51-pill " + healthCls + "'>" + esc(healthTxt) + "</span>" +
+      "<span class='scan51-pill " + (rep.data_mode === "rete" ? "ok" : "warn") + "'>ultimo giro " + esc(s51Utc(rep.generated_at)) + "</span>" +
+      "<span class='scan51-pill'>" + esc(ageTxt) + (staleData ? " (soglia " + esc(threshold) + " s superata)" : "") + "</span>" +
+      "<span class='scan51-pill'>fonti: " + esc((rep.sources || []).map(function (s) { return (s.label || s.provider) + " " + s.status; }).join(", ") || "non misurato") + "</span>" +
+      "<span class='scan51-pill'>mercati aggiornati " + esc(updatedCount) + "/" + esc((rep.rows || []).length) + "</span>" +
       "<span class='scan51-pill'>" + esc(sum.mercati || 0) + " mercati</span>" +
-      "<span class='scan51-pill'>aggiornamento automatico ogni 15 s (dati ogni " + esc((rep.config || {}).refresh_max_age_s || 300) + " s)</span>" +
+      "<span class='scan51-pill'>aggiornamento automatico ogni 15 s (dati ogni " + esc(threshold) + " s)</span>" +
       (rep.refresh_error ? "<span class='scan51-pill bad'>ultimo aggiornamento non riuscito: " + esc(rep.refresh_error) + "</span>" : "");
   }
   const srcHost = document.getElementById("scan51-sources");
@@ -4449,7 +4460,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
 def make_server(
     host: str = "127.0.0.1",
-    port: int = 8787,
+    port: int = 8795,
     coinbase_url: str = COINBASE_URL,
     kraken_url: str = KRAKEN_URL,
     token: str | None = None,
@@ -4485,7 +4496,7 @@ def make_server(
 
 def serve(
     host: str = "127.0.0.1",
-    port: int = 8787,
+    port: int = 8795,
     coinbase_url: str = COINBASE_URL,
     kraken_url: str = KRAKEN_URL,
     open_browser: bool = True,

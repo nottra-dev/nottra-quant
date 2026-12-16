@@ -405,6 +405,7 @@ def _page(title: str, body: str) -> str:
         '<a href="come-funziona.html">Come funziona</a>'
         '<a href="limiti.html">Limiti</a>'
         '<a href="qualita.html">Qualità</a>'
+        '<a href="confronto.html">Confronto</a>'
         "</nav></header>\n"
         f"{body}\n{WEB_RULE_HTML}\n{_legal_block()}\n</main>\n</body>\n</html>\n"
     )
@@ -1899,6 +1900,37 @@ def load_payload(scan_path: Path | None = None) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def render_confronto() -> str:
+    """Public comparison page: popular scanner features vs ours, only real ones."""
+    body = """
+<h1>Confronto con gli scanner di moda</h1>
+<p class="lead">Cosa hanno gli scanner che vanno di moda (prezzo live, rischio/profitto, grafici, segnali) e cosa abbiamo noi. Solo cose che esistono davvero: dove manchiamo, lo diciamo.</p>
+
+<h2>Tabella</h2>
+<div class="table-wrap"><table class="site-scan"><thead><tr><th>Funzione</th><th>Scanner di moda</th><th>nottra-quant</th><th>Dove</th></tr></thead><tbody>
+<tr><td>Prezzo con orario</td><td>si'</td><td>si' (ultima quotazione live con ora, su ogni mercato)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Variazione del giorno</td><td>si'</td><td>si'</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Segnale buy/sell</td><td>si'</td><td>si', ma solo se passa le regole; altrimenti scartato con il motivo</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Motivo con numeri veri</td><td>raro</td><td>si' (RSI, medie, volume, motivo completo)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Regola che genera il segnale</td><td>raro</td><td>si' (R1, R2, R3 con etichetta)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Esito storico della regola</td><td>no</td><td>si' (ultimi 30/60/100 segnali, target colpiti, guadagno medio, tempo medio)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Punteggio qualita' 0-100</td><td>raro</td><td>si' (cinque componenti cliccabili in dashboard)</td><td><a href="index.html#scanner51">Scanner</a> e dashboard</td></tr>
+<tr><td>Coerenza anti-perdita</td><td>no</td><td>si' (costo, regime, stop di portafoglio; segnale scartato se non passa)</td><td>dashboard</td></tr>
+<tr><td>Grafici</td><td>si'</td><td>parziale: grafico del punteggio e delle prove, non grafico dei prezzi intraday</td><td><a href="grafico.html">Grafico</a></td></tr>
+<tr><td>Rischio/profitto esplicito</td><td>si'</td><td>no: c'e' un target fisso del 2% e nessun prezzo di stop o rapporto rischio/profitto</td><td><a href="limiti.html">Limiti</a></td></tr>
+<tr><td>Prezzo intraday live</td><td>si'</td><td>no: usiamo candele giornaliere; il prezzo mostrato e' l'ultima quotazione, non tick per tick</td><td><a href="limiti.html">Limiti</a></td></tr>
+<tr><td>Aggiornamento automatico</td><td>si'</td><td>si' (scan --auto, dashboard ogni 15 s, file runtime)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Fonti citate</td><td>raro</td><td>si' (Coinbase Exchange, Yahoo Finance, stato fonti)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Mobile a 390 px</td><td>varia</td><td>si' (schede compatte, nessun overflow)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+</tbody></table></div>
+
+<h2>Cosa manca davvero</h2>
+<p>Grafico dei prezzi intraday, rapporto rischio/profitto esplicito, stop price e prezzo target per singolo segnale. Se servono, vanno aggiunti in un blocco futuro. Non li abbiamo oggi.</p>
+<p class="muted">Riferimenti: <a href="come-funziona.html">Come funziona</a>, <a href="limiti.html">Limiti</a>, <a href="qualita.html">Qualita'</a>.</p>
+"""
+    return _page("Confronto", body)
+
+
 def build_site(
     scan_path: Path | None = None,
     out_dir: Path | None = None,
@@ -1923,6 +1955,7 @@ def build_site(
         "come-funziona.html": render_come_funziona(),
         "limiti.html": render_limiti(),
         "qualita.html": render_qualita(),
+        "confronto.html": render_confronto(),
     }
     bundle_text = json.dumps(web, ensure_ascii=False, indent=1, default=str)
     pages["web-data.json"] = bundle_text

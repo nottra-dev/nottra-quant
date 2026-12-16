@@ -1075,6 +1075,8 @@ def reject_cmd(args: argparse.Namespace) -> None:
 
 def scan_cmd(args: argparse.Namespace) -> None:
     """Block 30: run the scanner (facts only), write reports/block30."""
+    if getattr(args, "auto", False):
+        return scan_auto_cmd(args)
     import time as _time
 
     from .scanner import REPORT_JSON, REPORT_MD, run_scan
@@ -1153,6 +1155,49 @@ def scan51_cmd(args: argparse.Namespace) -> None:
         )
     print("json: reports/block51.json")
     print("runtime: paper/scanner51/latest.json e paper/scanner51/history.jsonl")
+
+
+def scan_auto_cmd(args: argparse.Namespace) -> None:
+    """Block 51 autonomy: run scan, rebuild public site, append result to log."""
+    import traceback
+    from datetime import UTC, datetime
+
+    from .scanner51 import run_and_store51
+
+    cached = bool(getattr(args, "cached", False) or getattr(args, "no_refresh", False))
+    log_path = ROOT / "reports" / "scan_auto.log"
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    started = datetime.now(UTC)
+    def _log(line: str) -> None:
+        with log_path.open("a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+    _log(f"{started.isoformat()} START scan --auto cached={cached}")
+    print(f"scan --auto: avvio ({started.isoformat()})")
+    try:
+        rep = run_and_store51(cached_only=cached, refresh=not cached, config_path=getattr(args, "config", None) or None)
+        from .site_generator import build_site
+
+        result = build_site()
+        finished = datetime.now(UTC)
+        s = rep.get("summary") or {}
+        msg = (
+            f"{finished.isoformat()} OK mercati={s.get('mercati', 0)} "
+            f"ingressi_validi={s.get('ingressi_validi', 0)} scartati={s.get('scartati', 0)} "
+            f"nessun_segnale={s.get('nessun_segnale', 0)} non_misurato={s.get('non_misurato', 0)} "
+            f"punteggio_medio={s.get('punteggio_medio', 'non misurato')} "
+            f"generated_at={rep.get('generated_at')} site_files={len(result['files'])} "
+            f"site_bytes={result['total_bytes']} elapsed_s={round((finished - started).total_seconds(), 2)}"
+        )
+        _log(msg)
+        print(msg)
+        print(f"log: {log_path}")
+    except Exception as exc:  # noqa: BLE001 - autonomous run must log and exit, not crash
+        finished = datetime.now(UTC)
+        _log(f"{finished.isoformat()} FAIL {type(exc).__name__}: {exc}")
+        _log(traceback.format_exc().rstrip())
+        print(f"scan --auto: FAIL {type(exc).__name__}: {exc}")
+        print(f"log: {log_path}")
+        raise SystemExit(1) from None
 
 
 def site_build_cmd(args) -> None:
@@ -1502,7 +1547,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help="dashboard locale su 127.0.0.1 in sola lettura senza chiavi ne' servizi a pagamento",
     )
     dash.add_argument("--host", default="127.0.0.1")
-    dash.add_argument("--port", type=int, default=8787)
+    dash.add_argument("--port", type=int, default=8795)
     dash.add_argument(
         "--coinbase-url", default="https://api.exchange.coinbase.com/products/{pair}/ticker"
     )
@@ -1517,7 +1562,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "doctor",
         help="controlla Python, dipendenze, disco, porte occupate e rete di questo PC",
     )
-    doctor_cmd_parser.add_argument("--port", type=int, default=8787)
+    doctor_cmd_parser.add_argument("--port", type=int, default=8795)
     doctor_cmd_parser.add_argument("--json", action="store_true", help="stampa i controlli e la salute come JSON")
 
     sub.add_parser(
@@ -1584,6 +1629,7 @@ def _build_parser() -> argparse.ArgumentParser:
     scan_p.add_argument("--cached", action="store_true", help="solo cache locale, niente rete")
     scan_p.add_argument("--no-refresh", action="store_true", help="usa solo la cache locale (come --cached)")
     scan_p.add_argument("--json", action="store_true")
+    scan_p.add_argument("--auto", action="store_true", help="giro autonomo Block 51: scan + sito + log")
     scan51_p = sub.add_parser(
         "scan51",
         help="scanner Block 51: 29 mercati, motivi con numeri, esito storico e punteggio qualita",

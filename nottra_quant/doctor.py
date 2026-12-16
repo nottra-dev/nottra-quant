@@ -30,7 +30,7 @@ from .sqlite_health import check_sqlite
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "user_data" / "data" / "coinbase"
 PAPER_DIR = ROOT / "paper"
-PORT_DEFAULT = 8787
+PORT_DEFAULT = 8795
 MIN_FREE_BYTES = 500 * 1024 * 1024
 CLOCK_LIMIT_S = 120.0
 CLOCK_SOURCE_URL = "https://www.google.com"

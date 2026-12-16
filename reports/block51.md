@@ -1,7 +1,7 @@
 # Block 51 - Scanner largo: mercati, motivi, esito storico e punteggio
 
-Generato: 2026-12-15T17:39:21.372372+00:00 (modo: rete).
-Mercati: 29; ingressi validi: 2; scartati: 3; nessun segnale: 24; non misurato: 0; punteggio misurato per 29 mercati (medio 57.4).
+Generato: 2026-12-16T17:20:57.654845+00:00 (modo: cache).
+Mercati: 29; ingressi validi: 1; scartati: 3; nessun segnale: 25; non misurato: 0; punteggio misurato per 29 mercati (medio 58.7).
 
 Dati: Coinbase Exchange candele pubbliche 1g per le crypto; Yahoo Finance chart API (pubblica, senza chiave) candele 1g per indici, azioni, ETF e materie prime. Indicatori e regole usano l'ultima candela giornaliera chiusa; prezzo e ora sono l'ultima quotazione disponibile. Nessun segnale e' un consiglio: solo fatti.
 
@@ -18,74 +18,74 @@ punteggio = 25% forza del trend + 20% volume + 20% volatilita + 20% regime + 15%
 ## Esito storico per regola (ultimi 30, 60, 100 segnali, target +2% / -2%, 20 sedute)
 
 - R1 - trend rialzista con volume: 30: target 20/30 (66.67%), guadagno medio -0.579%, tempo medio 9.8 sedute; 60: target 43/60 (71.67%), guadagno medio -0.355%, tempo medio 8.62 sedute; 100: target 81/100 (81.0%), guadagno medio 0.4987%, tempo medio 7.54 sedute.
-- R2 - ritorno sulla media 20 in trend rialzista: 30: target 9/30 (30.0%), guadagno medio -8.0077%, tempo medio 14.47 sedute; 60: target 28/60 (46.67%), guadagno medio -5.7474%, tempo medio 11.32 sedute; 100: target 47/100 (47.0%), guadagno medio -6.1581%, tempo medio 11.66 sedute.
+- R2 - ritorno sulla media 20 in trend rialzista: 30: target 8/30 (26.67%), guadagno medio -7.2412%, tempo medio 15.4 sedute; 60: target 24/60 (40.0%), guadagno medio -6.3987%, tempo medio 12.7 sedute; 100: target 42/100 (42.0%), guadagno medio -6.7996%, tempo medio 12.56 sedute.
 - R3 - trend ribassista con volume: 30: target 28/30 (93.33%), guadagno medio 1.1311%, tempo medio 6.6 sedute; 60: target 44/60 (73.33%), guadagno medio -1.5219%, tempo medio 9.53 sedute; 100: target 71/100 (71.0%), guadagno medio -1.7034%, tempo medio 9.08 sedute.
 
 ## Mercati
 
 | Mercato | Prezzo e ora | Variazione | Segnale | Regola | Punteggio | Esito motore | Fonte |
 |---|---|---|---|---|---|---|---|
-| V | 419.48 @ 2026-12-15T17:39:55+00:00 | -2.1484% | rialzista | R1_TREND_UP | 79.7 | ingresso valido | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| KO | 93.11 @ 2026-12-15T17:39:59+00:00 | -0.3425% | rialzista | R2_PULLBACK_UP | 74.2 | ingresso valido | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| IWM | 258.43 @ 2026-12-15T17:39:46+00:00 | -0.9543% | nessun segnale | nessuna | 73.8 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| JPM | 289.72 @ 2026-12-15T17:40:00+00:00 | -1.4859% | nessun segnale | nessuna | 71.9 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| SP500 | 6933.25 @ 2026-12-15T17:39:43+00:00 | -0.7349% | nessun segnale | nessuna | 71.7 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| NASDAQ | 23285.281 @ 2026-12-15T17:39:42+00:00 | -0.1007% | nessun segnale | nessuna | 71.2 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| QQQ | 632.05 @ 2026-12-15T17:39:46+00:00 | 0.0396% | nessun segnale | nessuna | 68.2 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| GLD | 339.725 @ 2026-12-15T17:39:33+00:00 | 1.3016% | nessun segnale | nessuna | 67.4 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| SPY | 692.485 @ 2026-12-15T17:39:46+00:00 | -0.709% | nessun segnale | nessuna | 67.4 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| OIL | 75.78 @ 2026-12-15T17:29:40+00:00 | -2.2446% | nessun segnale | nessuna | 66.1 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| GOLD | 3725.1 @ 2026-12-15T17:29:30+00:00 | 0.9622% | nessun segnale | nessuna | 65.0 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| EFA | 96.22 @ 2026-12-15T17:39:23+00:00 | -1.3432% | nessun segnale | nessuna | 64.8 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| DOW | 47843.47 @ 2026-12-15T17:39:44+00:00 | -1.3528% | nessun segnale | nessuna | 64.5 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| ETH | 1388.46 @ 2026-12-15T17:39:23.044758+00:00 | 0.3629% | nessun segnale | nessuna | 59.8 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
-| SILVER | 43.145 @ 2026-12-15T17:29:27+00:00 | 3.3908% | nessun segnale | nessuna | 56.6 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| SOL | 55.45 @ 2026-12-15T17:39:26.521790+00:00 | -0.6806% | nessun segnale | nessuna | 55.7 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
-| META | 668.56 @ 2026-12-15T17:39:54+00:00 | 1.4291% | nessun segnale | nessuna | 55.4 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| BNB | 432.15 @ 2026-12-15T17:39:07.423475+00:00 | -0.6118% | nessun segnale | nessuna | 54.0 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
-| XRP | 0.7443 @ 2026-12-15T17:39:33.363467+00:00 | -0.161% | nessun segnale | nessuna | 51.8 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
-| NVDA | 120.578 @ 2026-12-15T17:39:54+00:00 | -2.4608% | nessun segnale | nessuna | 51.6 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| GOOGL | 264.51 @ 2026-12-15T17:39:55+00:00 | -0.7802% | nessun segnale | nessuna | 51.3 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| BTC | 44878.43 @ 2026-12-15T17:39:21.758333+00:00 | -1.8032% | nessun segnale | nessuna | 50.8 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
-| AAPL | 328.81 @ 2026-12-15T17:39:52+00:00 | -1.1603% | rialzista | R2_PULLBACK_UP | 47.1 | scartato: Regola 4 - filtro di regime | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| MSFT | 423.38 @ 2026-12-15T17:39:52+00:00 | -1.1233% | nessun segnale | nessuna | 44.0 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| DAX | 25141.77 @ 2026-12-15T17:00:00+00:00 | -0.854% | rialzista | R2_PULLBACK_UP | 43.6 | scartato: Regola 4 - filtro di regime | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| FTSE | 10604.86 @ 2026-12-15T16:35:30+00:00 | -1.4208% | nessun segnale | nessuna | 39.0 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| TLT | 82.245 @ 2026-12-15T17:39:43+00:00 | -0.1154% | nessun segnale | nessuna | 34.9 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| AMZN | 253.65 @ 2026-12-15T17:39:55+00:00 | 0.1461% | rialzista | R2_PULLBACK_UP | 33.7 | scartato: Regola 4 - filtro di regime | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| TSLA | 368.93 @ 2026-12-15T17:39:58+00:00 | 1.7541% | nessun segnale | nessuna | 28.1 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| JPM | 289.715 @ 2026-12-16T17:09:50+00:00 | -0.2393% | nessun segnale | nessuna | 82.4 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| V | 420.905 @ 2026-12-16T17:09:49+00:00 | 0.9219% | rialzista | R2_PULLBACK_UP | 81.1 | ingresso valido | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| SPY | 692.46 @ 2026-12-16T17:09:45+00:00 | 0.5649% | nessun segnale | nessuna | 74.3 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| GOLD | 3643.7 @ 2026-12-16T16:59:35+00:00 | -2.5253% | nessun segnale | nessuna | 74.1 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| SP500 | 6932.89 @ 2026-12-16T17:09:41+00:00 | 0.572% | nessun segnale | nessuna | 73.9 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| NASDAQ | 23229.512 @ 2026-12-16T17:09:40+00:00 | 0.5327% | nessun segnale | nessuna | 73.7 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| IWM | 257.295 @ 2026-12-16T17:09:44+00:00 | 0.2826% | nessun segnale | nessuna | 71.9 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| QQQ | 633.1 @ 2026-12-16T17:09:44+00:00 | 1.0486% | nessun segnale | nessuna | 70.1 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| KO | 93.43 @ 2026-12-16T17:09:54+00:00 | 0.1071% | nessun segnale | nessuna | 69.5 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| GLD | 332.04 @ 2026-12-16T17:09:46+00:00 | -2.0906% | nessun segnale | nessuna | 68.9 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| DOW | 47838.71 @ 2026-12-16T17:09:42+00:00 | 0.2624% | nessun segnale | nessuna | 67.8 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| EFA | 95.295 @ 2026-12-16T17:09:40+00:00 | -0.5479% | nessun segnale | nessuna | 67.5 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| OIL | 77.99 @ 2026-12-16T16:59:39+00:00 | 2.5105% | nessun segnale | nessuna | 60.0 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| BNB | 418.99 @ 2026-12-16T17:09:22.444368+00:00 | -2.6035% | nessun segnale | nessuna | 59.3 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
+| ETH | 1314.42 @ 2026-12-16T17:09:35.324338+00:00 | -4.6859% | nessun segnale | nessuna | 58.2 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
+| SILVER | 41.85 @ 2026-12-16T16:59:15+00:00 | -2.5339% | nessun segnale | nessuna | 56.8 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| BTC | 42889.85 @ 2026-12-16T17:09:34.205742+00:00 | -3.0471% | nessun segnale | nessuna | 55.8 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
+| NVDA | 119.835 @ 2026-12-16T17:09:50+00:00 | 0.5159% | nessun segnale | nessuna | 55.2 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| SOL | 53.66 @ 2026-12-16T17:09:33.264309+00:00 | -2.1339% | nessun segnale | nessuna | 53.6 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
+| META | 666.25 @ 2026-12-16T17:09:51+00:00 | 1.2969% | nessun segnale | nessuna | 52.5 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| XRP | 0.7232 @ 2026-12-16T17:09:37.416045+00:00 | -2.3494% | nessun segnale | nessuna | 51.9 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
+| GOOGL | 263.045 @ 2026-12-16T17:09:51+00:00 | 0.1809% | nessun segnale | nessuna | 50.8 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| FTSE | 10496.61 @ 2026-12-16T16:35:30+00:00 | -1.0211% | rialzista | R2_PULLBACK_UP | 46.8 | scartato: Regola 4 - filtro di regime | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| MSFT | 423.88 @ 2026-12-16T17:09:49+00:00 | 0.3789% | nessun segnale | nessuna | 46.5 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| DAX | 24823.37 @ 2026-12-16T16:30:14+00:00 | -1.2664% | rialzista | R2_PULLBACK_UP | 45.3 | scartato: Regola 4 - filtro di regime | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| AAPL | 324.48 @ 2026-12-16T17:09:48+00:00 | -0.9766% | nessun segnale | nessuna | 44.0 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| TLT | 81.495 @ 2026-12-16T17:09:46+00:00 | -1.0142% | nessun segnale | nessuna | 34.1 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| AMZN | 247.5 @ 2026-12-16T17:09:51+00:00 | -1.3433% | rialzista | R2_PULLBACK_UP | 34.0 | scartato: Regola 4 - filtro di regime | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| TSLA | 362.9 @ 2026-12-16T17:09:47+00:00 | -0.8957% | nessun segnale | nessuna | 23.5 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
 
 ## Motivi con numeri veri (tutti i mercati)
 
-- **V**: RSI 54,9; prezzo +3,8% rispetto alla media 50; prezzo +20,0% rispetto alla media 200; media 50 sopra media 200; volume 1,28 volte la media 20
-- **KO**: RSI 41,4; prezzo -2,9% rispetto alla media 20; prezzo +9,8% rispetto alla media 200; media 50 sopra media 200; volume 1,00 volte la media 20
-- **IWM**: RSI 36,2; prezzo -5,0% rispetto alla media 50; prezzo -6,8% rispetto alla media 200; volume 1,17 volte la media 20; nessuna regola soddisfatta
-- **JPM**: RSI 25,4; prezzo -10,7% rispetto alla media 50; prezzo -9,7% rispetto alla media 200; volume 1,90 volte la media 20; nessuna regola soddisfatta
-- **SP500**: RSI 34,0; prezzo -6,8% rispetto alla media 50; prezzo -5,3% rispetto alla media 200; volume 1,04 volte la media 20; nessuna regola soddisfatta
-- **NASDAQ**: RSI 39,0; prezzo -7,9% rispetto alla media 50; prezzo -7,7% rispetto alla media 200; volume 0,90 volte la media 20; nessuna regola soddisfatta
-- **QQQ**: RSI 40,7; prezzo -7,9% rispetto alla media 50; prezzo -7,9% rispetto alla media 200; volume 0,69 volte la media 20; nessuna regola soddisfatta
-- **GLD**: RSI 42,1; prezzo -6,6% rispetto alla media 50; prezzo -15,4% rispetto alla media 200; volume 0,58 volte la media 20; nessuna regola soddisfatta
-- **SPY**: RSI 34,1; prezzo -6,7% rispetto alla media 50; prezzo -5,2% rispetto alla media 200; volume 0,85 volte la media 20; nessuna regola soddisfatta
-- **OIL**: RSI 33,5; prezzo -14,0% rispetto alla media 50; prezzo -13,5% rispetto alla media 200; volume 1,38 volte la media 20; nessuna regola soddisfatta
-- **GOLD**: RSI 41,3; prezzo -6,1% rispetto alla media 50; prezzo -15,0% rispetto alla media 200; volume 0,71 volte la media 20; nessuna regola soddisfatta
-- **EFA**: RSI 34,8; prezzo -4,6% rispetto alla media 50; prezzo -5,4% rispetto alla media 200; volume 1,10 volte la media 20; nessuna regola soddisfatta
-- **DOW**: RSI 33,0; prezzo -5,5% rispetto alla media 50; prezzo -4,6% rispetto alla media 200; volume 0,83 volte la media 20; nessuna regola soddisfatta
-- **ETH**: RSI 31,0; prezzo -24,7% rispetto alla media 50; prezzo -32,6% rispetto alla media 200; volume 0,88 volte la media 20; nessuna regola soddisfatta
-- **SILVER**: RSI 35,7; prezzo -17,3% rispetto alla media 50; prezzo -35,4% rispetto alla media 200; volume 0,10 volte la media 20; nessuna regola soddisfatta
-- **SOL**: RSI 29,9; prezzo -26,6% rispetto alla media 50; prezzo -34,9% rispetto alla media 200; volume 0,81 volte la media 20; nessuna regola soddisfatta
-- **META**: RSI 54,5; prezzo +0,9% rispetto alla media 50; prezzo +5,0% rispetto alla media 200; volume 1,07 volte la media 20; nessuna regola soddisfatta
-- **BNB**: RSI 28,3; prezzo -26,0% rispetto alla media 50; prezzo -31,9% rispetto alla media 200; volume 0,68 volte la media 20; nessuna regola soddisfatta
-- **XRP**: RSI 29,0; prezzo -25,3% rispetto alla media 50; prezzo -36,8% rispetto alla media 200; volume 0,64 volte la media 20; nessuna regola soddisfatta
-- **NVDA**: RSI 31,1; prezzo -32,3% rispetto alla media 50; prezzo -38,2% rispetto alla media 200; volume 0,62 volte la media 20; nessuna regola soddisfatta
-- **GOOGL**: RSI 36,0; prezzo -12,2% rispetto alla media 50; prezzo -20,4% rispetto alla media 200; volume 0,89 volte la media 20; nessuna regola soddisfatta
-- **BTC**: RSI 29,6; prezzo -28,2% rispetto alla media 50; prezzo -34,3% rispetto alla media 200; volume 0,56 volte la media 20; nessuna regola soddisfatta
-- **AAPL**: RSI 36,3; prezzo -4,7% rispetto alla media 20; prezzo +7,6% rispetto alla media 200; media 50 sopra media 200; volume 1,11 volte la media 20
-- **MSFT**: RSI 29,1; prezzo -15,9% rispetto alla media 50; prezzo -4,6% rispetto alla media 200; volume 0,98 volte la media 20; nessuna regola soddisfatta
-- **DAX**: RSI 45,1; prezzo -0,6% rispetto alla media 20; prezzo +1,3% rispetto alla media 200; media 50 sopra media 200; volume 0,96 volte la media 20
-- **FTSE**: RSI 49,0; prezzo +0,3% rispetto alla media 50; prezzo +1,8% rispetto alla media 200; volume 1,03 volte la media 20; nessuna regola soddisfatta
-- **TLT**: RSI 61,9; prezzo +2,4% rispetto alla media 50; prezzo -1,4% rispetto alla media 200; volume 0,91 volte la media 20; nessuna regola soddisfatta
-- **AMZN**: RSI 47,5; prezzo -1,0% rispetto alla media 20; prezzo +1,8% rispetto alla media 200; media 50 sopra media 200; volume 0,89 volte la media 20
-- **TSLA**: RSI 44,0; prezzo -5,1% rispetto alla media 50; prezzo -4,5% rispetto alla media 200; volume 1,25 volte la media 20; nessuna regola soddisfatta
+- **JPM**: RSI 23,7; prezzo -11,6% rispetto alla media 50; prezzo -10,8% rispetto alla media 200; volume 1,83 volte la media 20; nessuna regola soddisfatta
+- **V**: RSI 45,2; prezzo -1,6% rispetto alla media 20; prezzo +16,6% rispetto alla media 200; media 50 sopra media 200; volume 1,46 volte la media 20
+- **SPY**: RSI 31,3; prezzo -7,7% rispetto alla media 50; prezzo -6,4% rispetto alla media 200; volume 1,24 volte la media 20; nessuna regola soddisfatta
+- **GOLD**: RSI 45,6; prezzo -4,7% rispetto alla media 50; prezzo -13,7% rispetto alla media 200; volume 0,54 volte la media 20; nessuna regola soddisfatta
+- **SP500**: RSI 31,1; prezzo -7,8% rispetto alla media 50; prezzo -6,5% rispetto alla media 200; volume 1,07 volte la media 20; nessuna regola soddisfatta
+- **NASDAQ**: RSI 37,4; prezzo -8,4% rispetto alla media 50; prezzo -8,5% rispetto alla media 200; volume 1,01 volte la media 20; nessuna regola soddisfatta
+- **IWM**: RSI 32,5; prezzo -6,4% rispetto alla media 50; prezzo -8,4% rispetto alla media 200; volume 0,96 volte la media 20; nessuna regola soddisfatta
+- **QQQ**: RSI 39,3; prezzo -8,4% rispetto alla media 50; prezzo -8,7% rispetto alla media 200; volume 0,76 volte la media 20; nessuna regola soddisfatta
+- **KO**: RSI 41,0; prezzo -1,1% rispetto alla media 50; prezzo +9,6% rispetto alla media 200; volume 0,77 volte la media 20; nessuna regola soddisfatta
+- **GLD**: RSI 45,0; prezzo -5,3% rispetto alla media 50; prezzo -14,2% rispetto alla media 200; volume 0,60 volte la media 20; nessuna regola soddisfatta
+- **DOW**: RSI 29,3; prezzo -6,9% rispetto alla media 50; prezzo -6,1% rispetto alla media 200; volume 0,95 volte la media 20; nessuna regola soddisfatta
+- **EFA**: RSI 30,2; prezzo -6,1% rispetto alla media 50; prezzo -7,0% rispetto alla media 200; volume 1,14 volte la media 20; nessuna regola soddisfatta
+- **OIL**: RSI 31,4; prezzo -15,3% rispetto alla media 50; prezzo -15,1% rispetto alla media 200; volume 0,90 volte la media 20; nessuna regola soddisfatta
+- **BNB**: RSI 27,6; prezzo -26,0% rispetto alla media 50; prezzo -32,5% rispetto alla media 200; volume 1,07 volte la media 20; nessuna regola soddisfatta
+- **ETH**: RSI 30,8; prezzo -24,2% rispetto alla media 50; prezzo -32,7% rispetto alla media 200; volume 0,76 volte la media 20; nessuna regola soddisfatta
+- **SILVER**: RSI 40,4; prezzo -14,3% rispetto alla media 50; prezzo -33,3% rispetto alla media 200; volume 0,07 volte la media 20; nessuna regola soddisfatta
+- **BTC**: RSI 27,7; prezzo -29,7% rispetto alla media 50; prezzo -36,3% rispetto alla media 200; volume 0,93 volte la media 20; nessuna regola soddisfatta
+- **NVDA**: RSI 29,4; prezzo -33,9% rispetto alla media 50; prezzo -40,3% rispetto alla media 200; volume 0,89 volte la media 20; nessuna regola soddisfatta
+- **SOL**: RSI 28,7; prezzo -27,0% rispetto alla media 50; prezzo -36,0% rispetto alla media 200; volume 0,70 volte la media 20; nessuna regola soddisfatta
+- **META**: RSI 54,1; prezzo +1,0% rispetto alla media 50; prezzo +4,8% rispetto alla media 200; volume 0,78 volte la media 20; nessuna regola soddisfatta
+- **XRP**: RSI 28,5; prezzo -25,0% rispetto alla media 50; prezzo -37,1% rispetto alla media 200; volume 0,70 volte la media 20; nessuna regola soddisfatta
+- **GOOGL**: RSI 34,1; prezzo -13,0% rispetto alla media 50; prezzo -21,5% rispetto alla media 200; volume 0,79 volte la media 20; nessuna regola soddisfatta
+- **FTSE**: RSI 41,5; prezzo -1,0% rispetto alla media 20; prezzo +0,3% rispetto alla media 200; media 50 sopra media 200; volume 1,58 volte la media 20
+- **MSFT**: RSI 27,8; prezzo -16,7% rispetto alla media 50; prezzo -5,9% rispetto alla media 200; volume 1,13 volte la media 20; nessuna regola soddisfatta
+- **DAX**: RSI 41,9; prezzo -1,2% rispetto alla media 20; prezzo +0,4% rispetto alla media 200; media 50 sopra media 200; volume 1,07 volte la media 20
+- **AAPL**: RSI 33,1; prezzo -5,3% rispetto alla media 50; prezzo +5,8% rispetto alla media 200; volume 0,94 volte la media 20; nessuna regola soddisfatta
+- **TLT**: RSI 61,8; prezzo +2,2% rispetto alla media 50; prezzo -1,4% rispetto alla media 200; volume 0,84 volte la media 20; nessuna regola soddisfatta
+- **AMZN**: RSI 45,5; prezzo -1,8% rispetto alla media 20; prezzo +0,7% rispetto alla media 200; media 50 sopra media 200; volume 0,86 volte la media 20
+- **TSLA**: RSI 45,4; prezzo -4,0% rispetto alla media 50; prezzo -3,5% rispetto alla media 200; volume 0,87 volte la media 20; nessuna regola soddisfatta
 
 ## Come si calcola il punteggio
 
