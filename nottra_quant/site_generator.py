@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from .design_css import SHARED_CSS, SITE_ONLY_CSS
-from .transparency import age_label, source_label, transparency_rows
+from .transparency import transparency_rows
 from .web_export import (
     WEB_READONLY_TEXT,
     collect_web_payloads,
@@ -406,6 +406,7 @@ def _page(title: str, body: str) -> str:
         '<a href="limiti.html">Limiti</a>'
         '<a href="qualita.html">Qualità</a>'
         '<a href="confronto.html">Confronto</a>'
+        '<a href="robustezza.html">Robustezza</a>'
         "</nav></header>\n"
         f"{body}\n{WEB_RULE_HTML}\n{_legal_block()}\n</main>\n</body>\n</html>\n"
     )
@@ -423,76 +424,10 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
             "Riprova più tardi oppure esegui una nuova scansione.</p>"
         )
         return _page("Scanner", body)
-    rows = _rows_from_payload(payload)
-    generated = str(payload.get("generated_at") or "")
-    newest = max((r["data_at"] for r in rows if r["data_at"]), default="")
-    head = "".join(
-        [
-            "<tr>",
-            '<th><button aria-sort="none" aria-label="Ordina per mercato" data-sort="asset" type="button">Mercato</button></th>',
-            '<th><button aria-sort="none" aria-label="Ordina per punteggio" data-sort="score" type="button">Punteggio</button></th>',
-            '<th><button aria-sort="none" aria-label="Ordina per trend" data-sort="trend" type="button">Trend</button></th>',
-            '<th><button aria-sort="none" aria-label="Ordina per forza a 1 mese" data-sort="mom1" type="button">Forza 1 mese</button></th>',
-            '<th><button aria-sort="none" aria-label="Ordina per forza a 3 mesi" data-sort="mom3" type="button">Forza 3 mesi</button></th>',
-            '<th><button aria-sort="none" aria-label="Ordina per forza a 12 mesi" data-sort="mom12" type="button">Forza 12 mesi</button></th>',
-            '<th><button aria-sort="none" aria-label="Ordina per volatilità 20 giorni" data-sort="vol" type="button">Volatilità 20 giorni</button></th>',
-            '<th><button aria-sort="none" aria-label="Ordina per volume relativo" data-sort="relvol" type="button">Volume relativo</button></th>',
-            '<th><button aria-sort="none" aria-label="Ordina per data e ora del dato" data-sort="data" type="button">Data e ora del dato</button></th>',
-            '<th><button aria-sort="none" aria-label="Ordina per fonte ed età del dato" data-sort="source" type="button">Fonte e età</button></th>',
-            "</tr>",
-        ]
-    )
-    body_rows = []
-    for row in rows:
-        trend = "sopra media 200" if row["above"] else "sotto media 200"
-        if row["score"] is None and not row["in_score"]:
-            trend = "n/d"
-        reason = row["reason_text"] or row["note"] or "Motivo non disponibile in questa scansione."
-        if row["note"]:
-            reason = f"{row['note']}. {reason}" if row["reason_text"] else row["note"]
-        src_label = source_label(row.get("source"))
-        age_txt = age_label(row.get("age_minutes"))
-        if row.get("market") != "crypto":
-            # Daily bars: one session old is the design, say so in plain words.
-            age_txt = f"{age_txt} (ultima seduta)"
-        if row.get("relvol") is None:
-            vol_decl = f"volume non disponibile (fonte: {src_label})"
-        else:
-            vol_decl = f"volume misurato (fonte: {src_label})"
-        reason = f"{reason} · {vol_decl}"
-        src_cell = f"{html.escape(src_label)} · età {html.escape(age_txt)}"
-        body_rows.append(
-            "<tr tabindex=\"0\" role=\"button\" aria-expanded=\"false\" aria-controls=\"reason-{key}\" data-asset=\"{a}\" data-score=\"{s}\" data-trend=\"{t}\" data-mom1=\"{m1}\" "
-            "data-mom3=\"{m3}\" data-mom12=\"{m12}\" data-vol=\"{v}\" data-relvol=\"{r}\" data-data=\"{d}\">"
-            "<td><strong>{a}</strong><br><span class=\"muted\">{n}</span></td>"
-            "<td class=\"n\">{s}</td><td>{t}</td><td class=\"n\">{m1}</td><td class=\"n\">{m3}</td><td class=\"n\">{m12}</td><td class=\"n\">{v}</td><td class=\"n\">{r}</td>"
-            "<td>{d}</td><td>{src}</td></tr>"
-            "<tr class=\"reason-row\" id=\"reason-{key}\" data-for=\"{key}\"><td colspan=\"10\">{reason}</td></tr>".format(
-                a=html.escape(row["asset"]),
-                s=_fmt_score(row["score"]),
-                t=html.escape(trend),
-                m1=_fmt_pct(row["mom1"]),
-                m3=_fmt_pct(row["mom3"]),
-                m12=_fmt_pct(row["mom12"]),
-                v=_fmt_pct(row["vol"]),
-                r=("n/d" if row["relvol"] is None else _fmt_num(row["relvol"], 3)),
-                d=html.escape(row["data_at"] or "n/d"),
-                src=src_cell,
-                n=html.escape(row["name"]),
-                key=html.escape(row["asset"]),
-                reason=html.escape(reason),
-            )
-        )
     body = (
         "<h1>Scanner — fatti, non previsioni</h1>"
-        '<p class="lead">17 mercati guardati dai dati storici. Tocca una riga per vedere il motivo. '
+        '<p class="lead">Scanner Block 51: 29 mercati, motivi con numeri veri, esito storico e punteggio. '
         "Il punteggio ordina i fatti: non prevede il futuro.</p>"
-        f'<p class="muted">Scansione generata: {html.escape(generated)}. '
-        f"Ultimo dato in tabella: {html.escape(newest)}. "
-        "I dati sono giornalieri: l'ora è l'inizio della seduta.</p>"
-        '<div class="controls"><label>Cerca <input id="q" type="search" placeholder="simbolo, es. BTC"></label></div>'
-        f"<div class=\"table-wrap\"><table class=\"site-scan\"><thead>{head}</thead><tbody>{''.join(body_rows)}</tbody></table></div>"
-        f"<script>{SCRIPT}</script>"
     )
     body += render_block51_section(now=stamp)
     body += _transparency_section()
@@ -776,6 +711,7 @@ def render_limiti() -> str:
 <li>La versione web è in sola lettura: nessun ordine, nessuna chiave, nessuna modifica di configurazione, nessun endpoint che scrive.</li>
 <li>Le chiavi dell'exchange e l'esecuzione restano solo sul PC dell'utente. Controllare da remoto significa tunnel privato al PC acceso, mai chiavi nel cloud.</li>
 <li>Se il file dati web ha più di 24 ore, le pagine lo scrivono in cima e non mostrano i livelli di ingresso.</li>
+<li>Robustezza (Blocco 52): fuori campione il motore ha 91 operazioni, meno delle 100 richieste; non è promosso. Dettagli in /robustezza.</li>
 </ul>
 <h2 id="perche-il-feed-conta">Perché il feed conta</h2>
 <p class="lead">Un target preso sul feed del broker è valido su quel conto e non sul mercato. Il prezzo che vedi dice sempre da dove viene: «prezzo di mercato» quando non c'è nessun exchange collegato, oppure il nome del feed collegato, con l'età del dato.</p>
@@ -1285,6 +1221,7 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
         + f"<script>{SORT_SCRIPT}</script>"
     )
     body.append(render_block50_section())
+    body.append('<p><a href="robustezza.html">Robustezza (Blocco 52): dettagli walk-forward, costi, bootstrap</a></p>')
     return _page("Risultati", "".join(body))
 
 
@@ -1931,6 +1868,61 @@ def render_confronto() -> str:
     return _page("Confronto", body)
 
 
+def render_robustezza() -> str:
+    """Block 52: robustness report page."""
+    report_path = ROOT / "reports" / "block52.json"
+    if not report_path.exists():
+        body = "<h1>Robustezza (Block 52)</h1><p>non misurato: report block52.json assente</p>"
+        return _page("Robustezza", body)
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        body = "<h1>Robustezza (Block 52)</h1><p>non misurato: report illeggibile</p>"
+        return _page("Robustezza", body)
+    if not report.get("measured"):
+        reason = html.escape(str(report.get("error") or "dati assenti"))
+        body = f"<h1>Robustezza (Block 52)</h1><p>non misurato: {reason}</p>"
+        return _page("Robustezza", body)
+
+    def pct(value, digits=4, signed=False):
+        if value is None:
+            return "non misurato"
+        sign = "+" if signed and float(value) > 0 else ""
+        return f"{sign}{float(value):.{digits}f}".replace(".", ",") + "%"
+
+    oos = report.get("out_of_sample") or {}
+    folds = report.get("walk_forward_folds") or []
+    scenarios = report.get("cost_scenarios") or {}
+    bs = report.get("bootstrap") or {}
+    cand = report.get("candidate_strategies") or {}
+    folds_html = "".join(
+        f"<tr><td>{f.get('fold')}</td><td>{f.get('operations')}</td><td>{pct(f.get('return_pct'), 4, True)}</td><td>{_fmt_num(f.get('max_drawdown_pct'), 2) if f.get('max_drawdown_pct') is not None else 'non misurato'}%</td></tr>"
+        for f in folds
+    )
+    scen_html = "".join(
+        f"<tr><td>{html.escape(k)}</td><td>{v.get('operations')}</td><td>{pct(v.get('return_pct'), 4, True)}</td><td>{_fmt_num(v.get('max_drawdown_pct'), 2) if v.get('max_drawdown_pct') is not None else 'non misurato'}%</td></tr>"
+        for k, v in scenarios.items()
+    )
+    cand_html = "".join(f"<li>{html.escape(k)}: {html.escape(str(v))}</li>" for k, v in cand.items())
+    body = (
+        "<h1>Robustezza (Block 52)</h1>"
+        f"<p>Generato: {html.escape(str(report.get('generated_at')))}</p>"
+        f"<p>Verdetto: <strong>{html.escape(str(report.get('verdetto') or report.get('verdict')))}</strong></p>"
+        "<h2>Fuori campione</h2>"
+        f"<p>operazioni: {oos.get('operations', 'non misurato')} · rendimento: {pct(oos.get('return_pct'), 4, True)} · calo massimo: {pct(oos.get('max_drawdown_pct'), 2)}</p>"
+        "<h2>Walk-forward (6 pieghe)</h2>"
+        f"<div class='table-wrap'><table><thead><tr><th>Piega</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody>{folds_html}</tbody></table></div>"
+        "<h2>Costi e slippage</h2>"
+        f"<div class='table-wrap'><table><thead><tr><th>Scenario</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody>{scen_html}</tbody></table></div>"
+        "<h2>Bootstrap</h2>"
+        f"<p>IC 90%: [{_fmt_num(bs.get('ci90_low'), 4) if bs.get('ci90_low') is not None else 'non misurato'}, {_fmt_num(bs.get('ci90_high'), 4) if bs.get('ci90_high') is not None else 'non misurato'}] · prob. negativo: {pct(bs.get('prob_negative_pct'), 2)}</p>"
+        "<h2>Strategie candidate</h2>"
+        f"<ul>{cand_html}</ul>"
+    )
+    body += _transparency_section()
+    return _page("Robustezza", body)
+
+
 def build_site(
     scan_path: Path | None = None,
     out_dir: Path | None = None,
@@ -1956,6 +1948,7 @@ def build_site(
         "limiti.html": render_limiti(),
         "qualita.html": render_qualita(),
         "confronto.html": render_confronto(),
+        "robustezza.html": render_robustezza(),
     }
     bundle_text = json.dumps(web, ensure_ascii=False, indent=1, default=str)
     pages["web-data.json"] = bundle_text

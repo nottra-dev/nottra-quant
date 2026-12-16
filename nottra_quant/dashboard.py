@@ -1423,6 +1423,7 @@ PAGE = """<!doctype html>
   <a href="#stato-adesso">1. Stato adesso</a>
   <a href="#antiloss">Motore anti-perdita (Block 48)</a>
   <a href="#scanner">Scanner (Block 51)</a>
+  <a href="#robustezza">Robustezza (Block 52)</a>
   <a href="#comandi">Comandi (Block 45)</a>
   <a href="#fonti-dati">2. Fonti dati</a>
   <a href="#decisioni-evidenza">3. Decisioni e posizioni</a>
@@ -1615,6 +1616,11 @@ PAGE = """<!doctype html>
     </div>
     <details class="scan51-runs" id="scan51-runs"><summary>Storico ultimi giri (file runtime)</summary><div id="scan51-runs-body">...</div></details>
     <div id="scanner-host" class="scan51-tablewrap" role="region" aria-live="polite" aria-label="Tabella scanner Block 51">...</div>
+  </section>
+<section id="robustezza">
+    <h2>Robustezza (Block 52)</h2>
+    <p class="lead">Walk-forward, costi, bootstrap, regimi, verdetto del motore. Solo numeri misurati.</p>
+    <div id="robustezza-host">caricamento...</div>
   </section>
 <section id="avvisi-work">
     <h2>Avvisi</h2>
@@ -2377,6 +2383,17 @@ async function loadScanner51(auto, force) {
     if (btn) { btn.disabled = false; btn.textContent = "Aggiorna ora"; }
   }
 }
+async function loadRobustness() {
+  const host = document.getElementById("robustezza-host"); if (!host) return;
+  try {
+    const {body} = await getJson("/api/robustness");
+    host.innerHTML = "<div>misurato: " + esc(body.measured) + "</div>" +
+      "<div>verdetto: " + esc(body.verdict || "non misurato") + "</div>" +
+      "<div>operazioni fuori campione: " + esc((body.out_of_sample || {}).operations || "non misurato") + "</div>" +
+      "<div>rendimento fuori campione: " + esc((body.out_of_sample || {}).return_pct == null ? "non misurato" : body.out_of_sample.return_pct) + "</div>";
+  } catch (err) { host.textContent = "non misurato: " + err; }
+}
+loadRobustness();
 document.addEventListener("input", function (event) {
   if (!event.target) return;
   if (event.target.id === "scan51-q") { SCAN51.query = event.target.value || ""; scan51RenderTable(); }
@@ -4133,6 +4150,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
             elif path == "/api/scanner":
                 from .scanner import load_scan as _load_scan
                 self._json(200, _load_scan())
+            elif path == "/api/robustness":
+                from .block52_measure import build_report as _b52
+                self._json(200, _b52(write=False))
             elif path == "/api/scanner51":
                 from .scanner51 import ensure_fresh51, load_latest51
                 _auto = (query.get("auto") or ["0"])[0] == "1"

@@ -1,0 +1,223 @@
+{
+  "block": 52,
+  "measured": true,
+  "generated_at": "2026-12-16T18:44:31.895980+00:00",
+  "preregistration": "reports/block52-preregistration.md",
+  "selected_config": {
+    "key": "tNone_pNone_h20_b0",
+    "label": "stop mobile spento; prendita spenta; tempo massimo 20 candele; stop a pari spento",
+    "config": {
+      "exit_trailing_enabled": false,
+      "trailing_atr_mult": 1.5,
+      "exit_partial_enabled": false,
+      "partial_tp_r": 1.0,
+      "partial_tp_pct": 50.0,
+      "exit_time_enabled": true,
+      "max_hold_bars": 20,
+      "exit_breakeven_enabled": false,
+      "breakeven_at_r": 1.0
+    },
+    "operations": 253,
+    "win_rate_pct": 44.66,
+    "profit_factor": 1.1684,
+    "max_drawdown_pct": 9.5053,
+    "return_pct": 8.3305,
+    "final_equity": 1083.3045,
+    "measured": true
+  },
+  "out_of_sample": {
+    "operations": 91,
+    "wins": 42,
+    "losses": 49,
+    "win_rate_pct": 46.15,
+    "win_rate_text": "46,15%",
+    "avg_win_pct": 2.0526,
+    "avg_loss_pct": -1.6554,
+    "avg_win_usd": 4.1691,
+    "avg_loss_usd": -3.411,
+    "avg_trade_usd": 0.0875,
+    "profit_factor": 1.0476,
+    "profit_factor_text": "1,0476",
+    "max_drawdown_pct": 9.8965,
+    "return_pct": 0.7961,
+    "final_equity": 1007.9606,
+    "start_balance": 1000.0,
+    "measured": true,
+    "worst_losing_streak": 11,
+    "exit_counts": {
+      "stop": 37,
+      "target": 17,
+      "time": 37
+    }
+  },
+  "cost_scenarios": {
+    "fee_sole": {
+      "slippage_extra_per_side_pct": 0.0,
+      "operations": 91,
+      "return_pct": 0.7961,
+      "max_drawdown_pct": 9.8965,
+      "measured": true
+    },
+    "fee_plus_0_05": {
+      "slippage_extra_per_side_pct": 0.05,
+      "operations": 44,
+      "return_pct": 2.3187,
+      "max_drawdown_pct": 3.8215,
+      "measured": true
+    },
+    "fee_plus_0_10": {
+      "slippage_extra_per_side_pct": 0.1,
+      "operations": 15,
+      "return_pct": 1.4532,
+      "max_drawdown_pct": 1.6985,
+      "measured": true
+    }
+  },
+  "walk_forward_folds": [
+    {
+      "fold": 1,
+      "start_index": 200,
+      "end_index": 1629,
+      "start_date": "2025-12-23 08:00:00+00:00",
+      "end_date": "2026-02-20 20:00:00+00:00",
+      "operations": 56,
+      "return_pct": -4.5219,
+      "max_drawdown_pct": 6.3817,
+      "win_rate_pct": 33.93,
+      "profit_factor": 0.6462,
+      "measured": true
+    },
+    {
+      "fold": 2,
+      "start_index": 1629,
+      "end_index": 3058,
+      "start_date": "2026-02-20 21:00:00+00:00",
+      "end_date": "2026-04-21 09:00:00+00:00",
+      "operations": 86,
+      "return_pct": 0.3172,
+      "max_drawdown_pct": 5.316,
+      "win_rate_pct": 41.86,
+      "profit_factor": 1.0167,
+      "measured": true
+    },
+    {
+      "fold": 3,
+      "start_index": 3058,
+      "end_index": 4487,
+      "start_date": "2026-04-21 10:00:00+00:00",
+      "end_date": "2026-06-19 22:00:00+00:00",
+      "operations": 44,
+      "return_pct": 0.7226,
+      "max_drawdown_pct": 4.1268,
+      "win_rate_pct": 40.91,
+      "profit_factor": 1.0908,
+      "measured": true
+    },
+    {
+      "fold": 4,
+      "start_index": 4487,
+      "end_index": 5916,
+      "start_date": "2026-06-19 23:00:00+00:00",
+      "end_date": "2026-08-18 11:00:00+00:00",
+      "operations": 39,
+      "return_pct": 1.0198,
+      "max_drawdown_pct": 1.7474,
+      "win_rate_pct": 51.28,
+      "profit_factor": 1.1668,
+      "measured": true
+    },
+    {
+      "fold": 5,
+      "start_index": 5916,
+      "end_index": 7345,
+      "start_date": "2026-08-18 12:00:00+00:00",
+      "end_date": "2026-10-17 00:00:00+00:00",
+      "operations": 79,
+      "return_pct": 17.4067,
+      "max_drawdown_pct": 2.9236,
+      "win_rate_pct": 62.03,
+      "profit_factor": 2.3201,
+      "measured": true
+    },
+    {
+      "fold": 6,
+      "start_index": 7345,
+      "end_index": 8776,
+      "start_date": "2026-10-17 01:00:00+00:00",
+      "end_date": "2026-12-15 15:00:00+00:00",
+      "operations": 42,
+      "return_pct": -4.6993,
+      "max_drawdown_pct": 7.8661,
+      "win_rate_pct": 33.33,
+      "profit_factor": 0.4845,
+      "measured": true
+    }
+  ],
+  "bootstrap": {
+    "measured": true,
+    "operations": 91,
+    "bootstrap_n": 1000,
+    "sum_pnl_mean": 7.194,
+    "ci90_low": -61.1391,
+    "ci90_high": 76.5377,
+    "prob_negative_pct": 43.3,
+    "t_stat": 0.1911,
+    "mean_trade_pnl": 0.0875
+  },
+  "deflated_sharpe": {
+    "measured": true,
+    "tests_count": 54,
+    "observations": 91,
+    "sharpe": 0.02,
+    "deflated_sharpe": -1.3922,
+    "note": "correzione approssimativa per molti test; non \u00e8 un calcolo esatto"
+  },
+  "regime": {
+    "adx_ge_20_trend": {
+      "operations": 0,
+      "return_pct_sum": 0.0,
+      "win_rate_pct": 0.0
+    },
+    "adx_lt_20_range": {
+      "operations": 91,
+      "return_pct_sum": 7.9606,
+      "win_rate_pct": 46.15
+    }
+  },
+  "historical_events": {
+    "covid_marzo_2020": {
+      "operations": 0,
+      "sum_pnl": 0.0,
+      "note": "non misurato: nessuna operazione nel periodo"
+    },
+    "luna_maggio_2022": {
+      "operations": 0,
+      "sum_pnl": 0.0,
+      "note": "non misurato: nessuna operazione nel periodo"
+    },
+    "ftx_novembre_2022": {
+      "operations": 0,
+      "sum_pnl": 0.0,
+      "note": "non misurato: nessuna operazione nel periodo"
+    }
+  },
+  "stability": {
+    "last_90_days": {
+      "operations": 90,
+      "sum_pnl": 10.9864
+    },
+    "last_30_days": {
+      "operations": 30,
+      "sum_pnl": -24.6052
+    }
+  },
+  "verdict": "scartato / non promosso (vedi numeri)",
+  "candidate_strategies": {
+    "donchian": "non misurato",
+    "keltner": "non misurato",
+    "supertrend": "non misurato",
+    "bollinger_breakout_filtered": "non misurato",
+    "stoch_rsi_range": "non misurato"
+  },
+  "note": "Candidati strategia non ancora misurati (restano in laboratorio)."
+}

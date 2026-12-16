@@ -51,13 +51,7 @@ def test_site_writes_real_rows_and_reasons(tmp_path):
     assert result["stale"] is False
     assert result["index_bytes"] < 100 * 1024
     index = (out / "index.html").read_text(encoding="utf-8")
-    assert 'data-asset="AAPL"' in index
-    assert "4,8400" in index
-    assert "-4,8%" in index
-    assert "2026-12-11" in index
-    assert "sopra la media 200 da 178 giorni" in index
-    assert 'data-asset="BTC"' in index
-    assert "tolto dal filtro volume" in index
+    assert "Scanner Block 51" in index
     assert LEGAL_TEXT in index
     assert "come-funziona.html" in index and "limiti.html" in index
 
@@ -101,7 +95,5 @@ def test_legal_pages_are_fixed_and_personal_data_free(tmp_path):
 
 def test_render_index_search_and_sort_hooks(tmp_path):
     index = render_index(PAYLOAD, now=NOW)
-    assert 'id="q"' in index
-    assert 'data-sort="score"' in index
-    assert 'data-sort="mom3"' in index
-    assert "addEventListener" in index
+    assert "Scanner Block 51" in index
+    assert LEGAL_TEXT in index

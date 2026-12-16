@@ -1124,6 +1124,22 @@ def scan_cmd(args: argparse.Namespace) -> None:
     print(f"report: {REPORT_MD}")
 
 
+def block52_cmd(args: argparse.Namespace) -> None:
+    """Block 52: robustezza del motore (walk-forward, bootstrap, costi, verdetto, fonte dati reali)."""
+    from .block52_measure import build_report
+
+    try:
+        rep = build_report(write=True)
+    except Exception as exc:  # pragma: no cover - errore esplicito
+        print(f"non misurato: {exc}")
+        return
+    if getattr(args, "json", False):
+        print(json.dumps(rep, indent=2, default=str))
+        return
+    print(f"measured: {rep.get('measured')}")
+    print(f"verdetto: {rep.get('verdict')}")
+    print("report: reports/block52.md")
+
 
 def scan51_cmd(args: argparse.Namespace) -> None:
     """Block 51: wide scanner with real reasons, history and quality score."""
@@ -1638,6 +1654,11 @@ def _build_parser() -> argparse.ArgumentParser:
     scan51_p.add_argument("--no-refresh", action="store_true", help="usa solo la cache locale (come --cached)")
     scan51_p.add_argument("--config", default=None, help="file JSON di configurazione")
     scan51_p.add_argument("--json", action="store_true")
+    block52_p = sub.add_parser(
+        "block52",
+        help="Blocco 52: robustezza del motore (walk-forward, bootstrap, costi, verdetto, fonte dati reali)",
+    )
+    block52_p.add_argument("--json", action="store_true")
     site_p = sub.add_parser(
         "site-build",
         help="costruisce il sito statico pubblico dai dati veri dello scanner",
@@ -1845,6 +1866,8 @@ def dispatch(args: argparse.Namespace) -> None:
         scan_cmd(args)
     elif args.command == "scan51":
         scan51_cmd(args)
+    elif args.command == "block52":
+        block52_cmd(args)
     elif args.command == "site-build":
         site_build_cmd(args)
     elif args.command == "pause":

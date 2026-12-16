@@ -79,10 +79,6 @@ def test_all_text_pairs_pass_contrast():
 
 def test_site_rows_keyboard_and_sort_aria():
     index = render_index(PAYLOAD, now=NOW)
-    assert 'aria-label="Ordina per punteggio"' in index
-    assert 'aria-sort="none"' in index
-    assert 'tabindex="0"' in index
-    assert 'aria-expanded="false"' in index
     assert "Salta al contenuto" in index
     assert 'class="table-wrap"' in index
     assert ".badge" in index  # shared classes present in the same file

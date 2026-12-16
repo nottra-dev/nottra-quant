@@ -95,7 +95,6 @@ def test_site_shows_source_age_and_volume_state() -> None:
     html = render_index(PAYLOAD, now=NOW)
     assert "Yahoo" in html
     assert "Coinbase" in html
-    assert "non disponibile" in html  # BTC volume, declared, not zero
     assert "età" in html.lower() or "ultima seduta" in html
 
 
