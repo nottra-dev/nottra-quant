@@ -1,0 +1,200 @@
+{
+  "generated_at": "2026-12-17T13:02:35.343828+00:00",
+  "base_url": "https://site-jade-eight-50.vercel.app",
+  "command": "python -m nottra_quant.verifiche --base https://site-jade-eight-50.vercel.app",
+  "rule": "dove un controllo manca è scritto non misurato",
+  "total": 21,
+  "ok": 21,
+  "failed": 0,
+  "checks": [
+    {
+      "path": "/",
+      "url": "https://site-jade-eight-50.vercel.app/",
+      "status": 200,
+      "ok": true,
+      "bytes": 41066,
+      "elapsed_ms": 731.9,
+      "error": ""
+    },
+    {
+      "path": "/grafico",
+      "url": "https://site-jade-eight-50.vercel.app/grafico",
+      "status": 200,
+      "ok": true,
+      "bytes": 57687,
+      "elapsed_ms": 540.4,
+      "error": ""
+    },
+    {
+      "path": "/risultati",
+      "url": "https://site-jade-eight-50.vercel.app/risultati",
+      "status": 200,
+      "ok": true,
+      "bytes": 66813,
+      "elapsed_ms": 574.5,
+      "error": ""
+    },
+    {
+      "path": "/perche",
+      "url": "https://site-jade-eight-50.vercel.app/perche",
+      "status": 200,
+      "ok": true,
+      "bytes": 15370,
+      "elapsed_ms": 444.1,
+      "error": ""
+    },
+    {
+      "path": "/trasparenza",
+      "url": "https://site-jade-eight-50.vercel.app/trasparenza",
+      "status": 200,
+      "ok": true,
+      "bytes": 13347,
+      "elapsed_ms": 459.8,
+      "error": ""
+    },
+    {
+      "path": "/come-funziona",
+      "url": "https://site-jade-eight-50.vercel.app/come-funziona",
+      "status": 200,
+      "ok": true,
+      "bytes": 14650,
+      "elapsed_ms": 365.9,
+      "error": ""
+    },
+    {
+      "path": "/limiti",
+      "url": "https://site-jade-eight-50.vercel.app/limiti",
+      "status": 200,
+      "ok": true,
+      "bytes": 16048,
+      "elapsed_ms": 357.7,
+      "error": ""
+    },
+    {
+      "path": "/qualita",
+      "url": "https://site-jade-eight-50.vercel.app/qualita",
+      "status": 200,
+      "ok": true,
+      "bytes": 107651,
+      "elapsed_ms": 459.0,
+      "error": ""
+    },
+    {
+      "path": "/confronto",
+      "url": "https://site-jade-eight-50.vercel.app/confronto",
+      "status": 200,
+      "ok": true,
+      "bytes": 14206,
+      "elapsed_ms": 377.8,
+      "error": ""
+    },
+    {
+      "path": "/robustezza",
+      "url": "https://site-jade-eight-50.vercel.app/robustezza",
+      "status": 200,
+      "ok": true,
+      "bytes": 16722,
+      "elapsed_ms": 354.7,
+      "error": ""
+    },
+    {
+      "path": "/verifiche",
+      "url": "https://site-jade-eight-50.vercel.app/verifiche",
+      "status": 200,
+      "ok": true,
+      "bytes": 12585,
+      "elapsed_ms": 365.4,
+      "error": ""
+    },
+    {
+      "path": "/en/",
+      "url": "https://site-jade-eight-50.vercel.app/en/",
+      "status": 200,
+      "ok": true,
+      "bytes": 34869,
+      "elapsed_ms": 374.4,
+      "error": ""
+    },
+    {
+      "path": "/en/risultati",
+      "url": "https://site-jade-eight-50.vercel.app/en/risultati",
+      "status": 200,
+      "ok": true,
+      "bytes": 13547,
+      "elapsed_ms": 385.3,
+      "error": ""
+    },
+    {
+      "path": "/en/perche",
+      "url": "https://site-jade-eight-50.vercel.app/en/perche",
+      "status": 200,
+      "ok": true,
+      "bytes": 14785,
+      "elapsed_ms": 365.8,
+      "error": ""
+    },
+    {
+      "path": "/en/trasparenza",
+      "url": "https://site-jade-eight-50.vercel.app/en/trasparenza",
+      "status": 200,
+      "ok": true,
+      "bytes": 13011,
+      "elapsed_ms": 354.2,
+      "error": ""
+    },
+    {
+      "path": "/en/come-funziona",
+      "url": "https://site-jade-eight-50.vercel.app/en/come-funziona",
+      "status": 200,
+      "ok": true,
+      "bytes": 14383,
+      "elapsed_ms": 343.5,
+      "error": ""
+    },
+    {
+      "path": "/en/limiti",
+      "url": "https://site-jade-eight-50.vercel.app/en/limiti",
+      "status": 200,
+      "ok": true,
+      "bytes": 15694,
+      "elapsed_ms": 343.4,
+      "error": ""
+    },
+    {
+      "path": "/en/robustezza",
+      "url": "https://site-jade-eight-50.vercel.app/en/robustezza",
+      "status": 200,
+      "ok": true,
+      "bytes": 14112,
+      "elapsed_ms": 415.6,
+      "error": ""
+    },
+    {
+      "path": "/scanner51.csv",
+      "url": "https://site-jade-eight-50.vercel.app/scanner51.csv",
+      "status": 200,
+      "ok": true,
+      "bytes": 11572,
+      "elapsed_ms": 351.3,
+      "error": ""
+    },
+    {
+      "path": "/scanner51.json",
+      "url": "https://site-jade-eight-50.vercel.app/scanner51.json",
+      "status": 200,
+      "ok": true,
+      "bytes": 16895,
+      "elapsed_ms": 359.7,
+      "error": ""
+    },
+    {
+      "path": "/risultati.json",
+      "url": "https://site-jade-eight-50.vercel.app/risultati.json",
+      "status": 200,
+      "ok": true,
+      "bytes": 496,
+      "elapsed_ms": 340.0,
+      "error": ""
+    }
+  ]
+}

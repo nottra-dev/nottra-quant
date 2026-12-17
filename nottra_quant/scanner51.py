@@ -1450,12 +1450,18 @@ def run_and_store51(
     report_json: str | Path | None = None,
     report_md: str | Path | None = None,
     runtime_dir: str | Path | None = None,
+    previous_json: str | Path | None = None,
     antiloss_cfg_path: str | Path | None = None,
     antiloss_state_path: str | Path | None = None,
     now: datetime | str | None = None,
     session: Any = None,
 ) -> dict[str, Any]:
-    """Refresh (unless cached_only), scan, write report and runtime latest/history."""
+    """Refresh (unless cached_only), scan, write report and runtime latest/history.
+
+    Block 54: before overwriting, the old full scan (if it has rows and a
+    different generated_at) is saved as reports/block51_previous.json and
+    runtime previous.json, so the next build shows the real change.
+    """
     started = time.monotonic()
     stamp = _utc(now)
     cfg = load_config(config_path)
@@ -1476,6 +1482,15 @@ def run_and_store51(
     out_json = Path(report_json) if report_json is not None else REPORT_JSON
     out_md = Path(report_md) if report_md is not None else REPORT_MD
     runtime = Path(runtime_dir) if runtime_dir is not None else RUNTIME_DIR
+    prev_file = Path(previous_json) if previous_json is not None else out_json.with_name("block51_previous.json")
+    old_scan = _read_report_file(runtime / "latest.json") or _read_report_file(out_json)
+    if (
+        old_scan
+        and old_scan.get("rows")
+        and old_scan.get("generated_at") != report.get("generated_at")
+    ):
+        atomic_write_json(prev_file, old_scan)
+        atomic_write_json(runtime / "previous.json", old_scan)
     atomic_write_json(out_json, report)
     atomic_write_text(out_md, render_markdown51(report))
     atomic_write_json(runtime / "latest.json", report)
@@ -1514,12 +1529,35 @@ def load_latest51(
         }
     hist_path = Path(history_path) if history_path is not None else HISTORY_PATH
     runtime_history = load_runtime_history(hist_path, limit=20)
+    from .scanner_diff import NO_PREVIOUS_REASON, build_diff
+
+    prev_file = report_file.with_name("block51_previous.json")
+    prev_data = _read_report_file(prev_file)
+    prev_source = "reports/block51_previous.json"
+    if prev_data is None:
+        rt_prev = latest_file.with_name("previous.json")
+        prev_data = _read_report_file(rt_prev)
+        prev_source = str(rt_prev).replace("\\", "/")
+    if prev_data is None:
+        diff = {
+            "available": False,
+            "reason": NO_PREVIOUS_REASON,
+            "current_generated_at": data.get("generated_at") or "non misurato",
+            "previous_generated_at": "non misurato",
+            "source_current": str(report_file).replace("\\", "/"),
+            "source_previous": prev_source,
+            "counts": {},
+            "added": [], "removed": [], "score_changes": [], "signal_changes": [], "entry_changes": [],
+        }
+    else:
+        diff = build_diff(data, prev_data, current_source=str(source_file).replace("\\", "/"), previous_source=prev_source)
     return {
         **data,
         "available": True,
         "source_file": source_file,
         "runtime_history": runtime_history,
         "runtime_history_count": len(runtime_history),
+        "diff": diff,
     }
 
 
@@ -1578,6 +1616,29 @@ def ensure_fresh51(
                 (Path(runtime_dir) / "history.jsonl") if runtime_dir is not None else HISTORY_PATH
             )
         )
+        from .scanner_diff import NO_PREVIOUS_REASON, build_diff
+
+        out_json = Path(report_json) if report_json is not None else REPORT_JSON
+        prev_file = out_json.with_name("block51_previous.json")
+        rt_prev = (Path(runtime_dir) / "previous.json") if runtime_dir is not None else RUNTIME_DIR / "previous.json"
+        prev_data = _read_report_file(prev_file) or _read_report_file(rt_prev)
+        if prev_data is None:
+            refreshed["diff"] = {
+                "available": False,
+                "reason": NO_PREVIOUS_REASON,
+                "current_generated_at": refreshed.get("generated_at") or "non misurato",
+                "previous_generated_at": "non misurato",
+                "source_current": str(prev_file.with_name("block51.json")).replace("\\", "/"),
+                "source_previous": str(prev_file).replace("\\", "/"),
+                "counts": {},
+                "added": [], "removed": [], "score_changes": [], "signal_changes": [], "entry_changes": [],
+            }
+        else:
+            refreshed["diff"] = build_diff(
+                refreshed, prev_data,
+                current_source=str(out_json).replace("\\", "/"),
+                previous_source=str(prev_file if prev_file.exists() else rt_prev).replace("\\", "/"),
+            )
         return {**refreshed, "available": True}
     except Exception as exc:  # noqa: BLE001 - last good run stays visible
         return {**latest, "refresh_error": f"{exc.__class__.__name__}: {exc}"}

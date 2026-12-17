@@ -1277,9 +1277,24 @@ def doctor_cmd(args: argparse.Namespace) -> None:
         raise SystemExit(2)
 
 
+def parse_pytest_output(out: str) -> dict[str, Any]:
+    """Read the real pytest numbers and coverage from the command output."""
+    import re
+
+    m = re.search(r"(\d+) passed(?:, (\d+) skipped)?(?:, (\d+) failed)?", out)
+    if not m:
+        return {}
+    cov = re.search(r"Total coverage:\s*(\d+(?:\.\d+)?)%", out)
+    return {
+        "passed": int(m.group(1)),
+        "skipped": int(m.group(2) or 0),
+        "failed": int(m.group(3) or 0),
+        "coverage_pct": float(cov.group(1)) if cov else None,
+    }
+
+
 def ci_cmd(args: argparse.Namespace) -> None:
     """The same checks as the GitHub CI workflow, in one local command."""
-    import re
     import subprocess
 
     _declare_source("controlli locali: ruff e pytest sul codice di questo progetto")
@@ -1299,12 +1314,7 @@ def ci_cmd(args: argparse.Namespace) -> None:
             )
             out = completed.stdout or ""
             print(out, end="")
-            m = re.search(r"(\d+) passed(?:, (\d+) skipped)?", out)
-            if m:
-                test_summary = {
-                    "passed": int(m.group(1)),
-                    "skipped": int(m.group(2) or 0),
-                }
+            test_summary = parse_pytest_output(out)
         else:
             completed = subprocess.run(command, cwd=str(ROOT), check=False)
         if completed.returncode != 0:
@@ -1321,13 +1331,20 @@ def ci_cmd(args: argparse.Namespace) -> None:
             "ok": True,
             "passed": test_summary["passed"],
             "skipped": test_summary["skipped"],
+            "failed": test_summary["failed"],
+            "coverage_pct": test_summary["coverage_pct"],
+            "ruff_ok": True,
             "checked_at": datetime.now(UTC).isoformat(),
             "command": "nottra-quant ci",
         }
         (REPORTS / "last_ci.json").write_text(
             json.dumps(payload, indent=2) + chr(10), encoding="utf-8"
         )
-        print(f"last_ci: {payload['passed']} passed, {payload['skipped']} skipped -> reports/last_ci.json")
+        cov_text = "non misurato" if payload["coverage_pct"] is None else f"{payload['coverage_pct']:.2f}%"
+        print(
+            f"last_ci: {payload['passed']} passed, {payload['skipped']} skipped, "
+            f"{payload['failed']} failed, coverage {cov_text} -> reports/last_ci.json"
+        )
     print("ci: all steps passed (same order as .github/workflows/ci.yml)")
 
 

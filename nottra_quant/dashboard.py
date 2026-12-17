@@ -1614,6 +1614,7 @@ PAGE = """<!doctype html>
       <label class="scan51-check"><input type="checkbox" id="scan51-valid"> Solo ingressi validi</label>
       <label class="scan51-check"><input type="checkbox" id="scan51-cost"> Solo mercati che passano il costo</label>
     </div>
+    <details class="scan51-runs" id="scan51-diff-details" open><summary>Variazione rispetto al giro precedente (Block 54)</summary><div id="scan51-diff">...</div></details>
     <details class="scan51-runs" id="scan51-runs"><summary>Storico ultimi giri (file runtime)</summary><div id="scan51-runs-body">...</div></details>
     <div id="scanner-host" class="scan51-tablewrap" role="region" aria-live="polite" aria-label="Tabella scanner Block 51">...</div>
   </section>
@@ -2343,6 +2344,29 @@ function scan51Render() {
       ["Storico giri", rep.runtime_history_count == null ? "non misurato" : rep.runtime_history_count, "file runtime paper/scanner51"],
     ];
     cards.innerHTML = cardData.map(function (c) { return "<div class='scan51-card'><div class='k'>" + esc(c[0]) + "</div><div class='v'>" + esc(c[1]) + "</div><div class='s'>" + esc(c[2]) + "</div></div>"; }).join("");
+  }
+  const diffHost = document.getElementById("scan51-diff");
+  if (diffHost) {
+    const d = rep.diff || {};
+    if (!d.available) {
+      diffHost.innerHTML = "<p class='muted'>Variazione non disponibile: " + esc(d.reason || "nessun giro precedente nel repo") + ".</p>" +
+        "<p class='muted'>Giro corrente: " + esc(s51Utc(d.current_generated_at || rep.generated_at)) + " · fonte: " + esc(d.source_current || "reports/block51.json") + "</p>";
+    } else {
+      const c = d.counts || {};
+      const pill = function (label, val) { return "<span class='scan51-pill'>" + esc(label) + " " + esc(val == null ? "non misurato" : val) + "</span>"; };
+      const list = function (items, fn) {
+        if (!items || !items.length) return "<span class='muted'>nessuna</span>";
+        return items.map(fn).join(" · ");
+      };
+      let h = "<p class='muted'>Giro corrente: " + esc(s51Utc(d.current_generated_at)) + " (" + esc(d.source_current || "") + ") · giro precedente: " + esc(s51Utc(d.previous_generated_at)) + " (" + esc(d.source_previous || "") + ")</p>";
+      h += pill("Nuovi entrati", c.added) + pill("Usciti", c.removed) + pill("Punteggio salito", c.score_up) + pill("Punteggio sceso", c.score_down) + pill("Segnale cambiato", c.signal_changed) + pill("Esito motore cambiato", c.entry_changed) + pill("Invariati", c.unchanged);
+      h += "<p><strong>Nuovi mercati:</strong> " + list(d.added, function (x) { return esc(x.asset) + " (" + esc(x.signal) + ")"; }) + "</p>";
+      h += "<p><strong>Mercati usciti:</strong> " + list(d.removed, function (x) { return esc(x.asset); }) + "</p>";
+      h += "<p><strong>Cambi di forza:</strong> " + list(d.score_changes, function (x) { return esc(x.asset) + ": " + esc(s51Num(x.previous, 2)) + " → " + esc(s51Num(x.current, 2)) + " (" + esc(x.delta > 0 ? "+" : "") + esc(s51Num(x.delta, 2)) + ")"; }) + "</p>";
+      h += "<p><strong>Cambi di direzione o regola:</strong> " + list(d.signal_changes, function (x) { return esc(x.asset) + ": " + esc(x.previous) + " → " + esc(x.current); }) + "</p>";
+      h += "<p><strong>Cambi esito motore:</strong> " + list(d.entry_changes, function (x) { return esc(x.asset) + ": " + esc(x.previous) + " → " + esc(x.current); }) + "</p>";
+      diffHost.innerHTML = h;
+    }
   }
   const runsHost = document.getElementById("scan51-runs-body");
   if (runsHost) {

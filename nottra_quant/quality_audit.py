@@ -415,6 +415,30 @@ def _explicit_rows() -> list[dict[str, Any]]:
         "report mancante -> la riga scrive 'non misurato'",
         "tests/test_block53.py::test_all_pages_have_source_date_and_csv (tutte le 10 pagine)",
         "site/*.html: riquadro 'Fonte e data' prima del riquadro di sola lettura")
+    add("Sito pubblico", "Pagina Verifiche (/verifiche)", "verifiche fatte: CI e curl, lette dai report veri",
+        5, 5, 5, 5,
+        "nottra_quant/site_generator.py::render_verifiche; reports/last_ci.json; reports/site_checks.json; nottra_quant/verifiche.py",
+        "file assente o corrotto -> la pagina scrive 'non misurato' senza numeri inventati",
+        "tests/test_block54.py::test_verifiche_page_reads_real_ci_and_checks; test_verifiche_page_without_files_says_non_misurato",
+        "site/verifiche.html: due tabelle con data, comando ed esito numerico reale")
+    add("Sito pubblico", "JSON compatto pubblico", "scanner51.json e risultati.json con data, fonte e non misurato",
+        5, 5, 5, 4,
+        "nottra_quant/site_generator.py::render_scanner_json, render_risultati_json",
+        "report mancante o campo vuoto -> valore 'non misurato', nessun null",
+        "tests/test_block54.py::test_scanner_json_compact_and_no_nulls; test_risultati_json_compact_and_missing_values",
+        "site/scanner51.json, site/risultati.json; link in /index e /risultati")
+    add("Sito pubblico", "Variazione tra giri", "nuovi, usciti, cambi di punteggio e direzione dal giro precedente",
+        5, 5, 5, 4,
+        "nottra_quant/scanner_diff.py::build_diff, load_scanner_diff; reports/block51_previous.json salvato da scanner51.run_and_store51",
+        "nessun giro precedente -> la pagina scrive 'nessun giro precedente completo nel repo' e non inventa differenze",
+        "tests/test_block54.py::test_build_diff_detects_real_changes; test_index_and_dashboard_show_diff_or_clear_no_previous",
+        "site/index.html sezione 'Variazione rispetto al giro precedente'; dashboard, stesso riquadro")
+    add("Sito pubblico", "Pagine in inglese", "7 pagine principali in inglese con selettore lingua",
+        5, 5, 5, 5,
+        "nottra_quant/site_en.py::render_en_pages; stessi numeri e stesse fonti delle pagine italiane",
+        "dato mancante -> 'not measured'; report mancante -> 'not measured' o 'DATA NOT UPDATED', nessun numero inventato",
+        "tests/test_block54.py::test_english_pages_exist_have_switch_and_same_numbers",
+        "site/en/*.html; link 'English' nella barra di navigazione delle 7 pagine italiane")
     add("Dashboard", "Robustezza: API veloce", "legge reports/block52.json invece di ricalcolare",
         5, 5, 5, 4,
         "nottra_quant/block52_measure.py::load_cached_report; reports/block52.json",

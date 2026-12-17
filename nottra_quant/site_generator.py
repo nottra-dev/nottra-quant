@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from . import scanner_diff
 from .design_css import SHARED_CSS, SITE_ONLY_CSS
 from .transparency import transparency_rows
 from .web_export import (
@@ -406,7 +407,11 @@ def _site_source_footer() -> str:
     )
 
 
-def _page(title: str, body: str) -> str:
+def _page(title: str, body: str, *, en: str | None = None) -> str:
+    lang_link = (
+        f'<a class="lang-switch" href="en/{en}.html" hreflang="en" lang="en">English</a>'
+        if en else ""
+    )
     return (
         "<!doctype html>\n"
         '<html lang="it">\n<head>\n<meta charset="utf-8">\n'
@@ -425,7 +430,8 @@ def _page(title: str, body: str) -> str:
         '<a href="qualita.html">Qualità</a>'
         '<a href="confronto.html">Confronto</a>'
         '<a href="robustezza.html">Robustezza</a>'
-        "</nav></header>\n"
+        '<a href="verifiche.html">Verifiche</a>'
+        f"{lang_link}</nav></header>\n"
         f"{body}\n{_site_source_footer()}\n{WEB_RULE_HTML}\n{_legal_block()}\n</main>\n</body>\n</html>\n"
     )
 
@@ -441,7 +447,7 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
             "Nessun numero viene mostrato per non inventare dati. "
             "Riprova più tardi oppure esegui una nuova scansione.</p>"
         )
-        return _page("Scanner", body)
+        return _page("Scanner", body, en="index")
     body = (
         "<h1>Scanner — fatti, non previsioni</h1>"
         '<p class="lead">Scanner Block 51: 29 mercati, motivi con numeri veri, esito storico e punteggio. '
@@ -452,10 +458,13 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
     if report and report.get("rows"):
         body += (
             f'<p class="muted"><a href="scanner51.csv" download>Scarica i {len(report["rows"])} mercati in CSV</a> '
-            "(prezzo, ora, variazione, segnale, regola, punteggio, esito, fonte: stessi dati della tabella).</p>"
+            "(prezzo, ora, variazione, segnale, regola, punteggio, esito, fonte: stessi dati della tabella). "
+            '<a href="scanner51.json" download>Scarica JSON compatto (scanner)</a>: stessi campi, con data, ora, '
+            'fonte e «non misurato» dove manca un dato. '
+            '<a href="risultati.json" download>Scarica JSON compatto (risultati)</a>.</p>'
         )
     body += _transparency_section()
-    return _page("Scanner", body)
+    return _page("Scanner", body, en="index")
 
 
 def _block51_report() -> dict[str, Any] | None:
@@ -505,6 +514,80 @@ def render_scanner_csv() -> str:
     return out.getvalue()
 
 
+def _json_light(value: Any) -> Any:
+    """Replace missing values with 'non misurato' so compact JSON never has nulls."""
+    if value is None or value == "":
+        return "non misurato"
+    if isinstance(value, dict):
+        return {str(k): _json_light(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_light(v) for v in value]
+    return value
+
+
+SCANNER_JSON_FIELDS: tuple[str, ...] = (
+    "asset", "name", "kind", "price", "currency", "price_at", "change_pct", "signal",
+    "rule", "rule_label", "entry_status", "blocked_rule_label", "score", "source", "reason",
+)
+RISULTATI_JSON_FIELDS: tuple[str, ...] = (
+    "total", "closed", "wins", "losses", "invalidations", "expired_open", "unknown", "open",
+    "win_pct_all", "loss_pct_all", "invalidation_pct_all", "unknown_pct_all", "avg_gain",
+    "avg_loss", "gain_loss_ratio", "expectancy", "net_pnl",
+)
+
+
+def render_scanner_json() -> str:
+    """Block 54: compact public JSON of the scanner rows, same numbers as the page."""
+    report = _block51_report()
+    if not report:
+        payload = {
+            "available": False,
+            "generated_at": "non misurato",
+            "source": "reports/block51.json",
+            "rule": "dove un dato manca è scritto non misurato",
+            "rows": [],
+        }
+        return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str)
+    rows = []
+    for row in report.get("rows") or []:
+        item = {field: _json_light(row.get(field)) for field in SCANNER_JSON_FIELDS}
+        rows.append(item)
+    payload = {
+        "available": True,
+        "generated_at": _json_light(report.get("generated_at")),
+        "source": "reports/block51.json",
+        "data_mode": _json_light(report.get("data_mode")),
+        "data_period": _json_light(report.get("data_period") or {}),
+        "sources": _json_light(report.get("sources") or []),
+        "summary": _json_light(report.get("summary") or {}),
+        "rule": "dove un dato manca è scritto non misurato",
+        "rows": rows,
+    }
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str)
+
+
+def render_risultati_json(web: dict[str, Any] | None = None) -> str:
+    """Block 54: compact public JSON of the paper results summary."""
+    res = (web or {}).get("results") or {}
+    if not res.get("available"):
+        payload = {
+            "available": False,
+            "generated_at": _json_light((web or {}).get("generated_at")),
+            "source": "reports/paper_results.json",
+            "rule": "dove un dato manca è scritto non misurato",
+            "results": dict.fromkeys(RISULTATI_JSON_FIELDS, "non misurato"),
+        }
+        return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str)
+    payload = {
+        "available": True,
+        "generated_at": _json_light(res.get("generated_at") or (web or {}).get("generated_at")),
+        "source": _json_light(res.get("source")),
+        "rule": "dove un dato manca è scritto non misurato",
+        "results": {field: _json_light(res.get(field)) for field in RISULTATI_JSON_FIELDS},
+    }
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str)
+
+
 def _b51_num(value: Any, digits: int = 2, signed: bool = False) -> str:
     if value is None:
         return "non misurato"
@@ -550,6 +633,76 @@ def _b51_history_cell(hist: dict[str, Any] | None) -> str:
         else:
             parts.append(f"{window}: non misurato")
     return " · ".join(parts)
+
+
+def render_diff_section(diff: dict[str, Any] | None = None) -> str:
+    """Block 54: real change vs the previous saved scan, or a clear no-previous note."""
+    data = diff if isinstance(diff, dict) else scanner_diff.load_scanner_diff()
+    head = '<section id="variazione-giro"><h3>Variazione rispetto al giro precedente</h3>'
+    cur = html.escape(str(data.get("current_generated_at") or "non misurato"))
+    src_cur = html.escape(str(data.get("source_current") or "reports/block51.json"))
+    if not data.get("available"):
+        reason = html.escape(str(data.get("reason") or scanner_diff.NO_PREVIOUS_REASON))
+        return (
+            head
+            + f'<p class="state"><strong>Variazione non disponibile:</strong> {reason}.</p>'
+            + f'<p class="muted">Giro corrente: {cur} (fonte: {src_cur}). '
+            "Regola: dove un dato manca è scritto «non misurato»; nessun giro precedente viene inventato.</p></section>"
+        )
+    prev = html.escape(str(data.get("previous_generated_at") or "non misurato"))
+    src_prev = html.escape(str(data.get("source_previous") or "reports/block51_previous.json"))
+    counts = data.get("counts") or {}
+    parts = [
+        head,
+        f'<p class="muted">Giro corrente: {cur} (fonte: {src_cur}). Giro precedente: {prev} '
+        f"(fonte: {src_prev}). Stessi mercati, stesse regole; solo differenze misurate.</p>",
+        '<div class="cards">',
+    ]
+    for label, key in (
+        ("Nuovi entrati", "added"), ("Usciti", "removed"), ("Punteggio salito", "score_up"),
+        ("Punteggio sceso", "score_down"), ("Segnale cambiato", "signal_changed"),
+        ("Esito motore cambiato", "entry_changed"), ("Invariati", "unchanged"),
+    ):
+        val = counts.get(key)
+        parts.append(
+            f'<div class="card"><p class="label">{label}</p><p class="value">'
+            f'{"non misurato" if val is None else html.escape(str(val))}</p></div>'
+        )
+    parts.append("</div>")
+
+    def items_html(items: list[dict[str, Any]]) -> str:
+        if not items:
+            return "<p class=\"muted\">Nessuna.</p>"
+        out = ["<ul>"]
+        for item in items:
+            asset = html.escape(str(item.get("asset") or "non misurato"))
+            if "delta" in item:
+                out.append(
+                    f"<li><strong>{asset}</strong>: {_b51_num(item.get('previous'), 2)} → "
+                    f"{_b51_num(item.get('current'), 2)} ({_b51_num(item.get('delta'), 2, signed=True)})</li>"
+                )
+            elif "previous" in item and "current" in item:
+                out.append(
+                    f"<li><strong>{asset}</strong>: {html.escape(str(item.get('previous')))} → "
+                    f"{html.escape(str(item.get('current')))}</li>"
+                )
+            else:
+                sig = html.escape(str(item.get("signal") or "non misurato"))
+                entry = html.escape(str(item.get("entry_status") or "non misurato"))
+                out.append(f"<li><strong>{asset}</strong>: segnale {sig} · esito motore {entry}</li>")
+        out.append("</ul>")
+        return "".join(out)
+
+    parts.append("<h4>Nuovi mercati entrati</h4>" + items_html(list(data.get("added") or [])))
+    parts.append("<h4>Mercati usciti</h4>" + items_html(list(data.get("removed") or [])))
+    parts.append("<h4>Cambi di forza (punteggio)</h4>" + items_html(list(data.get("score_changes") or [])))
+    parts.append("<h4>Cambi di direzione o regola (segnale)</h4>" + items_html(list(data.get("signal_changes") or [])))
+    parts.append("<h4>Cambi dell'esito motore</h4>" + items_html(list(data.get("entry_changes") or [])))
+    parts.append(
+        f'<p class="muted">Fonte: {src_cur} e {src_prev}. Data controllo: {cur}. '
+        "Dove un valore manca è scritto «non misurato».</p></section>"
+    )
+    return "".join(parts)
 
 
 def render_block51_section(*, now: datetime | None = None) -> str:
@@ -598,6 +751,7 @@ def render_block51_section(*, now: datetime | None = None) -> str:
             html.escape(f"{s.get('label') or s.get('provider')}: {s.get('status')} (ok {s.get('ok')}, errori {s.get('failed')}, cache {s.get('cache')})")
             for s in sources
         ) + ".</p>")
+    html_parts.append(render_diff_section())
     html_parts.append(
         '<div class="table-wrap"><table class="site-scan"><thead><tr>'
         "<th>Mercato</th><th>Prezzo e ora</th><th>Segnale e motivo</th><th>Punteggio</th>"
@@ -712,7 +866,7 @@ def render_come_funziona() -> str:
 <p><strong>Dato vecchio oltre 24 ore:</strong> i livelli di ingresso vengono nascosti e la pagina scrive l'eta' del dato.</p>
 <p><strong>Telefono stretto (390 px):</strong> le tabelle scorrono dentro il loro riquadro, il testo va a capo e niente viene tagliato.</p>
 """
-    return _page("Come funziona", body)
+    return _page("Come funziona", body, en="come-funziona")
 
 
 def render_limiti() -> str:
@@ -780,7 +934,7 @@ def render_limiti() -> str:
 <p>Se colleghi un exchange in sola lettura, i prezzi del grafico e dell'agente vengono da lì, non da Yahoo. Accanto al prezzo del feed vedi sempre il prezzo di mercato, lo scarto in punti o pip e la fonte di entrambi. Ogni operazione paper salva il feed usato: statistiche su feed diversi sono dichiarate come miste, mai sommate in silenzio.</p>
 <p>{LEGAL_TEXT}</p>
 """
-    return _page("Limiti", body)
+    return _page("Limiti", body, en="limiti")
 
 
 def _web_header(web: dict[str, Any] | None, *, now: datetime | None) -> str:
@@ -898,7 +1052,11 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
             "Nessun numero viene mostrato.</p>"
         )
         body.append(render_block50_section())
-        return _page("Risultati", "".join(body))
+        return _page("Risultati", "".join(body), en="risultati")
+    body.append(
+        '<p class="muted"><a href="risultati.json" download>Scarica i risultati in JSON compatto</a> '
+        "(data, fonte, «non misurato» dove manca un dato).</p>"
+    )
     cards = [
         ("Operazioni (tutte)", res.get("total")),
         ("Chiuse", res.get("closed")),
@@ -1282,7 +1440,7 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
     )
     body.append(render_block50_section())
     body.append('<p><a href="robustezza.html">Robustezza (Blocco 52): dettagli walk-forward, costi, bootstrap</a></p>')
-    return _page("Risultati", "".join(body))
+    return _page("Risultati", "".join(body), en="risultati")
 
 
 def render_block48_section() -> str:
@@ -1841,7 +1999,7 @@ quando un canale mostra quattro BUY nello stesso momento e li chiama
 
 <p class="muted">Fonte: reports/block40_walkforward.json e reports/block41_portfolio.json, misurati in paper trading su dati storici; dati web del {html.escape(str((web or {}).get('generated_at') or 'non misurato'))}. I rendimenti passati non promettono il futuro. Se un numero non è misurato, scriviamo «non misurato».</p>
 """
-    return _page("Perché non promettiamo l'85%", body)
+    return _page("Perché non promettiamo l'85%", body, en="perche")
 
 
 def _pct(value: Any) -> str:
@@ -1880,7 +2038,7 @@ def render_trasparenza(web: dict[str, Any] | None, *, now: datetime | None = Non
             '<p class="state"><strong>DATO NON AGGIORNATO.</strong> '
             "Nessuna riga di trasparenza nel file dati web.</p>"
         )
-    return _page("Trasparenza", "".join(body))
+    return _page("Trasparenza", "".join(body), en="trasparenza")
 
 
 def load_payload(scan_path: Path | None = None) -> dict[str, Any] | None:
@@ -1937,16 +2095,16 @@ def render_robustezza() -> str:
     report_path = ROOT / "reports" / "block52.json"
     if not report_path.exists():
         body = "<h1>Robustezza (Block 52)</h1><p>non misurato: report block52.json assente</p>"
-        return _page("Robustezza", body)
+        return _page("Robustezza", body, en="robustezza")
     try:
         report = json.loads(report_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         body = "<h1>Robustezza (Block 52)</h1><p>non misurato: report illeggibile</p>"
-        return _page("Robustezza", body)
+        return _page("Robustezza", body, en="robustezza")
     if not report.get("measured"):
         reason = html.escape(str(report.get("error") or "dati assenti"))
         body = f"<h1>Robustezza (Block 52)</h1><p>non misurato: {reason}</p>"
-        return _page("Robustezza", body)
+        return _page("Robustezza", body, en="robustezza")
 
     def pct(value, digits=4, signed=False):
         if value is None:
@@ -2002,7 +2160,100 @@ def render_robustezza() -> str:
         f"<p class='muted'>Fonte: Coinbase Advanced 1h, generato: {html.escape(str(report.get('generated_at')))}. Criterio: batte buy&amp;hold, drawdown &lt;= 50% di buy&amp;hold, &gt;= 100 operazioni fuori campione, positivo con slippage +0,05%/lato.</p>"
     )
     body += _transparency_section()
-    return _page("Robustezza", body)
+    return _page("Robustezza", body, en="robustezza")
+
+
+def render_verifiche() -> str:
+    """Block 54: real checks from reports/last_ci.json and reports/site_checks.json."""
+    ci_path = ROOT / "reports" / "last_ci.json"
+    checks_path = ROOT / "reports" / "site_checks.json"
+
+    def _read(path: Path) -> dict[str, Any] | None:
+        if not path.exists():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _cell(value: Any) -> str:
+        if value is None or value == "":
+            return "non misurato"
+        return html.escape(str(value))
+
+    ci = _read(ci_path)
+    checks = _read(checks_path)
+    body = [
+        "<h1>Verifiche</h1>",
+        '<p class="lead">Le verifiche fatte, con data, comando ed esito numerico reale. '
+        "Questa pagina legge i file <code>reports/last_ci.json</code> e <code>reports/site_checks.json</code>: "
+        "nessun numero è scritto a mano. Dove un controllo manca è scritto «non misurato».</p>",
+    ]
+    body.append("<section id=\"ci\"><h2>Ultima CI completa</h2>")
+    if not ci:
+        body.append('<p class="state"><strong>NON MISURATO:</strong> reports/last_ci.json assente o illeggibile. '
+                    "Esegui <code>nottra-quant ci</code>.</p>")
+    else:
+        cov = ci.get("coverage_pct")
+        cov_text = "non misurato" if cov is None else f"{float(cov):.2f}%".replace(".", ",")
+        rows_ci = [
+            ("Data controllo", ci.get("checked_at")),
+            ("Comando", ci.get("command")),
+            ("Esito", "ok" if ci.get("ok") else "FALLITA"),
+            ("Ruff", "ok" if ci.get("ruff_ok") else "non misurato"),
+            ("Test passati", ci.get("passed")),
+            ("Test saltati", ci.get("skipped")),
+            ("Test falliti", ci.get("failed")),
+            ("Copertura", cov_text),
+        ]
+        body.append("<table><thead><tr><th>Voce</th><th>Valore reale</th></tr></thead><tbody>")
+        body.extend(f"<tr><td>{html.escape(k)}</td><td>{_cell(v)}</td></tr>" for k, v in rows_ci)
+        body.append("</tbody></table>")
+        body.append('<p class="muted">Fonte: reports/last_ci.json, letto al momento della build.</p>')
+    body.append("</section>")
+    body.append("<section id=\"curl\"><h2>Controllo pagine pubbliche (curl)</h2>")
+    if not checks:
+        body.append('<p class="state"><strong>NON MISURATO:</strong> reports/site_checks.json assente o illeggibile. '
+                    "Il controllo HTTP reale non è ancora stato eseguito. Comando: "
+                    "<code>python -m nottra_quant.verifiche --base URL</code>.</p>")
+    else:
+        body.append(
+            f'<p class="muted">Data controllo: {_cell(checks.get("generated_at"))} · '
+            f'URL base: <code>{_cell(checks.get("base_url"))}</code> · comando: '
+            f'<code>{_cell(checks.get("command"))}</code>. Risultato: {_cell(checks.get("ok"))}/'
+            f'{_cell(checks.get("total"))} risposte 200, {_cell(checks.get("failed"))} diverse.</p>'
+        )
+        body.append(
+            '<div class="table-wrap"><table><thead><tr><th>Pagina</th><th>URL</th><th>Stato HTTP</th>'
+            "<th>Esito</th><th>Byte</th><th>Tempo ms</th></tr></thead><tbody>"
+        )
+        for item in checks.get("checks") or []:
+            ok = item.get("ok")
+            body.append(
+                f"<tr><td><code>{_cell(item.get('path'))}</code></td>"
+                f'<td><code>{_cell(item.get("url"))}</code></td>'
+                f'<td class="n">{_cell(item.get("status"))}</td>'
+                f'<td>{"200 ok" if ok else "diverso da 200"}</td>'
+                f'<td class="n">{_cell(item.get("bytes"))}</td>'
+                f'<td class="n">{_cell(item.get("elapsed_ms"))}</td></tr>'
+            )
+        body.append("</tbody></table></div>")
+        body.append('<p class="muted">Fonte: reports/site_checks.json. Ogni riga è una richiesta HTTP reale.</p>')
+    body.append("</section>")
+    body.append(
+        "<section id=\"regola\"><h2>Regola e altre verifiche</h2>"
+        '<p class="lead">Regola: se un dato manca, la pagina scrive «non misurato». '
+        "Nessun esito è inventato o stimato.</p>"
+        "<ul>"
+        '<li><a href="qualita.html">Qualità del progetto</a>: funzione per funzione.</li>'
+        '<li><a href="trasparenza.html">Trasparenza</a>: ogni dichiarazione con la sua prova.</li>'
+        '<li><a href="limiti.html">Limiti</a>: cosa il sistema non sa fare.</li>'
+        "</ul>"
+        '<p class="muted">File letti: <code>reports/last_ci.json</code>, '
+        "<code>reports/site_checks.json</code>, <code>reports/audit-block46.md</code>.</p></section>"
+    )
+    return _page("Verifiche", "".join(body))
 
 
 def build_site(
@@ -2031,8 +2282,15 @@ def build_site(
         "qualita.html": render_qualita(),
         "confronto.html": render_confronto(),
         "robustezza.html": render_robustezza(),
+        "verifiche.html": render_verifiche(),
         "scanner51.csv": render_scanner_csv(),
+        "scanner51.json": render_scanner_json(),
+        "risultati.json": render_risultati_json(web),
     }
+    from .site_en import render_en_pages
+
+    for en_name, en_text in render_en_pages(web=web, now=stamp).items():
+        pages[f"en/{en_name}"] = en_text
     bundle_text = json.dumps(web, ensure_ascii=False, indent=1, default=str)
     pages["web-data.json"] = bundle_text
     # Automatic key check: refuse a build that would publish a secret.
@@ -2043,6 +2301,7 @@ def build_site(
     written = []
     for name, text in pages.items():
         target = out / name
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
         written.append({"file": name, "bytes": target.stat().st_size})
     total = sum(item["bytes"] for item in written)

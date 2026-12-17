@@ -44,9 +44,9 @@ buy-and-hold on raw return:
 | Aggressive with the circuit breaker | Max loss 19.22% instead of 32.71% over the same worst stretch — measured, not promised |
 | Strategy lab walk-forward (`reports/strategy-lab.md`) | Buy & hold +5.99%; every tested strategy trails it after costs |
 
-Test suite and coverage at the last local `ci` run: 740 passed, 3 skipped,
-coverage 82.04% (gate 80%). GitHub CI runs the same checks; see the badge
-in the repository README.
+Test suite and coverage at the last local `ci` run: 761 passed, 3 skipped,
+0 failed, coverage 82.30% (gate 80%). GitHub CI runs the same checks; see the
+badge in the repository README.
 
 ## Block 53: final review
 
@@ -62,6 +62,27 @@ Robustezza table, larger tap targets on table sort buttons, shared source
 and date footer on all pages, and `non misurato` instead of `n/d`. New open
 data: `site/scanner51.csv` (29 markets, source and time per row). Details:
 [Roadmap](roadmap.md) and `reports/block53.md`. No return is promised.
+
+## Block 54: open data, change log, checks page, English
+
+- **Compact public JSON**: `site/scanner51.json` (29 markets, 16,895 bytes)
+  and `site/risultati.json` (17 real fields), with date, source and
+  `non misurato` / `not measured` where a value is missing (no `null`).
+- **Change vs previous run**: site and dashboard show new markets, exits,
+  score and signal changes against `reports/block51_previous.json`, saved
+  automatically before each new scan. If no previous scan exists, the page
+  says so clearly instead of inventing differences.
+- **Checks page** (`/verifiche`): reads `reports/last_ci.json` and
+  `reports/site_checks.json` (real HTTP checks, 21/21 pages at 200) and shows
+  the real numbers: date, command, tests passed/skipped/failed, coverage.
+  Missing file -> `non misurato`.
+- **English pages**: 7 main pages under `site/en/` (Scanner, How it works,
+  Results, Transparency, Limits, Robustness, Why not 85%) with Italiano /
+  English switch and the same numbers as the Italian pages.
+- **No forecasts, no promised returns**: roadmap rule added; proposals that
+  ask for forecasts or promised returns are discarded and written as such.
+- CI: ruff clean, 761 passed, 3 skipped, 0 failed, coverage 82.30%.
+  Screenshots: `docs/block54/` (57 PNG). Details: `reports/block54.md`.
 
 ## Start in three lines
 

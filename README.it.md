@@ -195,13 +195,19 @@ l API `/api/guardians` include `scheduled_tasks`.
 | Aggressivo con circuit breaker | Perdita massima 19,22% invece di 32,71% nello stesso tratto peggiore — misurato, non promesso |
 
 Nessuna strategia supera buy-and-hold sul rendimento lordo dopo i costi.
-Suite di test all'ultima `ci` locale: 740 passati, 3 saltati, coverage
-82,04% (soglia 80%).
+Suite di test all'ultima `ci` locale: 761 passati, 3 saltati, 0 falliti,
+coverage 82,30% (soglia 80%).
 
 Blocco 53 (review finale): CSV pubblico dei 29 mercati (`site/scanner51.csv`),
 fonte e data su tutte le pagine, API Robustezza della dashboard da 32,6 s a
 0,011 s, zero overflow su telefono, porta dashboard unica 8795. Dettagli in
 `reports/block53.md` e [Roadmap](docs/roadmap.md).
+
+Blocco 54: JSON compatto pubblico (`site/scanner51.json` e `site/risultati.json`),
+variazione rispetto al giro precedente su sito e dashboard, pagina `/verifiche`
+che legge i report veri, 7 pagine in inglese con selettore lingua e gli stessi
+numeri. Previsioni e promesse di rendimento restano fuori dal progetto.
+Dettagli in `reports/block54.md` e [Roadmap](docs/roadmap.md).
 
 ## Installazione in tre righe
 

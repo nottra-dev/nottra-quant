@@ -240,7 +240,9 @@ def test_published_files_carry_no_local_config_values(tmp_path, monkeypatch):
     )
     out = tmp_path / "site"
     build_site(scan_path=_write(tmp_path, PAYLOAD), out_dir=out, now=NOW)
-    for path in out.iterdir():
+    for path in out.rglob("*"):
+        if not path.is_file():
+            continue
         text = path.read_text(encoding="utf-8")
         assert fake_secret not in text, path.name
         assert scan_for_secrets(text) == [], path.name

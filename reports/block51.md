@@ -1,6 +1,6 @@
 # Block 51 - Scanner largo: mercati, motivi, esito storico e punteggio
 
-Generato: 2026-12-17T12:17:38.203418+00:00 (modo: cache).
+Generato: 2026-12-17T13:00:21.180425+00:00 (modo: rete).
 Mercati: 29; ingressi validi: 2; scartati: 1; nessun segnale: 26; non misurato: 0; punteggio misurato per 29 mercati (medio 58.5).
 
 Dati: Coinbase Exchange candele pubbliche 1g per le crypto; Yahoo Finance chart API (pubblica, senza chiave) candele 1g per indici, azioni, ETF e materie prime. Indicatori e regole usano l'ultima candela giornaliera chiusa; prezzo e ora sono l'ultima quotazione disponibile. Nessun segnale e' un consiglio: solo fatti.
@@ -36,21 +36,21 @@ punteggio = 25% forza del trend + 20% volume + 20% volatilita + 20% regime + 15%
 | KO | 93.14 @ 2026-12-16T21:00:02+00:00 | 0.0% | rialzista | R2_PULLBACK_UP | 71.1 | ingresso valido | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
 | DOW | 47916.42 @ 2026-12-16T21:36:46+00:00 | -0.0% | nessun segnale | nessuna | 69.6 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
 | EFA | 95.67 @ 2026-12-16T21:00:00+00:00 | 0.0% | nessun segnale | nessuna | 68.3 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| GOLD | 3693.8 @ 2026-12-17T11:12:46+00:00 | 1.5115% | nessun segnale | nessuna | 64.3 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| ETH | 1437.25 @ 2026-12-17T11:22:44.673009+00:00 | 5.7813% | nessun segnale | nessuna | 63.6 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
-| OIL | 79.78 @ 2026-12-17T11:12:51+00:00 | 1.8381% | nessun segnale | nessuna | 58.8 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| SILVER | 43.37 @ 2026-12-17T11:12:38+00:00 | 4.8066% | nessun segnale | nessuna | 56.5 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| BTC | 45721.88 @ 2026-12-17T11:22:43.017527+00:00 | 3.9551% | nessun segnale | nessuna | 55.7 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
+| GOLD | 3702.9 @ 2026-12-17T12:50:21+00:00 | 1.7616% | nessun segnale | nessuna | 64.3 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| ETH | 1440.14 @ 2026-12-17T13:00:23.175969+00:00 | 5.994% | nessun segnale | nessuna | 63.6 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
+| OIL | 79.91 @ 2026-12-17T12:50:23+00:00 | 2.0041% | nessun segnale | nessuna | 58.8 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| SILVER | 43.695 @ 2026-12-17T12:50:19+00:00 | 5.5919% | nessun segnale | nessuna | 56.5 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| BTC | 45552.5 @ 2026-12-17T13:00:22.309870+00:00 | 3.57% | nessun segnale | nessuna | 55.7 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
 | NVDA | 123.28 @ 2026-12-16T21:00:00+00:00 | 0.0% | nessun segnale | nessuna | 55.7 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| SOL | 56.92 @ 2026-12-17T11:22:45.574620+00:00 | 5.1154% | nessun segnale | nessuna | 54.6 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
+| SOL | 56.92 @ 2026-12-17T13:00:24.154295+00:00 | 5.1154% | nessun segnale | nessuna | 54.6 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
 | META | 677.91 @ 2026-12-16T21:00:01+00:00 | 0.0% | nessun segnale | nessuna | 53.1 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| XRP | 0.764 @ 2026-12-17T11:22:45.906873+00:00 | 4.2719% | nessun segnale | nessuna | 52.2 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
+| XRP | 0.7652 @ 2026-12-17T13:00:27.477449+00:00 | 4.4356% | nessun segnale | nessuna | 52.2 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
 | GOOGL | 266.0 @ 2026-12-16T21:00:01+00:00 | 0.0% | nessun segnale | nessuna | 52.1 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| BNB | 436.11 @ 2026-12-17T11:22:45.377277+00:00 | 1.4209% | nessun segnale | nessuna | 51.6 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
+| BNB | 435.96 @ 2026-12-17T12:59:55.736085+00:00 | 1.386% | nessun segnale | nessuna | 51.6 | nessun segnale | Coinbase Exchange candele pubbliche 1g |
 | AAPL | 326.57 @ 2026-12-16T21:00:01+00:00 | -0.0% | nessun segnale | nessuna | 48.7 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
 | MSFT | 422.29 @ 2026-12-16T21:00:00+00:00 | -0.0% | nessun segnale | nessuna | 46.6 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| DAX | 25110.87 @ 2026-12-17T11:07:55+00:00 | 1.1582% | nessun segnale | nessuna | 44.7 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
-| FTSE | 10537.79 @ 2026-12-17T11:07:55+00:00 | 0.3924% | nessun segnale | nessuna | 39.9 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| DAX | 25133.91 @ 2026-12-17T12:45:31+00:00 | 1.251% | nessun segnale | nessuna | 44.7 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
+| FTSE | 10582.25 @ 2026-12-17T12:45:32+00:00 | 0.816% | nessun segnale | nessuna | 39.9 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
 | TLT | 81.64 @ 2026-12-16T21:00:00+00:00 | 0.0% | nessun segnale | nessuna | 38.9 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
 | AMZN | 250.29 @ 2026-12-16T21:00:00+00:00 | 0.0% | rialzista | R2_PULLBACK_UP | 37.8 | scartato: Regola 4 - filtro di regime | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |
 | TSLA | 363.56 @ 2026-12-16T21:00:01+00:00 | 0.0% | nessun segnale | nessuna | 21.6 | nessun segnale | Yahoo Finance chart API (pubblica, senza chiave) candele 1g |

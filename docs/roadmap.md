@@ -4,6 +4,23 @@ Regola: ogni voce dice se è **fatta e misurata**, **proposta da misurare** o
 **scartata**. Nessuna promessa di rendimento. I numeri vengono dai file in
 `reports/` e dai test in `tests/`. Data ultimo aggiornamento: 2026-12-17.
 
+Regola fissa del Blocco 54: **nessuna proposta di previsione o promessa di
+rendimento** è ammessa in questo progetto. Se una proposta chiede di prevedere
+il futuro o di promettere un rendimento, viene **scartata** e scritta tra le
+voci scartate. I test misurati non sostengono previsioni né rendimenti
+promessi (Blocchi 40, 41, 52: tutte SCARTARE o non promosse).
+
+## Fatto e misurato (Blocco 54)
+
+| Voce | Prova | Numero |
+| --- | --- | --- |
+| JSON compatto pubblico dello scanner | `site/scanner51.json`, `render_scanner_json`, test `test_block54.py` | 29 righe, 16.900 byte circa, nessun `null`, «non misurato» dove manca |
+| JSON compatto pubblico dei risultati | `site/risultati.json`, `render_risultati_json`, test `test_block54.py` | 17 campi reali del registro paper, data, fonte, «non misurato» |
+| Variazione rispetto al giro precedente | `nottra_quant/scanner_diff.py`, `reports/block51_previous.json`, test `test_block54.py` | salvataggio automatico del giro vecchio; confronto reale al giro dopo; senza giro precedente la pagina scrive «nessun giro precedente completo nel repo» |
+| Pagina Verifiche | `/verifiche`, `render_verifiche`, `nottra_quant/verifiche.py`, test `test_block54.py` | legge `reports/last_ci.json` e `reports/site_checks.json`; nessun numero scritto a mano; file assente -> «non misurato» |
+| Sette pagine in inglese | `nottra_quant/site_en.py`, `site/en/*.html`, test `test_block54.py` | 7 pagine: Scanner, How it works, Results, Transparency, Limits, Robustness, Why not 85%; stessi numeri delle italiane; selettore Italiano/English |
+| Regola «niente previsioni né rendimento promesso» | `tests/test_block54.py::test_english_pages_no_forecast_or_promises`, `test_roadmap_excludes_forecasts_and_return_promises` | 0 promesse nelle pagine; proposta di previsioni scartata e scritta qui |
+
 ## Fatto e misurato (Blocco 53)
 
 | Voce | Prova | Numero |
@@ -11,39 +28,41 @@ Regola: ogni voce dice se è **fatta e misurata**, **proposta da misurare** o
 | Review completa: CI, bug, mobile, dati e fonti | `reports/block53.md` | vedi `reports/last_ci.json` |
 | CSV pubblico dello scanner (29 mercati) | `site/scanner51.csv`, test `test_block53.py` | 29 righe, colonne `generated_at`, `source`, `reason` |
 | API Robustezza della dashboard veloce | `block52_measure.load_cached_report`, test `test_block53.py` | da 32,6 s (ricalcolo a ogni richiesta) a 0,011 s (lettura file salvato) |
-| Fonte e data su tutte le pagine | piè di pagina `_site_source_footer`, test `test_all_pages_have_source_date_and_csv` | 10 pagine su 10 |
-| Telefono: zero overflow orizzontale | script Playwright su 10 pagine + dashboard | prima: 1 pagina (`/risultati`) e tabella robustezza tagliata; dopo: 0 |
+| Fonte e data su tutte le pagine | piè di pagina `_site_source_footer`, test `test_all_pages_have_source_date_and_csv` | 11 pagine italiane + 7 inglesi |
+| Telefono: zero overflow orizzontale | script Playwright su pagine + dashboard | prima: 1 pagina (`/risultati`) e tabella robustezza tagliata; dopo: 0 |
 | Pulsanti ordinamento tabella toccabili | CSS `th button` | da 11×18 px a minimo 28×28 px |
 | Porta dashboard unica | `AVVIA-DASHBOARD.cmd`, README, docs, esempi | 8795 (8787 su questo PC è usata da un'altra applicazione) |
 
-## Proposte per la categoria (scanner a pagamento e open source simili)
+## Proposte della Block 53 realizzate nella Block 54
 
-Le proposte qui sotto sono **idee**, non promesse. Ognuna dice come si misura
-e cosa serve. Solo la prima è stata realizzata in questo blocco.
+Erano idee nella Block 53. Ora sono fatte e misurate, ognuna con test:
 
-1. **Dati aperti scaricabili (fatto, Blocco 53).** Un CSV con gli stessi numeri
-   della pagina, con data, ora e fonte per riga. Si misura con: righe = 29,
-   colonne fonte/data presenti, test ripetibile. Rende i numeri verificabili
-   senza account, cosa che gli scanner a pagamento di solito non fanno.
-2. **API pubblica in sola lettura per lo scanner (da valutare).** Oggi c'è
-   `site/web-data.json` (4,6 MB) e `site/scanner51.csv`. Una pagina JSON
-   leggera con i soli 29 mercati (circa 15 KB) renderebbe l'integrazione
-   semplice. Misura: dimensione file e test di schema.
-3. **Variazione rispetto al giro precedente (da valutare).** "Cosa è cambiato
-   dall'ultima scansione": segnali comparsi/spariti, punteggio salito/sceso.
-   Misura: confronto tra due file `reports/block51.json` reali consecutivi,
-   numero di righe cambiate; nessun dato inventato se manca il giorno prima.
-4. **Registro delle prove sul telefono (da valutare).** Oggi le schermate stanno
-   in `docs/block53/`; una pagina pubblica "Ultime verifiche" con data, esito
-   e link ai file renderebbe visibile la manutenzione. Misura: numero di
-   verifiche con data e link funzionante (curl 200).
-5. **Più lingue (da valutare).** Il sito è in italiano, la documentazione ha
-   anche l'inglese. Misura: pagine tradotte / totali; nessun numero tradotto
-   a mano senza controllo.
-6. **Scartate per ora: previsioni, segnali "AI", rendimento promesso.** I test
-   misurati finora non mostrano strategie che battono buy&hold dopo i costi
-   (Blocco 40, 41, 52: tutte SCARTARE o non promosse). Promettere rendimento
-   sarebbe un numero non misurato.
+1. **JSON leggero (fatto, Blocco 54).** `site/scanner51.json` e
+   `site/risultati.json`: dati compatti con data, ora, fonte e «non misurato»
+   dove manca un dato. Misura: 29 righe, nessun `null`, test di schema.
+2. **Variazione tra giri (fatto, Blocco 54).** Dashboard e sito mostrano nuovi
+   mercati, usciti, cambi di punteggio, direzione ed esito motore rispetto al
+   giro precedente salvato. Se il giro precedente non c'è, la pagina lo scrive.
+   Misura: confronto tra due file reali consecutivi, test sul salvataggio.
+3. **Pagina Verifiche (fatto, Blocco 54).** `/verifiche` legge i report veri
+   (`reports/last_ci.json`, `reports/site_checks.json`) e mostra data, comando,
+   esito numerico e curl delle pagine; file assente -> «non misurato».
+4. **Più lingue (fatto, Blocco 54).** 7 pagine principali in inglese
+   (`site/en/`), selettore Italiano/English, stessi numeri delle italiane.
+   Test: ogni numero inglese esiste nella pagina italiana corrispondente.
+
+## Scartate: previsioni, segnali «AI», rendimento promesso
+
+Scartate per regola, non solo per ora:
+
+- **Previsioni del futuro**: il software non prevede il futuro e non dà
+  consigli di investimento. Una previsione non è misurabile e non rispetta la
+  regola del progetto. Scartata.
+- **Rendimento promesso**: i test misurati finora non mostrano strategie che
+  battono buy&hold dopo i costi (Blocchi 40, 41, 52: tutte SCARTARE o non
+  promosse). Promettere rendimento sarebbe un numero non misurato. Scartata.
+- **Segnali «AI» usati per decidere**: le notizie restano solo contesto con
+  data e fonte, mai un segnale di acquisto o vendita. Scartata.
 
 ## Cosa resta non misurato
 
@@ -53,3 +72,5 @@ e cosa serve. Solo la prima è stata realizzata in questo blocco.
   (`OSError 28`), non da un disco fisicamente pieno.
 - Rete assente durante un giro reale: coperta da test con errori simulati e
   dal comportamento "dato non aggiornato" quando il file manca.
+- Traduzioni delle pagine non elencate (Grafico, Qualità, Confronto, Verifiche):
+  restano in italiano con link marcate `(IT)` dalle pagine inglesi.
