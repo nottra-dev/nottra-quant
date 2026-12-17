@@ -1,7 +1,7 @@
 {
   "block": 52,
   "measured": true,
-  "generated_at": "2026-12-16T18:44:31.895980+00:00",
+  "generated_at": "2026-12-17T11:26:20.035158+00:00",
   "preregistration": "reports/block52-preregistration.md",
   "selected_config": {
     "key": "tNone_pNone_h20_b0",
@@ -213,11 +213,266 @@
   },
   "verdict": "scartato / non promosso (vedi numeri)",
   "candidate_strategies": {
-    "donchian": "non misurato",
-    "keltner": "non misurato",
-    "supertrend": "non misurato",
-    "bollinger_breakout_filtered": "non misurato",
-    "stoch_rsi_range": "non misurato"
+    "donchian": {
+      "name": "Donchian 20/55 con stop ATR",
+      "verdict": "SCARTARE",
+      "reason": "operazioni 46 < 100; slippage non positivo (-4.2658)",
+      "operations": 46,
+      "return_pct": -1.6825,
+      "max_drawdown_pct": 5.2332,
+      "win_rate_pct": 43.48,
+      "slippage_return_pct": -4.2658,
+      "buyhold_return_pct": -45.3493,
+      "buyhold_max_drawdown_pct": 53.246,
+      "walk_forward_folds": [
+        {
+          "fold": 1,
+          "operations": 32,
+          "return_pct": 0.6051,
+          "max_drawdown_pct": 2.2365
+        },
+        {
+          "fold": 2,
+          "operations": 57,
+          "return_pct": -1.4677,
+          "max_drawdown_pct": 6.8086
+        },
+        {
+          "fold": 3,
+          "operations": 26,
+          "return_pct": -1.1943,
+          "max_drawdown_pct": 2.3521
+        },
+        {
+          "fold": 4,
+          "operations": 22,
+          "return_pct": -3.731,
+          "max_drawdown_pct": 3.9133
+        },
+        {
+          "fold": 5,
+          "operations": 51,
+          "return_pct": 14.4616,
+          "max_drawdown_pct": 2.1051
+        },
+        {
+          "fold": 6,
+          "operations": 21,
+          "return_pct": -4.3591,
+          "max_drawdown_pct": 5.0893
+        }
+      ],
+      "fold_returns_positive": 2,
+      "min_fold_operations": 21
+    },
+    "keltner": {
+      "name": "Keltner Breakout con filtro ATR e volume",
+      "verdict": "SCARTARE",
+      "reason": "operazioni 68 < 100; slippage non positivo (-3.1184)",
+      "operations": 68,
+      "return_pct": -1.8253,
+      "max_drawdown_pct": 5.985,
+      "win_rate_pct": 44.12,
+      "slippage_return_pct": -3.1184,
+      "buyhold_return_pct": -45.3493,
+      "buyhold_max_drawdown_pct": 53.246,
+      "walk_forward_folds": [
+        {
+          "fold": 1,
+          "operations": 38,
+          "return_pct": -1.6551,
+          "max_drawdown_pct": 4.2755
+        },
+        {
+          "fold": 2,
+          "operations": 72,
+          "return_pct": -1.2712,
+          "max_drawdown_pct": 6.6907
+        },
+        {
+          "fold": 3,
+          "operations": 36,
+          "return_pct": -3.3257,
+          "max_drawdown_pct": 6.08
+        },
+        {
+          "fold": 4,
+          "operations": 28,
+          "return_pct": 2.2815,
+          "max_drawdown_pct": 1.0428
+        },
+        {
+          "fold": 5,
+          "operations": 67,
+          "return_pct": 14.9015,
+          "max_drawdown_pct": 2.6621
+        },
+        {
+          "fold": 6,
+          "operations": 29,
+          "return_pct": -4.0293,
+          "max_drawdown_pct": 4.1177
+        }
+      ],
+      "fold_returns_positive": 2,
+      "min_fold_operations": 28
+    },
+    "supertrend": {
+      "name": "Supertrend Flip ATR10 x3",
+      "verdict": "SCARTARE",
+      "reason": "non batte buy&hold (None vs -45.35); drawdown None > 50% di 53.25; operazioni 0 < 100; slippage non positivo (None)",
+      "operations": 0,
+      "return_pct": null,
+      "max_drawdown_pct": null,
+      "win_rate_pct": null,
+      "slippage_return_pct": null,
+      "buyhold_return_pct": -45.3493,
+      "buyhold_max_drawdown_pct": 53.246,
+      "walk_forward_folds": [
+        {
+          "fold": 1,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        },
+        {
+          "fold": 2,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        },
+        {
+          "fold": 3,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        },
+        {
+          "fold": 4,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        },
+        {
+          "fold": 5,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        },
+        {
+          "fold": 6,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        }
+      ],
+      "fold_returns_positive": 0,
+      "min_fold_operations": 0
+    },
+    "bollinger_breakout_filtered": {
+      "name": "Bollinger Breakout con filtro volume/regime",
+      "verdict": "SCARTARE",
+      "reason": "operazioni 77 < 100",
+      "operations": 77,
+      "return_pct": -0.4298,
+      "max_drawdown_pct": 7.2414,
+      "win_rate_pct": 44.16,
+      "slippage_return_pct": 0.7686,
+      "buyhold_return_pct": -45.3493,
+      "buyhold_max_drawdown_pct": 53.246,
+      "walk_forward_folds": [
+        {
+          "fold": 1,
+          "operations": 38,
+          "return_pct": -5.0067,
+          "max_drawdown_pct": 7.7149
+        },
+        {
+          "fold": 2,
+          "operations": 71,
+          "return_pct": 2.8574,
+          "max_drawdown_pct": 4.8922
+        },
+        {
+          "fold": 3,
+          "operations": 40,
+          "return_pct": -1.4336,
+          "max_drawdown_pct": 4.333
+        },
+        {
+          "fold": 4,
+          "operations": 31,
+          "return_pct": -1.6627,
+          "max_drawdown_pct": 3.6154
+        },
+        {
+          "fold": 5,
+          "operations": 64,
+          "return_pct": 9.3767,
+          "max_drawdown_pct": 2.2833
+        },
+        {
+          "fold": 6,
+          "operations": 34,
+          "return_pct": -4.1867,
+          "max_drawdown_pct": 5.9026
+        }
+      ],
+      "fold_returns_positive": 2,
+      "min_fold_operations": 31
+    },
+    "stoch_rsi_range": {
+      "name": "Stochastic RSI Cross nei range",
+      "verdict": "SCARTARE",
+      "reason": "non batte buy&hold (None vs -45.35); drawdown None > 50% di 53.25; operazioni 0 < 100; slippage non positivo (None); tutte le entrate bloccate dalle regole anti-perdita: cost_filter=63, regime_filter=120",
+      "operations": 0,
+      "return_pct": null,
+      "max_drawdown_pct": null,
+      "win_rate_pct": null,
+      "slippage_return_pct": null,
+      "buyhold_return_pct": -45.3493,
+      "buyhold_max_drawdown_pct": 53.246,
+      "walk_forward_folds": [
+        {
+          "fold": 1,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        },
+        {
+          "fold": 2,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        },
+        {
+          "fold": 3,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        },
+        {
+          "fold": 4,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        },
+        {
+          "fold": 5,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        },
+        {
+          "fold": 6,
+          "operations": 0,
+          "return_pct": null,
+          "max_drawdown_pct": null
+        }
+      ],
+      "fold_returns_positive": 0,
+      "min_fold_operations": 0
+    }
   },
-  "note": "Candidati strategia non ancora misurati (restano in laboratorio)."
+  "note": "Candidati strategia misurati allo stesso banco di prova (Parte L); verdetto per ognuno."
 }

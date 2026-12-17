@@ -1903,11 +1903,27 @@ def render_robustezza() -> str:
         f"<tr><td>{html.escape(k)}</td><td>{v.get('operations')}</td><td>{pct(v.get('return_pct'), 4, True)}</td><td>{_fmt_num(v.get('max_drawdown_pct'), 2) if v.get('max_drawdown_pct') is not None else 'non misurato'}%</td></tr>"
         for k, v in scenarios.items()
     )
-    cand_html = "".join(f"<li>{html.escape(k)}: {html.escape(str(v))}</li>" for k, v in cand.items())
+    cand_rows = ""
+    for k, v in cand.items():
+        if not isinstance(v, dict):
+            cand_rows += f"<tr><td>{html.escape(str(k))}</td><td colspan='7'>{html.escape(str(v))}</td></tr>"
+            continue
+        cand_rows += (
+            f"<tr><td>{html.escape(str(v.get('name', k)))}</td>"
+            f"<td><strong>{html.escape(str(v.get('verdict')))}</strong></td>"
+            f"<td>{v.get('operations')}</td>"
+            f"<td>{pct(v.get('return_pct'), 4, True)}</td>"
+            f"<td>{_fmt_num(v.get('max_drawdown_pct'), 2) if v.get('max_drawdown_pct') is not None else 'non misurato'}%</td>"
+            f"<td>{pct(v.get('slippage_return_pct'), 4, True)}</td>"
+            f"<td>{pct(v.get('buyhold_return_pct'), 4, True)}</td>"
+            f"<td>{html.escape(str(v.get('reason')))}</td></tr>"
+        )
+    cand_html = cand_rows
     body = (
         "<h1>Robustezza (Block 52)</h1>"
         f"<p>Generato: {html.escape(str(report.get('generated_at')))}</p>"
         f"<p>Verdetto: <strong>{html.escape(str(report.get('verdetto') or report.get('verdict')))}</strong></p>"
+        f"<p>Fonte: Coinbase Exchange, candele pubbliche 1h reali; fee Coinbase Advanced (0,09% maker / 0,10% taker). Generato: {html.escape(str(report.get('generated_at')))}. Tutti i numeri qui sotto hanno questa provenienza.</p>"
         "<h2>Fuori campione</h2>"
         f"<p>operazioni: {oos.get('operations', 'non misurato')} · rendimento: {pct(oos.get('return_pct'), 4, True)} · calo massimo: {pct(oos.get('max_drawdown_pct'), 2)}</p>"
         "<h2>Walk-forward (6 pieghe)</h2>"
@@ -1916,8 +1932,9 @@ def render_robustezza() -> str:
         f"<div class='table-wrap'><table><thead><tr><th>Scenario</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody>{scen_html}</tbody></table></div>"
         "<h2>Bootstrap</h2>"
         f"<p>IC 90%: [{_fmt_num(bs.get('ci90_low'), 4) if bs.get('ci90_low') is not None else 'non misurato'}, {_fmt_num(bs.get('ci90_high'), 4) if bs.get('ci90_high') is not None else 'non misurato'}] · prob. negativo: {pct(bs.get('prob_negative_pct'), 2)}</p>"
-        "<h2>Strategie candidate</h2>"
-        f"<ul>{cand_html}</ul>"
+        "<h2>Strategie candidate (Block 52)</h2>"
+        f"<div class='table-wrap table-wide'><table class='site-scan'><thead><tr><th>Strategia</th><th>Verdetto</th><th>Ops</th><th>Rendimento</th><th>Calo max</th><th>Slippage +0,05%/lato</th><th>Buy&amp;hold</th><th>Motivo misurato</th></tr></thead><tbody>{cand_html}</tbody></table></div>"
+        f"<p class='muted'>Fonte: Coinbase Advanced 1h, generato: {html.escape(str(report.get('generated_at')))}. Criterio: batte buy&amp;hold, drawdown &lt;= 50% di buy&amp;hold, &gt;= 100 operazioni fuori campione, positivo con slippage +0,05%/lato.</p>"
     )
     body += _transparency_section()
     return _page("Robustezza", body)

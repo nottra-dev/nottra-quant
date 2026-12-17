@@ -79,6 +79,13 @@ tr.reason-row td{background:var(--inset);color:var(--txt);font-size:var(--t2);li
 .controls{display:flex;gap:var(--s3);flex-wrap:wrap;margin:10px 0}
 .controls input[type=search]{width:100%;max-width:280px}
 .table-wrap{overflow-x:hidden;max-width:100%}
+.table-wide{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.table-wide table.site-scan{width:100%;min-width:0;table-layout:auto}
+.table-wide table.site-scan th,.table-wide table.site-scan td{white-space:normal;overflow-wrap:normal;word-break:normal}
+.table-wide table.site-scan th:nth-child(n+2):nth-child(-n+7),.table-wide table.site-scan td:nth-child(n+2):nth-child(-n+7){white-space:nowrap}
+.table-wide table.site-scan td:first-child{min-width:150px}
+.table-wide table.site-scan th:last-child,.table-wide table.site-scan td:last-child{min-width:220px}
+@media(max-width:900px){.table-wide table.site-scan{min-width:980px}}
 main table{width:100%;table-layout:fixed}
 main th,main td{overflow-wrap:anywhere;min-width:0}
 main td code{overflow-wrap:anywhere;word-break:break-word}

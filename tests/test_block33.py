@@ -44,7 +44,13 @@ def _write(tmp_path, payload):
     return path
 
 
-def test_site_writes_real_rows_and_reasons(tmp_path):
+def test_site_writes_real_rows_and_reasons(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "nottra_quant.web_export._collect_symbol",
+        lambda s, tfs, ref, limit, levels: {
+            tf: {"available": False, "reason": "x", "candles": []} for tf in tfs
+        },
+    )
     out = tmp_path / "site"
     result = build_site(scan_path=_write(tmp_path, PAYLOAD), out_dir=out, now=NOW)
     assert result["available"] is True
@@ -56,7 +62,13 @@ def test_site_writes_real_rows_and_reasons(tmp_path):
     assert "come-funziona.html" in index and "limiti.html" in index
 
 
-def test_missing_data_shows_stale_state_without_numbers(tmp_path):
+def test_missing_data_shows_stale_state_without_numbers(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "nottra_quant.web_export._collect_symbol",
+        lambda s, tfs, ref, limit, levels: {
+            tf: {"available": False, "reason": "x", "candles": []} for tf in tfs
+        },
+    )
     out = tmp_path / "site"
     result = build_site(scan_path=tmp_path / "missing.json", out_dir=out, now=NOW)
     assert result["available"] is False
@@ -67,7 +79,13 @@ def test_missing_data_shows_stale_state_without_numbers(tmp_path):
     assert "data-asset=" not in index
 
 
-def test_old_scan_is_declared_stale(tmp_path):
+def test_old_scan_is_declared_stale(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "nottra_quant.web_export._collect_symbol",
+        lambda s, tfs, ref, limit, levels: {
+            tf: {"available": False, "reason": "x", "candles": []} for tf in tfs
+        },
+    )
     old = {**PAYLOAD, "generated_at": "2026-12-01T00:00:00+00:00"}
     out = tmp_path / "site"
     result = build_site(scan_path=_write(tmp_path, old), out_dir=out, now=NOW)
@@ -76,7 +94,13 @@ def test_old_scan_is_declared_stale(tmp_path):
     assert "DATO NON AGGIORNATO" in index
 
 
-def test_legal_pages_are_fixed_and_personal_data_free(tmp_path):
+def test_legal_pages_are_fixed_and_personal_data_free(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "nottra_quant.web_export._collect_symbol",
+        lambda s, tfs, ref, limit, levels: {
+            tf: {"available": False, "reason": "x", "candles": []} for tf in tfs
+        },
+    )
     out = tmp_path / "site"
     build_site(scan_path=_write(tmp_path, PAYLOAD), out_dir=out, now=NOW)
     for name in ("index.html", "come-funziona.html", "limiti.html"):

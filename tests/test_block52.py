@@ -17,7 +17,13 @@ def test_block52_report_has_six_folds():
     assert report.get("verdict")
 
 
-def test_site_writes_robustezza_page():
+def test_site_writes_robustezza_page(monkeypatch):
+    monkeypatch.setattr(
+        "nottra_quant.web_export._collect_symbol",
+        lambda s, tfs, ref, limit, levels: {
+            tf: {"available": False, "reason": "x", "candles": []} for tf in tfs
+        },
+    )
     out = Path("site")
     # use existing report; ensure page generated
     build_site(out_dir=out)

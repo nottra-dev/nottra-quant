@@ -2387,10 +2387,20 @@ async function loadRobustness() {
   const host = document.getElementById("robustezza-host"); if (!host) return;
   try {
     const {body} = await getJson("/api/robustness");
+    const cand = body.candidate_strategies || {};
+    let candHtml = "<table><thead><tr><th>Strategia</th><th>Verdetto</th><th>Ops</th><th>Rendimento</th><th>Calo max</th><th>Slippage</th><th>Motivo</th></tr></thead><tbody>";
+    Object.keys(cand).forEach(function (k) {
+      const v = cand[k] || {};
+      candHtml += "<tr><td>" + esc(v.name || k) + "</td><td>" + esc(v.verdict || "non misurato") + "</td><td>" + esc(v.operations != null ? v.operations : "non misurato") + "</td><td>" + esc(v.return_pct != null ? v.return_pct : "non misurato") + "</td><td>" + esc(v.max_drawdown_pct != null ? v.max_drawdown_pct : "non misurato") + "</td><td>" + esc(v.slippage_return_pct != null ? v.slippage_return_pct : "non misurato") + "</td><td>" + esc(v.reason || "") + "</td></tr>";
+    });
+    candHtml += "</tbody></table>";
     host.innerHTML = "<div>misurato: " + esc(body.measured) + "</div>" +
       "<div>verdetto: " + esc(body.verdict || "non misurato") + "</div>" +
       "<div>operazioni fuori campione: " + esc((body.out_of_sample || {}).operations || "non misurato") + "</div>" +
-      "<div>rendimento fuori campione: " + esc((body.out_of_sample || {}).return_pct == null ? "non misurato" : body.out_of_sample.return_pct) + "</div>";
+      "<div>rendimento fuori campione: " + esc((body.out_of_sample || {}).return_pct == null ? "non misurato" : body.out_of_sample.return_pct) + "</div>" +
+      "<h3>Strategie candidate (Block 52)</h3>" +
+      "<div class='muted'>fonte: Coinbase Advanced 1h; fee 0,09% maker / 0,10% taker; generato: " + esc(body.generated_at || "non misurato") + "</div>" +
+      "<div class='robust-table'>" + candHtml + "</div>";
   } catch (err) { host.textContent = "non misurato: " + err; }
 }
 loadRobustness();
@@ -4014,6 +4024,11 @@ COMMANDS_CSS = """
 .al-box{background:var(--inset);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;margin:8px 0;line-height:1.5}
 .al-box.ok{border-color:var(--pos)}
 .al-box.bad{border-color:var(--neg);background:rgba(248,81,73,.08)}
+.robust-table{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.robust-table table{width:100%;min-width:860px;table-layout:auto;border-collapse:collapse}
+.robust-table th,.robust-table td{white-space:nowrap;padding:6px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:var(--t1)}
+.robust-table th:last-child,.robust-table td:last-child{white-space:normal;min-width:260px}
+@media(max-width:560px){.robust-table table{min-width:820px;font-size:var(--t1)}}
 #antiloss-host table{width:100%;table-layout:auto}
 #antiloss-host td,#antiloss-host th{white-space:normal;overflow-wrap:anywhere;vertical-align:top}
 @media(max-width:560px){#antiloss-host table{font-size:var(--t1)}}

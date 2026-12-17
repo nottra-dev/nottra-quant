@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 
-from . import antiloss, block50_measure
+from . import antiloss, block50_measure, block52_candidates
 from .files import atomic_write_json, atomic_write_text
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -286,6 +286,8 @@ def build_report(*, data_dir=None, write: bool = True) -> dict[str, Any]:
     events = _historical_events(trades)
     stability = _stability(trades)
 
+    candidate_results = block52_candidates.measure_candidates(frames, split, cfg)
+
     # acceptance check
     oos_ops = run["metrics"].get("operations", 0)
     # buy&hold SOL/USD comparison not measured here
@@ -312,14 +314,8 @@ def build_report(*, data_dir=None, write: bool = True) -> dict[str, Any]:
         "historical_events": events,
         "stability": stability,
         "verdict": verdict,
-        "candidate_strategies": {
-            "donchian": "non misurato",
-            "keltner": "non misurato",
-            "supertrend": "non misurato",
-            "bollinger_breakout_filtered": "non misurato",
-            "stoch_rsi_range": "non misurato",
-        },
-        "note": "Candidati strategia non ancora misurati (restano in laboratorio).",
+        "candidate_strategies": candidate_results,
+        "note": "Candidati strategia misurati allo stesso banco di prova (Parte L); verdetto per ognuno.",
     }
 
     if write:
@@ -357,9 +353,22 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines.append(f"- IC90: [{_fmt(bs.get('ci90_low'))}, {_fmt(bs.get('ci90_high'))}]")
     lines.append(f"- prob. negativo: {_fmt(bs.get('prob_negative_pct'))}%")
     lines.append("")
-    lines.append("## Candidati strategia")
-    for k, v in report.get("candidate_strategies", {}).items():
-        lines.append(f"- {k}: {v}")
+    lines.append("## Candidati strategia (Parte L)")
+    lines.append("")
+    lines.append("| Strategia | Verdetto | Ops fuori campione | Rendimento | Calo max | Slippage +0,05%/lato | Buy&hold | Motivo |")
+    lines.append("|---|---|---|---|---|---|---|---|")
+    for k, v in (report.get("candidate_strategies") or {}).items():
+        if not isinstance(v, dict):
+            lines.append(f"| {k} | {v} | - | - | - | - | - | - |")
+            continue
+        lines.append(
+            f"| {v.get('name', k)} | {v.get('verdict')} | {v.get('operations')} | "
+            f"{_pct(v.get('return_pct'), 4, True)} | {_fmt(v.get('max_drawdown_pct'))}% | "
+            f"{_pct(v.get('slippage_return_pct'), 4, True)} | {_pct(v.get('buyhold_return_pct'), 4, True)} | "
+            f"{v.get('reason')} |"
+        )
+    lines.append("")
+    lines.append("Fonte: Coinbase Advanced 1h, aggiornato 16/12/2026. Criterio: batte buy&hold, drawdown <= 50% di buy&hold, >=100 ops fuori campione, positivo con slippage +0,05%/lato.")
     lines.append("")
     return "\n".join(lines)
 
