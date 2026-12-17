@@ -7,7 +7,7 @@
   "dashboard": {
     "enabled": true,
     "bind": "127.0.0.1",
-    "port": 8787,
+    "port": 8795,
     "live_feed": {
       "enabled": true,
       "url": "wss://ws-feed.exchange.coinbase.com",

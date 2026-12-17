@@ -195,8 +195,13 @@ l API `/api/guardians` include `scheduled_tasks`.
 | Aggressivo con circuit breaker | Perdita massima 19,22% invece di 32,71% nello stesso tratto peggiore — misurato, non promesso |
 
 Nessuna strategia supera buy-and-hold sul rendimento lordo dopo i costi.
-Suite di test all'ultima `ci` locale: 314 passati, 2 saltati, coverage
-80,55% (soglia 80%).
+Suite di test all'ultima `ci` locale: 740 passati, 3 saltati, coverage
+82,04% (soglia 80%).
+
+Blocco 53 (review finale): CSV pubblico dei 29 mercati (`site/scanner51.csv`),
+fonte e data su tutte le pagine, API Robustezza della dashboard da 32,6 s a
+0,011 s, zero overflow su telefono, porta dashboard unica 8795. Dettagli in
+`reports/block53.md` e [Roadmap](docs/roadmap.md).
 
 ## Installazione in tre righe
 
@@ -219,7 +224,7 @@ installano le dipendenze, eseguono `doctor`, scaricano le candele,
 lanciano i test e aprono la dashboard. Sono idempotenti: rilanciali quando
 vuoi. Opzioni: `--skip-tests`, `--skip-data`, `--port=8900`, `--no-open`.
 
-Poi apri <http://127.0.0.1:8787/> e prova `nottra-quant agent`: scrive al
+Poi apri <http://127.0.0.1:8795/> e prova `nottra-quant agent`: scrive al
 massimo una proposta; niente tradisce da solo.
 
 ## Esempio di output vero

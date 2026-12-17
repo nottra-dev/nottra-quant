@@ -402,6 +402,7 @@ Latest daily forward register line (`reports/block11_forward.jsonl`):
 - [Decision score](docs/decision-score.md) — the four factors, missing values
 - [Risks](docs/risks.md) — measured worst cases, protections, live risks
 - [What is not measured](docs/not-measured.md) — declared gaps, honestly
+- [Roadmap](docs/roadmap.md) — what is measured, what is a proposal, what is not
 - [Presentation page](docs/index.md) — same numbers, for GitHub Pages
 - [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) ·
   [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [NOTICE](NOTICE) ·
@@ -424,7 +425,7 @@ Measured on 2026-12-12 from an empty WSL folder clone (Python 3.14.4,
 ==> Creating the virtual environment (.venv)
 ==> Installing dependencies (requirements-dev.txt)
 ==> Checking the environment (doctor)
-==> Starting the dashboard at http://127.0.0.1:8787/ (Ctrl+C to stop)
+==> Starting the dashboard at http://127.0.0.1:8795/ (Ctrl+C to stop)
 ```
 
 Wall-clock: on that network the downloads ran at roughly 0.5–3 MB/s and
@@ -483,7 +484,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 
 1. `./start.sh` (or the manual commands above) — checks, downloads, tests,
    dashboard.
-2. Open <http://127.0.0.1:8787/> (or the port you chose).
+2. Open <http://127.0.0.1:8795/> (or the port you chose).
 3. Run the agent once: `nottra-quant agent` — it writes at most one
    proposal; approve or reject it on the dashboard. Nothing trades alone.
 
@@ -494,7 +495,7 @@ Useful commands:
 | `nottra-quant doctor` | environment table (Python, deps, disk, data folder, port, network) with a fix per red row |
 | `nottra-quant ci` | ruff + full test suite with coverage — the same checks as CI, locally |
 | `nottra-quant data` | download public Coinbase candles into the local cache |
-| `nottra-quant dashboard [--port 8787]` | local dashboard (127.0.0.1 only) |
+| `nottra-quant dashboard [--port 8795]` | local dashboard (127.0.0.1 only) |
 | `nottra-quant agent` | one agent cycle: propose (never execute alone) |
 | `nottra-quant agent-report` | regenerate `reports/agent.md` from the proposal log |
 | `nottra-quant walkforward` | the honest walk-forward study |

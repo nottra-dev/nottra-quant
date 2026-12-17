@@ -8,6 +8,7 @@ Numbers that cannot be measured are written as "non misurato".
 
 from __future__ import annotations
 
+import json
 import math
 import random
 from datetime import UTC, datetime
@@ -315,13 +316,39 @@ def build_report(*, data_dir=None, write: bool = True) -> dict[str, Any]:
         "stability": stability,
         "verdict": verdict,
         "candidate_strategies": candidate_results,
-        "note": "Candidati strategia misurati allo stesso banco di prova (Parte L); verdetto per ognuno.",
+        "note": "Strategie candidate misurate allo stesso banco di prova (Blocco 52); verdetto per ognuna.",
     }
 
     if write:
         atomic_write_json(REPORT_JSON, report)
         atomic_write_text(REPORT_MD, render_markdown(report))
     return report
+
+
+def _pct_opt(value: float | None, digits: int = 4, signed: bool = False) -> str:
+    if value is None:
+        return "non misurato"
+    return _pct(value, digits, signed)
+
+
+def _date_it(generated_at: Any) -> str:
+    text = str(generated_at or "")
+    if len(text) >= 10 and text[4] == "-" and text[7] == "-":
+        return f"{text[8:10]}/{text[5:7]}/{text[0:4]}"
+    return "non misurato"
+
+
+def load_cached_report(path: Path | None = None) -> dict[str, Any]:
+    """Read the saved report fast; only recompute when the file is missing or bad."""
+    target = Path(path) if path is not None else REPORT_JSON
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return build_report(write=False)
+    if isinstance(data, dict) and data.get("measured"):
+        data.setdefault("source_file", "reports/block52.json")
+        return data
+    return build_report(write=False)
 
 
 def render_markdown(report: dict[str, Any]) -> str:
@@ -336,24 +363,35 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines.append("")
     oos = report.get("out_of_sample", {})
     lines.append("## Fuori campione")
-    lines.append(f"- operazioni: {oos.get('operations')}")
-    lines.append(f"- rendimento: {_pct(oos.get('return_pct'), 4, True)}")
-    lines.append(f"- calo massimo: {_fmt(oos.get('max_drawdown_pct'))}%")
+    ops = oos.get("operations")
+    lines.append(f"- operazioni: {'non misurato' if ops is None else ops}")
+    lines.append(f"- rendimento: {_pct_opt(oos.get('return_pct'), 4, True)}")
+    lines.append(f"- calo massimo: {_pct_opt(oos.get('max_drawdown_pct'), 4)}")
     lines.append("")
     lines.append("## Scenari costi")
     for k, v in report.get("cost_scenarios", {}).items():
-        lines.append(f"- {k}: ops={v.get('operations')} rend={_pct(v.get('return_pct'),4,True)} calo={_fmt(v.get('max_drawdown_pct'))}%")
+        v_ops = v.get("operations")
+        lines.append(
+            f"- {k}: ops={'non misurato' if v_ops is None else v_ops} "
+            f"rend={_pct_opt(v.get('return_pct'), 4, True)} "
+            f"calo={_pct_opt(v.get('max_drawdown_pct'), 4)}"
+        )
     lines.append("")
     lines.append("## Walk-forward (pieghe)")
     for f in report.get("walk_forward_folds", []):
-        lines.append(f"- piega {f['fold']}: ops={f['operations']} rend={_pct(f['return_pct'],4,True)} calo={_fmt(f['max_drawdown_pct'])}%")
+        f_ops = f.get("operations")
+        lines.append(
+            f"- piega {f['fold']}: ops={'non misurato' if f_ops is None else f_ops} "
+            f"rend={_pct_opt(f.get('return_pct'), 4, True)} "
+            f"calo={_pct_opt(f.get('max_drawdown_pct'), 4)}"
+        )
     lines.append("")
     bs = report.get("bootstrap", {})
     lines.append("## Bootstrap")
     lines.append(f"- IC90: [{_fmt(bs.get('ci90_low'))}, {_fmt(bs.get('ci90_high'))}]")
-    lines.append(f"- prob. negativo: {_fmt(bs.get('prob_negative_pct'))}%")
+    lines.append(f"- prob. negativo: {_pct_opt(bs.get('prob_negative_pct'), 4)}")
     lines.append("")
-    lines.append("## Candidati strategia (Parte L)")
+    lines.append("## Strategie candidate (Block 52)")
     lines.append("")
     lines.append("| Strategia | Verdetto | Ops fuori campione | Rendimento | Calo max | Slippage +0,05%/lato | Buy&hold | Motivo |")
     lines.append("|---|---|---|---|---|---|---|---|")
@@ -361,14 +399,20 @@ def render_markdown(report: dict[str, Any]) -> str:
         if not isinstance(v, dict):
             lines.append(f"| {k} | {v} | - | - | - | - | - | - |")
             continue
+        c_ops = v.get("operations")
         lines.append(
-            f"| {v.get('name', k)} | {v.get('verdict')} | {v.get('operations')} | "
-            f"{_pct(v.get('return_pct'), 4, True)} | {_fmt(v.get('max_drawdown_pct'))}% | "
-            f"{_pct(v.get('slippage_return_pct'), 4, True)} | {_pct(v.get('buyhold_return_pct'), 4, True)} | "
+            f"| {v.get('name', k)} | {v.get('verdict')} | {'non misurato' if c_ops is None else c_ops} | "
+            f"{_pct_opt(v.get('return_pct'), 4, True)} | {_pct_opt(v.get('max_drawdown_pct'), 4)} | "
+            f"{_pct_opt(v.get('slippage_return_pct'), 4, True)} | {_pct_opt(v.get('buyhold_return_pct'), 4, True)} | "
             f"{v.get('reason')} |"
         )
     lines.append("")
-    lines.append("Fonte: Coinbase Advanced 1h, aggiornato 16/12/2026. Criterio: batte buy&hold, drawdown <= 50% di buy&hold, >=100 ops fuori campione, positivo con slippage +0,05%/lato.")
+    lines.append(
+        f"Fonte: Coinbase Advanced 1h, candele pubbliche reali; fee 0,09% maker / 0,10% taker; "
+        f"generato il {_date_it(report.get('generated_at'))} ({report.get('generated_at')}). "
+        "Criterio: batte buy&hold, drawdown <= 50% di buy&hold, >=100 ops fuori campione, "
+        "positivo con slippage +0,05%/lato."
+    )
     lines.append("")
     return "\n".join(lines)
 

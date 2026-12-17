@@ -1,7 +1,7 @@
 {
   "block": 52,
   "measured": true,
-  "generated_at": "2026-12-17T11:26:20.035158+00:00",
+  "generated_at": "2026-12-17T12:15:10.634420+00:00",
   "preregistration": "reports/block52-preregistration.md",
   "selected_config": {
     "key": "tNone_pNone_h20_b0",
@@ -320,7 +320,7 @@
     "supertrend": {
       "name": "Supertrend Flip ATR10 x3",
       "verdict": "SCARTARE",
-      "reason": "non batte buy&hold (None vs -45.35); drawdown None > 50% di 53.25; operazioni 0 < 100; slippage non positivo (None)",
+      "reason": "rendimento non misurato: non batte buy&hold (-45.35); calo massimo non misurato; operazioni 0 < 100; slippage non misurato",
       "operations": 0,
       "return_pct": null,
       "max_drawdown_pct": null,
@@ -424,7 +424,7 @@
     "stoch_rsi_range": {
       "name": "Stochastic RSI Cross nei range",
       "verdict": "SCARTARE",
-      "reason": "non batte buy&hold (None vs -45.35); drawdown None > 50% di 53.25; operazioni 0 < 100; slippage non positivo (None); tutte le entrate bloccate dalle regole anti-perdita: cost_filter=63, regime_filter=120",
+      "reason": "rendimento non misurato: non batte buy&hold (-45.35); calo massimo non misurato; operazioni 0 < 100; slippage non misurato; tutte le entrate bloccate dalle regole anti-perdita: cost_filter=63, regime_filter=120",
       "operations": 0,
       "return_pct": null,
       "max_drawdown_pct": null,
@@ -474,5 +474,5 @@
       "min_fold_operations": 0
     }
   },
-  "note": "Candidati strategia misurati allo stesso banco di prova (Parte L); verdetto per ognuno."
+  "note": "Strategie candidate misurate allo stesso banco di prova (Blocco 52); verdetto per ognuna."
 }

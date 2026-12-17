@@ -173,14 +173,26 @@ def measure_candidates(
         slip_ok = (slip_ret is not None) and (slip_ret > 0)
         verdict = "TENERE" if (beats_bh and dd_ok and ops_ok and slip_ok) else "SCARTARE"
         reasons = []
+        ret_s = "non misurato" if ret is None else f"{float(ret):.4f}"
+        dd_s = "non misurato" if dd is None else f"{float(dd):.4f}"
+        slip_s = "non misurato" if slip_ret is None else f"{float(slip_ret):.4f}"
         if not beats_bh:
-            reasons.append(f"non batte buy&hold ({ret} vs {bh_ret:.2f})")
+            if ret is None:
+                reasons.append(f"rendimento non misurato: non batte buy&hold ({bh_ret:.2f})")
+            else:
+                reasons.append(f"non batte buy&hold ({ret_s} vs {bh_ret:.2f})")
         if not dd_ok:
-            reasons.append(f"drawdown {dd} > 50% di {bh_dd:.2f}")
+            if dd is None:
+                reasons.append("calo massimo non misurato")
+            else:
+                reasons.append(f"calo massimo {dd_s} > 50% di {bh_dd:.2f}")
         if not ops_ok:
             reasons.append(f"operazioni {ops} < 100")
         if not slip_ok:
-            reasons.append(f"slippage non positivo ({slip_ret})")
+            if slip_ret is None:
+                reasons.append("slippage non misurato")
+            else:
+                reasons.append(f"slippage non positivo ({slip_s})")
         # if zero trades, add antiloss note
         if ops == 0 and oos_run.get("signals_evaluated", 0) > 0:
             blocked = oos_run.get("blocked_by_rule") or {}

@@ -1,6 +1,6 @@
 # Block 51 - Scanner largo: mercati, motivi, esito storico e punteggio
 
-Generato: 2026-12-17T11:22:41.523719+00:00 (modo: rete).
+Generato: 2026-12-17T12:17:38.203418+00:00 (modo: cache).
 Mercati: 29; ingressi validi: 2; scartati: 1; nessun segnale: 26; non misurato: 0; punteggio misurato per 29 mercati (medio 58.5).
 
 Dati: Coinbase Exchange candele pubbliche 1g per le crypto; Yahoo Finance chart API (pubblica, senza chiave) candele 1g per indici, azioni, ETF e materie prime. Indicatori e regole usano l'ultima candela giornaliera chiusa; prezzo e ora sono l'ultima quotazione disponibile. Nessun segnale e' un consiglio: solo fatti.

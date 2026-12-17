@@ -1223,10 +1223,19 @@ def site_build_cmd(args) -> None:
     from .site_generator import build_site
 
     _declare_source("reports/block31.json e dati web reali della dashboard; pagine in site/")
-    result = build_site(
-        scan_path=Path(args.scan) if getattr(args, "scan", None) else None,
-        out_dir=Path(args.out) if getattr(args, "out", None) else None,
-    )
+    try:
+        result = build_site(
+            scan_path=Path(args.scan) if getattr(args, "scan", None) else None,
+            out_dir=Path(args.out) if getattr(args, "out", None) else None,
+        )
+    except FileNotFoundError:
+        raise
+    except OSError as exc:
+        print(
+            f"site-build: FAIL disco pieno o cartella non scrivibile ({exc.__class__.__name__}: {exc}). "
+            "Libera spazio o scegli un'altra cartella con --out."
+        )
+        raise SystemExit(1) from None
     if getattr(args, "json", False):
         print(_json.dumps(result, ensure_ascii=False, indent=1, default=str))
     else:

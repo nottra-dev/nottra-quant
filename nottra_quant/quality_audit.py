@@ -403,6 +403,24 @@ def _explicit_rows() -> list[dict[str, Any]]:
         "test_block46.py::test_audit_covers_every_cli_command_and_page; tests/test_block47.py::test_audit_and_quality_pages_have_no_votes_below_four_after_block47",
         "site/qualita.html: voti A/B/C/D spiegati in italiano; 'Cosa resta sotto 4 e perché' in chiaro")
 
+    add("Sito pubblico", "Esporta CSV scanner", "scarica i 29 mercati in CSV con data, ora, fonte e motivo",
+        5, 5, 5, 5,
+        "nottra_quant/site_generator.py::render_scanner_csv; colonne generated_at, source, reason",
+        "report mancante o campo vuoto -> cella 'non misurato', nessun numero inventato",
+        "tests/test_block53.py::test_all_pages_have_source_date_and_csv (29 righe, intestazioni con fonte e data)",
+        "site/index.html: link 'Scarica i 29 mercati in CSV' con la spiegazione delle colonne")
+    add("Sito pubblico", "Fonte e data su ogni pagina", "piè di pagina comune con fonte, data e non misurato",
+        5, 5, 5, 5,
+        "nottra_quant/site_generator.py::_site_source_footer; reports/block51.json",
+        "report mancante -> la riga scrive 'non misurato'",
+        "tests/test_block53.py::test_all_pages_have_source_date_and_csv (tutte le 10 pagine)",
+        "site/*.html: riquadro 'Fonte e data' prima del riquadro di sola lettura")
+    add("Dashboard", "Robustezza: API veloce", "legge reports/block52.json invece di ricalcolare",
+        5, 5, 5, 4,
+        "nottra_quant/block52_measure.py::load_cached_report; reports/block52.json",
+        "file mancante o corrotto -> ricalcolo senza crash",
+        "tests/test_block53.py::test_dashboard_robustness_uses_cached_report (nessun ricalcolo)",
+        "dashboard, sezione Robustezza: fonte, data e tabella candidate")
     add("Sottosistemi", "Motore grafico canvas", "coordinate, zoom, mirino, SMA/RSI",
         5, 5, 5, 5,
         "nottra_quant/chart_core.js (solo dati veri, nessuna libreria)",
@@ -474,7 +492,7 @@ def _explicit_rows() -> list[dict[str, Any]]:
         "nottra_quant/doctor.py::port_owner (netstat/tasklist sul PC vero)",
         "porta libera, occupata, processo non identificato",
         "tests/test_block46.py::test_port_owner_names_the_process; test_dashboard_port_message",
-        "messaggio: 'porta 8787 occupata da python.exe (PID 1234)'")
+        "messaggio: 'porta 8795 occupata da python.exe (PID 1234)'")
     return rows
 
 

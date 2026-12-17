@@ -1,6 +1,6 @@
 # Blocco 52 — Robustezza
 
-Generato: 2026-12-17T11:26:20.035158+00:00
+Generato: 2026-12-17T12:15:10.634420+00:00
 
 ## Verdetto
 scartato / non promosso (vedi numeri)
@@ -27,14 +27,14 @@ scartato / non promosso (vedi numeri)
 - IC90: [-61,1391, 76,5377]
 - prob. negativo: 43,3000%
 
-## Candidati strategia (Parte L)
+## Strategie candidate (Block 52)
 
 | Strategia | Verdetto | Ops fuori campione | Rendimento | Calo max | Slippage +0,05%/lato | Buy&hold | Motivo |
 |---|---|---|---|---|---|---|---|
 | Donchian 20/55 con stop ATR | SCARTARE | 46 | -1,6825% | 5,2332% | -4,2658% | -45,3493% | operazioni 46 < 100; slippage non positivo (-4.2658) |
 | Keltner Breakout con filtro ATR e volume | SCARTARE | 68 | -1,8253% | 5,9850% | -3,1184% | -45,3493% | operazioni 68 < 100; slippage non positivo (-3.1184) |
-| Supertrend Flip ATR10 x3 | SCARTARE | 0 | non misurato | non misurato% | non misurato | -45,3493% | non batte buy&hold (None vs -45.35); drawdown None > 50% di 53.25; operazioni 0 < 100; slippage non positivo (None) |
+| Supertrend Flip ATR10 x3 | SCARTARE | 0 | non misurato | non misurato | non misurato | -45,3493% | rendimento non misurato: non batte buy&hold (-45.35); calo massimo non misurato; operazioni 0 < 100; slippage non misurato |
 | Bollinger Breakout con filtro volume/regime | SCARTARE | 77 | -0,4298% | 7,2414% | +0,7686% | -45,3493% | operazioni 77 < 100 |
-| Stochastic RSI Cross nei range | SCARTARE | 0 | non misurato | non misurato% | non misurato | -45,3493% | non batte buy&hold (None vs -45.35); drawdown None > 50% di 53.25; operazioni 0 < 100; slippage non positivo (None); tutte le entrate bloccate dalle regole anti-perdita: cost_filter=63, regime_filter=120 |
+| Stochastic RSI Cross nei range | SCARTARE | 0 | non misurato | non misurato | non misurato | -45,3493% | rendimento non misurato: non batte buy&hold (-45.35); calo massimo non misurato; operazioni 0 < 100; slippage non misurato; tutte le entrate bloccate dalle regole anti-perdita: cost_filter=63, regime_filter=120 |
 
-Fonte: Coinbase Advanced 1h, aggiornato 16/12/2026. Criterio: batte buy&hold, drawdown <= 50% di buy&hold, >=100 ops fuori campione, positivo con slippage +0,05%/lato.
+Fonte: Coinbase Advanced 1h, candele pubbliche reali; fee 0,09% maker / 0,10% taker; generato il 17/12/2026 (2026-12-17T12:15:10.634420+00:00). Criterio: batte buy&hold, drawdown <= 50% di buy&hold, >=100 ops fuori campione, positivo con slippage +0,05%/lato.

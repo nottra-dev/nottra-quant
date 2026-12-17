@@ -2395,8 +2395,9 @@ async function loadRobustness() {
     });
     candHtml += "</tbody></table>";
     host.innerHTML = "<div>misurato: " + esc(body.measured) + "</div>" +
+      "<div class='muted'>Fonte: " + esc(body.source_file || "reports/block52.json") + " · Coinbase Exchange candele 1h reali; fee Coinbase Advanced · generato: " + esc(body.generated_at || "non misurato") + "</div>" +
       "<div>verdetto: " + esc(body.verdict || "non misurato") + "</div>" +
-      "<div>operazioni fuori campione: " + esc((body.out_of_sample || {}).operations || "non misurato") + "</div>" +
+      "<div>operazioni fuori campione: " + esc((body.out_of_sample || {}).operations == null ? "non misurato" : body.out_of_sample.operations) + "</div>" +
       "<div>rendimento fuori campione: " + esc((body.out_of_sample || {}).return_pct == null ? "non misurato" : body.out_of_sample.return_pct) + "</div>" +
       "<h3>Strategie candidate (Block 52)</h3>" +
       "<div class='muted'>fonte: Coinbase Advanced 1h; fee 0,09% maker / 0,10% taker; generato: " + esc(body.generated_at || "non misurato") + "</div>" +
@@ -4166,8 +4167,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 from .scanner import load_scan as _load_scan
                 self._json(200, _load_scan())
             elif path == "/api/robustness":
-                from .block52_measure import build_report as _b52
-                self._json(200, _b52(write=False))
+                from .block52_measure import load_cached_report as _b52_cached
+                self._json(200, _b52_cached())
             elif path == "/api/scanner51":
                 from .scanner51 import ensure_fresh51, load_latest51
                 _auto = (query.get("auto") or ["0"])[0] == "1"

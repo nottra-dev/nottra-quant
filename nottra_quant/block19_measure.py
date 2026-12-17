@@ -341,6 +341,11 @@ def render_register(payload: dict[str, Any]) -> str:
         "| Finestra | Stima | Prova | MA scelto | Tetto scelto | Motivo (italiano semplice) | Risultato prova walk-forward | Prova fissi |",
         "|---|---|---|---|---|---|---|---|",
     ]
+    def val(value: Any, suffix: str = "") -> str:
+        if value is None:
+            return "non misurato"
+        return f"{value}{suffix}"
+
     for fold in payload["folds"]:
         ch = fold["chosen"]
         wf = fold["test_walkforward"]
@@ -349,8 +354,8 @@ def render_register(payload: dict[str, Any]) -> str:
         lines.append(
             f"| {fold['fold']} | {fold['estimation_start']} -> {fold['estimation_end']} | "
             f"{fold['test_start']} -> {fold['test_end']} | {ch['ma_days']} | {cap_txt} | "
-            f"{fold['reason_it']} | rend. {wf.get('total_return_pct')}% Sharpe {wf.get('sharpe')} "
-            f"DD {wf.get('max_drawdown_pct')}% | rend. {fx.get('total_return_pct')}% Sharpe {fx.get('sharpe')} |"
+            f"{fold['reason_it']} | rend. {val(wf.get('total_return_pct'), '%')} Sharpe {val(wf.get('sharpe'))} "
+            f"DD {val(wf.get('max_drawdown_pct'), '%')} | rend. {val(fx.get('total_return_pct'), '%')} Sharpe {val(fx.get('sharpe'))} |"
         )
     lines += ["", "- Nessuna promessa di rendimento: numeri del passato misurato.", ""]
     return "\n".join(lines)

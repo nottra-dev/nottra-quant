@@ -1,6 +1,6 @@
 @echo off
 REM Nottra Quant - avvia la dashboard. Doppio clic su questo file.
-REM Ricrea .venv SENZA trampoline uv se manca/non parte. Poi apre http://127.0.0.1:8787/
+REM Ricrea .venv SENZA trampoline uv se manca/non parte. Poi apre http://127.0.0.1:8795/
 setlocal
 cd /d "%~dp0"
 
@@ -28,9 +28,9 @@ if errorlevel 1 goto ERRORE
 if errorlevel 1 goto ERRORE
 
 echo.
-echo Dashboard in avvio su http://127.0.0.1:8787/
-start "" http://127.0.0.1:8787/
-".venv\Scripts\python.exe" -m nottra_quant.cli dashboard --port 8787
+echo Dashboard in avvio su http://127.0.0.1:8795/
+start "" http://127.0.0.1:8795/
+".venv\Scripts\python.exe" -m nottra_quant.cli dashboard --port 8795
 goto FINE
 
 :ERRORE

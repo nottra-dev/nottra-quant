@@ -1,8 +1,8 @@
 {
   "block": 51,
   "available": true,
-  "generated_at": "2026-12-17T11:22:41.523719+00:00",
-  "data_mode": "rete",
+  "generated_at": "2026-12-17T12:17:38.203418+00:00",
+  "data_mode": "cache",
   "config": {
     "min_candles": 210,
     "target_pct": 2.0,
@@ -11647,5 +11647,5 @@
       "rule_history": null
     }
   ],
-  "elapsed_s": 53.45
+  "elapsed_s": 6.25
 }

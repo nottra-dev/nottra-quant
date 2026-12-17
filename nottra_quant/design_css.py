@@ -18,6 +18,10 @@ h2{margin:0 0 var(--s2);font-size:var(--t4);font-weight:700;color:var(--txt)}
 main{padding:var(--s4) var(--s5) 40px;display:flex;flex-direction:column;gap:var(--s4);min-width:0}
 section{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--s3) var(--s4);min-width:0}
 a{color:var(--accent)}
+header a{display:inline-block;padding:3px 0;min-height:24px}
+th button{min-height:28px;min-width:28px;padding:4px 6px}
+p.muted a,footer a,.legal a{display:inline-block;min-height:24px;padding:3px 0}
+input[type=checkbox],input[type=radio]{width:18px;height:18px}
 .lead{color:var(--txt2);font-size:var(--t2);margin:0 0 var(--s2)}
 .muted{color:var(--muted);font-size:var(--t1)}
 .num,.card .value,td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
@@ -88,8 +92,9 @@ tr.reason-row td{background:var(--inset);color:var(--txt);font-size:var(--t2);li
 @media(max-width:900px){.table-wide table.site-scan{min-width:980px}}
 main table{width:100%;table-layout:fixed}
 main th,main td{overflow-wrap:anywhere;min-width:0}
+main code{overflow-wrap:anywhere;word-break:break-word}
 main td code{overflow-wrap:anywhere;word-break:break-word}
-@media(max-width:640px){.table-wrap{overflow-x:hidden}table.site-scan{font-size:var(--t1);table-layout:fixed}table.site-scan td,table.site-scan th{overflow-wrap:anywhere}table.site-scan td.n{white-space:normal}h1{font-size:var(--t4)}main.site-main{padding:var(--s3)}header{padding:var(--s3) var(--s3) var(--s2)}td,th{padding:4px 4px}}
+@media(max-width:640px){.table-wrap{overflow-x:hidden}.table-wrap.table-wide{overflow-x:auto}table.site-scan{font-size:var(--t1);table-layout:fixed}table.site-scan td,table.site-scan th{overflow-wrap:anywhere}table.site-scan td.n{white-space:normal}h1{font-size:var(--t4)}main.site-main{padding:var(--s3)}header{padding:var(--s3) var(--s3) var(--s2)}td,th{padding:4px 4px}}
 """
 
 SITE_ONLY_CSS += """

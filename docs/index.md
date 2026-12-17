@@ -44,9 +44,24 @@ buy-and-hold on raw return:
 | Aggressive with the circuit breaker | Max loss 19.22% instead of 32.71% over the same worst stretch — measured, not promised |
 | Strategy lab walk-forward (`reports/strategy-lab.md`) | Buy & hold +5.99%; every tested strategy trails it after costs |
 
-Test suite and coverage at the last local `ci` run: 314 passed, 2 skipped,
-coverage 80.55% (gate 80%). GitHub CI runs the same checks; see the badge
+Test suite and coverage at the last local `ci` run: 740 passed, 3 skipped,
+coverage 82.04% (gate 80%). GitHub CI runs the same checks; see the badge
 in the repository README.
+
+## Block 53: final review
+
+The final review checked the whole project with proof next to every number:
+full `ci`, bug hunt across Python modules, CLI, local dashboard (port 8795)
+and the 10 public pages, real screenshots at 390/768/1440 px, data and source
+on every page and report, then rebuild and republish on Vercel. Fixes:
+placeholder `None`/`non misurato%` in reports, hardcoded dates, dashboard
+Robustezza API from 32.6 s to 0.011 s (reads `reports/block52.json`), plain
+message on full disk during `site-build`, one dashboard port (8795; 8787 on
+this PC belongs to another app), mobile overflow on `/risultati` and on the
+Robustezza table, larger tap targets on table sort buttons, shared source
+and date footer on all pages, and `non misurato` instead of `n/d`. New open
+data: `site/scanner51.csv` (29 markets, source and time per row). Details:
+[Roadmap](roadmap.md) and `reports/block53.md`. No return is promised.
 
 ## Start in three lines
 
@@ -62,9 +77,9 @@ git clone https://github.com/nottra-dev/nottra-quant.git; cd nottra-quant
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
-Then open <http://127.0.0.1:8787/>. Docs: [Architecture](architecture.md),
+Then open <http://127.0.0.1:8795/>. Docs: [Architecture](architecture.md),
 [Decision score](decision-score.md), [Risks](risks.md),
-[What is not measured](not-measured.md). Code and full history:
+[What is not measured](not-measured.md), [Roadmap](roadmap.md). Code and full history:
 <https://github.com/nottra-dev/nottra-quant>.
 
 

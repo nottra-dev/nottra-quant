@@ -65,7 +65,7 @@ ASSET_NAMES: dict[str, str] = {
 
 def _fmt_pct(value: Any) -> str:
     if value is None:
-        return "n/d"
+        return "non misurato"
     number = float(value)
     sign = "+" if number > 0 else ""
     return f"{sign}{number:.1f}%".replace(".", ",")
@@ -73,26 +73,32 @@ def _fmt_pct(value: Any) -> str:
 
 def _fmt_num(value: Any, digits: int = 2) -> str:
     if value is None:
-        return "n/d"
+        return "non misurato"
     return f"{float(value):,.{digits}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _opt_pct(value: Any, digits: int = 2) -> str:
+    if value is None:
+        return "non misurato"
+    return _fmt_num(value, digits) + "%"
 
 
 def _fmt_score(value: Any) -> str:
     if value is None:
-        return "n/d"
+        return "non misurato"
     return f"{float(value):.4f}".replace(".", ",")
 
 
 def _fmt_price(value: Any) -> str:
     if value is None:
-        return "n/d"
+        return "non misurato"
     return _fmt_num(value, 2)
 
 
 def _data_day(row: dict[str, Any]) -> str:
     raw = str(row.get("data_at") or "")
     date_part = raw.split(" ")[0].split("T")[0]
-    return date_part or "n/d"
+    return date_part or "non misurato"
 
 
 def _is_stale_payload(payload: dict[str, Any] | None, now: datetime) -> bool:
@@ -226,7 +232,7 @@ def _rows_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "vol": None,
                 "relvol": None,
                 "data_at": "",
-                "data_day": "n/d",
+                "data_day": "non misurato",
                 "source": _source_of(payload, asset),
                 "age_minutes": None,
                 "volume_measured": False,
@@ -254,7 +260,7 @@ def _rows_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "vol": None,
                 "relvol": None,
                 "data_at": "",
-                "data_day": "n/d",
+                "data_day": "non misurato",
                 "source": _source_of(payload, asset),
                 "age_minutes": None,
                 "volume_measured": False,
@@ -281,7 +287,7 @@ def _rows_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
                 "vol": None,
                 "relvol": None,
                 "data_at": "",
-                "data_day": "n/d",
+                "data_day": "non misurato",
                 "source": _source_of(payload, asset),
                 "age_minutes": None,
                 "volume_measured": False,
@@ -388,6 +394,18 @@ WEB_RULE_HTML = (
 )
 
 
+def _site_source_footer() -> str:
+    report = _block51_report()
+    generated = str((report or {}).get("generated_at") or "non misurato")
+    return (
+        '<footer class="legal" id="fonte-dati"><p><strong>Fonte e data:</strong> '
+        f'dati scanner del {html.escape(generated)} (reports/block51.json, reports/block52.json); '
+        'fonti: Coinbase Exchange candele pubbliche 1g, Yahoo Finance chart API candele 1g, '
+        'report locali in reports/. Dove un dato manca è scritto «non misurato». '
+        'Prove in <a href="qualita.html">/qualita</a> e <a href="trasparenza.html">/trasparenza</a>.</p></footer>'
+    )
+
+
 def _page(title: str, body: str) -> str:
     return (
         "<!doctype html>\n"
@@ -408,7 +426,7 @@ def _page(title: str, body: str) -> str:
         '<a href="confronto.html">Confronto</a>'
         '<a href="robustezza.html">Robustezza</a>'
         "</nav></header>\n"
-        f"{body}\n{WEB_RULE_HTML}\n{_legal_block()}\n</main>\n</body>\n</html>\n"
+        f"{body}\n{_site_source_footer()}\n{WEB_RULE_HTML}\n{_legal_block()}\n</main>\n</body>\n</html>\n"
     )
 
 
@@ -430,6 +448,12 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
         "Il punteggio ordina i fatti: non prevede il futuro.</p>"
     )
     body += render_block51_section(now=stamp)
+    report = _block51_report()
+    if report and report.get("rows"):
+        body += (
+            f'<p class="muted"><a href="scanner51.csv" download>Scarica i {len(report["rows"])} mercati in CSV</a> '
+            "(prezzo, ora, variazione, segnale, regola, punteggio, esito, fonte: stessi dati della tabella).</p>"
+        )
     body += _transparency_section()
     return _page("Scanner", body)
 
@@ -443,6 +467,42 @@ def _block51_report() -> dict[str, Any] | None:
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) and data.get("available") else None
+
+
+def render_scanner_csv() -> str:
+    """Open data export of the scanner table: same rows as the page, with time and source."""
+    import csv
+    import io
+
+    report = _block51_report()
+    headers = [
+        "generated_at", "asset", "name", "kind", "price", "currency", "price_at",
+        "change_pct", "signal", "rule", "rule_label", "entry_status", "blocked_rule_label",
+        "score", "source", "reason",
+    ]
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(headers)
+    if not report:
+        writer.writerow(["non misurato"] + ["non misurato"] * (len(headers) - 1))
+        return out.getvalue()
+    generated = str(report.get("generated_at") or "non misurato")
+
+    def cell(value: Any) -> str:
+        if value is None or value == "":
+            return "non misurato"
+        return str(value)
+
+    for row in report.get("rows") or []:
+        writer.writerow([
+            generated, cell(row.get("asset")), cell(row.get("name")), cell(row.get("kind")),
+            cell(row.get("price")), cell(row.get("currency")), cell(row.get("price_at")),
+            cell(row.get("change_pct")), cell(row.get("signal")), cell(row.get("rule")),
+            cell(row.get("rule_label")), cell(row.get("entry_status")),
+            cell(row.get("blocked_rule_label")), cell(row.get("score")), cell(row.get("source")),
+            cell(row.get("reason")),
+        ])
+    return out.getvalue()
 
 
 def _b51_num(value: Any, digits: int = 2, signed: bool = False) -> str:
@@ -701,7 +761,7 @@ def render_limiti() -> str:
 <li>Non sa prevedere il futuro.</li>
 <li>Non sa dare consigli di investimento.</li>
 <li>Non esegue ordini. Non compra e non vende.</li>
-<li>Non usa prezzi in tempo reale. Usa dati giornalieri storici.</li>
+<li>Non usa prezzi tick per tick: il prezzo mostrato è l'ultima quotazione disponibile con data e ora; i segnali usano candele giornaliere chiuse.</li>
 <li>Non conosce le tue tasse, i tuoi costi, i tuoi obiettivi.</li>
 <li>Il punteggio descrive il passato. Può sbagliare spesso.</li>
 <li>Se un dato manca, la pagina lo dice. Non inventa numeri.</li>
@@ -866,7 +926,7 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
         per_day = ", ".join(
             f"{html.escape(str(k))}: {html.escape(str(v))}"
             for k, v in (diag.get("per_day") or {}).items()
-        ) or "n/d"
+        ) or "non misurato"
         body.append(
             '<section><h2>Perché agente perdeva (diagnosi, fase 1)</h2>'
             f'<p class="lead">{html.escape(str(diag.get("label") or ""))}</p>'
@@ -914,9 +974,9 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
     if scaling.get("available"):
         def _fmt_cell(rowd: dict[str, Any] | None, key: str) -> str:
             if not rowd:
-                return "n/d"
+                return "non misurato"
             v = rowd.get(key)
-            return "n/d" if v is None else str(v)
+            return "non misurato" if v is None else str(v)
 
         rows39 = []
         for sym, ent in (scaling.get("per_symbol") or {}).items():
@@ -979,9 +1039,9 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
     if wf40.get("available"):
         def _c40(rowd: dict[str, Any] | None, key: str) -> str:
             if not rowd:
-                return "n/d"
+                return "non misurato"
             v = rowd.get(key)
-            return "n/d" if v is None else str(v)
+            return "non misurato" if v is None else str(v)
 
         rows40 = []
         for sym40, ent40 in (wf40.get("per_symbol") or {}).items():
@@ -1086,9 +1146,9 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
     if pf41.get("available"):
         def _c41(rowd: dict[str, Any] | None, key: str) -> str:
             if not rowd:
-                return "n/d"
+                return "non misurato"
             v = rowd.get(key)
-            return "n/d" if v is None else str(v)
+            return "non misurato" if v is None else str(v)
 
         summ41 = pf41.get("portfolio") or {}
         rules41 = pf41.get("rules") or {}
@@ -1106,11 +1166,11 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
             )
             corr_rows41.append(f"<tr><td><strong>{html.escape(str(a41))}</strong></td>{cells41}</tr>")
         rej41 = pf41.get("rejected_counts") or {}
-        rej41_text = ", ".join(f"{html.escape(str(k))}: {html.escape(str(v))}" for k, v in rej41.items()) or "n/d"
+        rej41_text = ", ".join(f"{html.escape(str(k))}: {html.escape(str(v))}" for k, v in rej41.items()) or "non misurato"
         by_sym41 = " · ".join(
             f"{html.escape(str(s))}: {html.escape(str(acc41.get(s)))} opr."
             for s in syms41
-        ) or "n/d"
+        ) or "non misurato"
         body.append(
             "<section><h2>Il portafoglio dei cinque (Blocco 41): certificato paper, non un consiglio</h2>"
             "<p class=\"lead\">BTC/USD, XAU/USD, QQQ, EUR/USD e GLD insieme, con le regole che "
@@ -1779,21 +1839,18 @@ Per questo il portafoglio dichiara prima la regola: correlazione sopra 0,6
 quando un canale mostra quattro BUY nello stesso momento e li chiama
 «quattro opportunità».</p>
 
-<p class="muted">Tutti i numeri qui sopra vengono dai report del Blocco 40 e del
-Blocco 41, misurati in paper trading su dati storici. I rendimenti passati
-non promettono il futuro. Se un numero non è misurato, scriviamo «non
-misurato».</p>
+<p class="muted">Fonte: reports/block40_walkforward.json e reports/block41_portfolio.json, misurati in paper trading su dati storici; dati web del {html.escape(str((web or {}).get('generated_at') or 'non misurato'))}. I rendimenti passati non promettono il futuro. Se un numero non è misurato, scriviamo «non misurato».</p>
 """
     return _page("Perché non promettiamo l'85%", body)
 
 
 def _pct(value: Any) -> str:
-    return "n/d" if value is None else f"{float(value):.2f}%".replace(".", ",")
+    return "non misurato" if value is None else f"{float(value):.2f}%".replace(".", ",")
 
 
 def _num(value: Any) -> str:
     if value is None:
-        return "n/d"
+        return "non misurato"
     return f"{float(value):.4f}".replace(".", ",")
 
 
@@ -1865,6 +1922,13 @@ def render_confronto() -> str:
 <p>Grafico dei prezzi intraday, rapporto rischio/profitto esplicito, stop price e prezzo target per singolo segnale. Se servono, vanno aggiunti in un blocco futuro. Non li abbiamo oggi.</p>
 <p class="muted">Riferimenti: <a href="come-funziona.html">Come funziona</a>, <a href="limiti.html">Limiti</a>, <a href="qualita.html">Qualita'</a>.</p>
 """
+    report = _block51_report()
+    generated = str((report or {}).get("generated_at") or "non misurato")
+    body += (
+        f'<p class="muted">Fonte: test del repository e pagina <a href="qualita.html">/qualita</a>; '
+        f"ultimo controllo dei dati: {html.escape(generated)} (reports/block51.json). "
+        "Le funzioni non presenti sono dichiarate come mancanti.</p>"
+    )
     return _page("Confronto", body)
 
 
@@ -1896,11 +1960,11 @@ def render_robustezza() -> str:
     bs = report.get("bootstrap") or {}
     cand = report.get("candidate_strategies") or {}
     folds_html = "".join(
-        f"<tr><td>{f.get('fold')}</td><td>{f.get('operations')}</td><td>{pct(f.get('return_pct'), 4, True)}</td><td>{_fmt_num(f.get('max_drawdown_pct'), 2) if f.get('max_drawdown_pct') is not None else 'non misurato'}%</td></tr>"
+        f"<tr><td>{f.get('fold')}</td><td>{f.get('operations') if f.get('operations') is not None else 'non misurato'}</td><td>{pct(f.get('return_pct'), 4, True)}</td><td>{_opt_pct(f.get('max_drawdown_pct'), 2)}</td></tr>"
         for f in folds
     )
     scen_html = "".join(
-        f"<tr><td>{html.escape(k)}</td><td>{v.get('operations')}</td><td>{pct(v.get('return_pct'), 4, True)}</td><td>{_fmt_num(v.get('max_drawdown_pct'), 2) if v.get('max_drawdown_pct') is not None else 'non misurato'}%</td></tr>"
+        f"<tr><td>{html.escape(k)}</td><td>{v.get('operations') if v.get('operations') is not None else 'non misurato'}</td><td>{pct(v.get('return_pct'), 4, True)}</td><td>{_opt_pct(v.get('max_drawdown_pct'), 2)}</td></tr>"
         for k, v in scenarios.items()
     )
     cand_rows = ""
@@ -1911,21 +1975,22 @@ def render_robustezza() -> str:
         cand_rows += (
             f"<tr><td>{html.escape(str(v.get('name', k)))}</td>"
             f"<td><strong>{html.escape(str(v.get('verdict')))}</strong></td>"
-            f"<td>{v.get('operations')}</td>"
+            f"<td>{v.get('operations') if v.get('operations') is not None else 'non misurato'}</td>"
             f"<td>{pct(v.get('return_pct'), 4, True)}</td>"
-            f"<td>{_fmt_num(v.get('max_drawdown_pct'), 2) if v.get('max_drawdown_pct') is not None else 'non misurato'}%</td>"
+            f"<td>{_opt_pct(v.get('max_drawdown_pct'), 2)}</td>"
             f"<td>{pct(v.get('slippage_return_pct'), 4, True)}</td>"
             f"<td>{pct(v.get('buyhold_return_pct'), 4, True)}</td>"
             f"<td>{html.escape(str(v.get('reason')))}</td></tr>"
         )
     cand_html = cand_rows
+    oos_ops = oos.get('operations')
     body = (
         "<h1>Robustezza (Block 52)</h1>"
         f"<p>Generato: {html.escape(str(report.get('generated_at')))}</p>"
         f"<p>Verdetto: <strong>{html.escape(str(report.get('verdetto') or report.get('verdict')))}</strong></p>"
         f"<p>Fonte: Coinbase Exchange, candele pubbliche 1h reali; fee Coinbase Advanced (0,09% maker / 0,10% taker). Generato: {html.escape(str(report.get('generated_at')))}. Tutti i numeri qui sotto hanno questa provenienza.</p>"
         "<h2>Fuori campione</h2>"
-        f"<p>operazioni: {oos.get('operations', 'non misurato')} · rendimento: {pct(oos.get('return_pct'), 4, True)} · calo massimo: {pct(oos.get('max_drawdown_pct'), 2)}</p>"
+        f"<p>operazioni: {'non misurato' if oos_ops is None else oos_ops} · rendimento: {pct(oos.get('return_pct'), 4, True)} · calo massimo: {pct(oos.get('max_drawdown_pct'), 2)}</p>"
         "<h2>Walk-forward (6 pieghe)</h2>"
         f"<div class='table-wrap'><table><thead><tr><th>Piega</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody>{folds_html}</tbody></table></div>"
         "<h2>Costi e slippage</h2>"
@@ -1966,6 +2031,7 @@ def build_site(
         "qualita.html": render_qualita(),
         "confronto.html": render_confronto(),
         "robustezza.html": render_robustezza(),
+        "scanner51.csv": render_scanner_csv(),
     }
     bundle_text = json.dumps(web, ensure_ascii=False, indent=1, default=str)
     pages["web-data.json"] = bundle_text
