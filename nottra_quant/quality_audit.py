@@ -433,11 +433,11 @@ def _explicit_rows() -> list[dict[str, Any]]:
         "nessun giro precedente -> la pagina scrive 'nessun giro precedente completo nel repo' e non inventa differenze",
         "tests/test_block54.py::test_build_diff_detects_real_changes; test_index_and_dashboard_show_diff_or_clear_no_previous",
         "site/index.html sezione 'Variazione rispetto al giro precedente'; dashboard, stesso riquadro")
-    add("Sito pubblico", "Pagine in inglese", "7 pagine principali in inglese con selettore lingua",
+    add("Sito pubblico", "Pagine in inglese", "tutte le 11 pagine in inglese con selettore lingua e stessi numeri",
         5, 5, 5, 5,
         "nottra_quant/site_en.py::render_en_pages; stessi numeri e stesse fonti delle pagine italiane",
         "dato mancante -> 'not measured'; report mancante -> 'not measured' o 'DATA NOT UPDATED', nessun numero inventato",
-        "tests/test_block54.py::test_english_pages_exist_have_switch_and_same_numbers",
+        "tests/test_block54.py::test_english_pages_exist_have_switch_and_same_numbers; tests/test_block55.py::test_remaining_english_pages_same_numbers_and_links",
         "site/en/*.html; link 'English' nella barra di navigazione delle 7 pagine italiane")
     add("Dashboard", "Robustezza: API veloce", "legge reports/block52.json invece di ricalcolare",
         5, 5, 5, 4,

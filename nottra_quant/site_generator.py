@@ -403,7 +403,8 @@ def _site_source_footer() -> str:
         f'dati scanner del {html.escape(generated)} (reports/block51.json, reports/block52.json); '
         'fonti: Coinbase Exchange candele pubbliche 1g, Yahoo Finance chart API candele 1g, '
         'report locali in reports/. Dove un dato manca è scritto «non misurato». '
-        'Prove in <a href="qualita.html">/qualita</a> e <a href="trasparenza.html">/trasparenza</a>.</p></footer>'
+        'Prove in <a href="qualita.html">/qualita</a> e <a href="trasparenza.html">/trasparenza</a>. '
+        'Pagine in inglese: <a href="en/index.html" hreflang="en">English</a>.</p></footer>'
     )
 
 
@@ -436,6 +437,27 @@ def _page(title: str, body: str, *, en: str | None = None) -> str:
     )
 
 
+ENGLISH_PAGE_LINKS: tuple[tuple[str, str], ...] = (
+    ("index", "Scanner"), ("grafico", "Chart"), ("risultati", "Results"),
+    ("perche", "Why not 85%"), ("trasparenza", "Transparency"),
+    ("come-funziona", "How it works"), ("limiti", "Limits"), ("qualita", "Quality"),
+    ("confronto", "Compare"), ("robustezza", "Robustness"), ("verifiche", "Checks"),
+)
+
+
+def _english_links_section() -> str:
+    links = " · ".join(
+        f'<a href="en/{name}.html" hreflang="en" lang="en">{label}</a>'
+        for name, label in ENGLISH_PAGE_LINKS
+    )
+    return (
+        '<section id="english"><h2>Read in English</h2>'
+        '<p class="lead">Tutte le pagine del sito sono disponibili anche in inglese, con gli stessi numeri: '
+        f"{links}.</p>"
+        '<p class="muted">Ogni pagina ha il selettore Italiano / English nella barra di navigazione.</p></section>'
+    )
+
+
 def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None) -> str:
     stamp = now or datetime.now(UTC)
     if payload is None or _is_stale_payload(payload, stamp):
@@ -463,6 +485,7 @@ def render_index(payload: dict[str, Any] | None, *, now: datetime | None = None)
             'fonte e «non misurato» dove manca un dato. '
             '<a href="risultati.json" download>Scarica JSON compatto (risultati)</a>.</p>'
         )
+    body += _english_links_section()
     body += _transparency_section()
     return _page("Scanner", body, en="index")
 
@@ -1019,7 +1042,7 @@ def render_grafico(web: dict[str, Any] | None, *, now: datetime | None = None) -
         f"<script>{CHART_CORE_JS}</script>"
         f"<script>{CHART_WEB_SCRIPT}</script>"
     )
-    return _page("Grafico", body)
+    return _page("Grafico", body, en="grafico")
 
 
 
@@ -1907,7 +1930,7 @@ def render_qualita() -> str:
         + '<p class="muted">La stessa tabella è nel repository: <code>reports/audit-block46.md</code>. '
         "La generano <code>nottra_quant/quality_audit.py</code> e i test del Blocco 46.</p>"
     )
-    return _page("Qualità", body)
+    return _page("Qualità", body, en="qualita")
 
 
 CRITERIA_KEYS = ("A", "B", "C", "D")
@@ -2087,7 +2110,7 @@ def render_confronto() -> str:
         f"ultimo controllo dei dati: {html.escape(generated)} (reports/block51.json). "
         "Le funzioni non presenti sono dichiarate come mancanti.</p>"
     )
-    return _page("Confronto", body)
+    return _page("Confronto", body, en="confronto")
 
 
 def render_robustezza() -> str:
@@ -2253,7 +2276,7 @@ def render_verifiche() -> str:
         '<p class="muted">File letti: <code>reports/last_ci.json</code>, '
         "<code>reports/site_checks.json</code>, <code>reports/audit-block46.md</code>.</p></section>"
     )
-    return _page("Verifiche", "".join(body))
+    return _page("Verifiche", "".join(body), en="verifiche")
 
 
 def build_site(

@@ -2,13 +2,27 @@
 
 Regola: ogni voce dice se è **fatta e misurata**, **proposta da misurare** o
 **scartata**. Nessuna promessa di rendimento. I numeri vengono dai file in
-`reports/` e dai test in `tests/`. Data ultimo aggiornamento: 2026-12-17.
+`reports/` e dai test in `tests/`. Data ultimo aggiornamento: 2026-12-19.
 
 Regola fissa del Blocco 54: **nessuna proposta di previsione o promessa di
 rendimento** è ammessa in questo progetto. Se una proposta chiede di prevedere
 il futuro o di promettere un rendimento, viene **scartata** e scritta tra le
 voci scartate. I test misurati non sostengono previsioni né rendimenti
 promessi (Blocchi 40, 41, 52: tutte SCARTARE o non promosse).
+
+## Fatto e misurato (Blocco 55)
+
+| Voce | Prova | Numero |
+| --- | --- | --- |
+| Quattro pagine EN (Grafico, Qualità, Confronto, Verifiche) | `site/en/grafico.html`, `site/en/qualita.html`, `site/en/confronto.html`, `site/en/verifici.html`, test `test_block55.py` | 11 pagine EN totali (4 nuove); stesso formato numerico; `not measured` per dati mancanti |
+| Testo dinamico del grafico EN (enText) | `nottra_quant/site_en.py::_chart_js_en`, test `test_block55.py`, `check_en_meta.mjs` | nessuna stringa italiana residua nei meta/legenda del grafico EN |
+| Screenshot 12 PNG | `docs/block55/`, script `shots55.mjs` | grafico/qualità/confronto/verifici × 390/768/1440; 0 overflow, 0 errori JS |
+| CI verde | `nottra-quant ci` | 770 passati, 3 saltati, 0 falliti, coverage 82,07% (soglia 80%) |
+| scan51 | `reports/block51.json` | 29 mercati, 5 ingressi validi, 5 scartati, 19 senza segnale, 0 non misurati, punteggio medio 62,7 |
+| block52 | `reports/block52.md` | scartato / non promosso |
+| audit | `reports/data_integrity.json` | ok, 13 file, 0 buchi |
+| site-build | comando `site-build` | 26 file, circa 7.316.000 byte |
+| Deploy e verifiche live | https://site-jade-eight-50.vercel.app, `nottra_quant.verifiche` | 25/25; 25 URL curl 200 |
 
 ## Fatto e misurato (Blocco 54)
 

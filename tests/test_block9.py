@@ -112,11 +112,18 @@ def test_stats_shape_on_empty() -> None:
     assert out["points"] == 0
 
 
-def test_multiasset_cmd_prints(capsys) -> None:
+def test_multiasset_cmd_prints(capsys, monkeypatch) -> None:
     import argparse
 
     from nottra_quant.cli import multiasset_cmd
 
+    stub = {"full": {
+        "multi_trend_all": {"total_return_pct": 1.0, "max_drawdown_pct": 0.5, "sharpe": 1.0, "changes": 2},
+        "equal_weight_all": {"total_return_pct": 1.0, "max_drawdown_pct": 0.5, "sharpe": 1.0, "changes": 2},
+        "multi_trend_crypto": {"total_return_pct": 1.0, "max_drawdown_pct": 0.5, "sharpe": 1.0, "changes": 2},
+        "btc_buy_hold": {"total_return_pct": 2.0, "max_drawdown_pct": 0.5, "sharpe": 1.0, "changes": 2},
+    }, "window": {"start": "s", "end": "e"}}
+    monkeypatch.setattr("nottra_quant.multiasset.write_multiasset", lambda: stub)
     multiasset_cmd(argparse.Namespace())
     out = capsys.readouterr().out
     assert "multi_trend_all" in out

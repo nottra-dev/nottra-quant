@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-17T13:02:35.343828+00:00",
+  "generated_at": "2026-12-19T12:59:52.513722+00:00",
   "base_url": "https://site-jade-eight-50.vercel.app",
   "command": "python -m nottra_quant.verifiche --base https://site-jade-eight-50.vercel.app",
   "rule": "dove un controllo manca è scritto non misurato",
-  "total": 21,
-  "ok": 21,
+  "total": 25,
+  "ok": 25,
   "failed": 0,
   "checks": [
     {
@@ -12,8 +12,8 @@
       "url": "https://site-jade-eight-50.vercel.app/",
       "status": 200,
       "ok": true,
-      "bytes": 41066,
-      "elapsed_ms": 731.9,
+      "bytes": 43116,
+      "elapsed_ms": 910.2,
       "error": ""
     },
     {
@@ -21,8 +21,8 @@
       "url": "https://site-jade-eight-50.vercel.app/grafico",
       "status": 200,
       "ok": true,
-      "bytes": 57687,
-      "elapsed_ms": 540.4,
+      "bytes": 57838,
+      "elapsed_ms": 585.9,
       "error": ""
     },
     {
@@ -30,8 +30,8 @@
       "url": "https://site-jade-eight-50.vercel.app/risultati",
       "status": 200,
       "ok": true,
-      "bytes": 66813,
-      "elapsed_ms": 574.5,
+      "bytes": 66883,
+      "elapsed_ms": 553.8,
       "error": ""
     },
     {
@@ -39,8 +39,8 @@
       "url": "https://site-jade-eight-50.vercel.app/perche",
       "status": 200,
       "ok": true,
-      "bytes": 15370,
-      "elapsed_ms": 444.1,
+      "bytes": 15440,
+      "elapsed_ms": 489.3,
       "error": ""
     },
     {
@@ -48,8 +48,8 @@
       "url": "https://site-jade-eight-50.vercel.app/trasparenza",
       "status": 200,
       "ok": true,
-      "bytes": 13347,
-      "elapsed_ms": 459.8,
+      "bytes": 13416,
+      "elapsed_ms": 496.0,
       "error": ""
     },
     {
@@ -57,8 +57,8 @@
       "url": "https://site-jade-eight-50.vercel.app/come-funziona",
       "status": 200,
       "ok": true,
-      "bytes": 14650,
-      "elapsed_ms": 365.9,
+      "bytes": 14720,
+      "elapsed_ms": 656.4,
       "error": ""
     },
     {
@@ -66,8 +66,8 @@
       "url": "https://site-jade-eight-50.vercel.app/limiti",
       "status": 200,
       "ok": true,
-      "bytes": 16048,
-      "elapsed_ms": 357.7,
+      "bytes": 16118,
+      "elapsed_ms": 367.1,
       "error": ""
     },
     {
@@ -75,8 +75,8 @@
       "url": "https://site-jade-eight-50.vercel.app/qualita",
       "status": 200,
       "ok": true,
-      "bytes": 107651,
-      "elapsed_ms": 459.0,
+      "bytes": 107893,
+      "elapsed_ms": 480.8,
       "error": ""
     },
     {
@@ -84,8 +84,8 @@
       "url": "https://site-jade-eight-50.vercel.app/confronto",
       "status": 200,
       "ok": true,
-      "bytes": 14206,
-      "elapsed_ms": 377.8,
+      "bytes": 14359,
+      "elapsed_ms": 371.3,
       "error": ""
     },
     {
@@ -93,8 +93,8 @@
       "url": "https://site-jade-eight-50.vercel.app/robustezza",
       "status": 200,
       "ok": true,
-      "bytes": 16722,
-      "elapsed_ms": 354.7,
+      "bytes": 16791,
+      "elapsed_ms": 380.9,
       "error": ""
     },
     {
@@ -102,8 +102,8 @@
       "url": "https://site-jade-eight-50.vercel.app/verifiche",
       "status": 200,
       "ok": true,
-      "bytes": 12585,
-      "elapsed_ms": 365.4,
+      "bytes": 17983,
+      "elapsed_ms": 398.1,
       "error": ""
     },
     {
@@ -111,8 +111,17 @@
       "url": "https://site-jade-eight-50.vercel.app/en/",
       "status": 200,
       "ok": true,
-      "bytes": 34869,
-      "elapsed_ms": 374.4,
+      "bytes": 35930,
+      "elapsed_ms": 369.7,
+      "error": ""
+    },
+    {
+      "path": "/en/grafico",
+      "url": "https://site-jade-eight-50.vercel.app/en/grafico",
+      "status": 200,
+      "ok": true,
+      "bytes": 59826,
+      "elapsed_ms": 453.6,
       "error": ""
     },
     {
@@ -120,8 +129,8 @@
       "url": "https://site-jade-eight-50.vercel.app/en/risultati",
       "status": 200,
       "ok": true,
-      "bytes": 13547,
-      "elapsed_ms": 385.3,
+      "bytes": 13443,
+      "elapsed_ms": 371.3,
       "error": ""
     },
     {
@@ -129,8 +138,8 @@
       "url": "https://site-jade-eight-50.vercel.app/en/perche",
       "status": 200,
       "ok": true,
-      "bytes": 14785,
-      "elapsed_ms": 365.8,
+      "bytes": 14681,
+      "elapsed_ms": 384.5,
       "error": ""
     },
     {
@@ -138,8 +147,8 @@
       "url": "https://site-jade-eight-50.vercel.app/en/trasparenza",
       "status": 200,
       "ok": true,
-      "bytes": 13011,
-      "elapsed_ms": 354.2,
+      "bytes": 12906,
+      "elapsed_ms": 365.3,
       "error": ""
     },
     {
@@ -147,8 +156,8 @@
       "url": "https://site-jade-eight-50.vercel.app/en/come-funziona",
       "status": 200,
       "ok": true,
-      "bytes": 14383,
-      "elapsed_ms": 343.5,
+      "bytes": 14279,
+      "elapsed_ms": 396.8,
       "error": ""
     },
     {
@@ -156,8 +165,26 @@
       "url": "https://site-jade-eight-50.vercel.app/en/limiti",
       "status": 200,
       "ok": true,
-      "bytes": 15694,
-      "elapsed_ms": 343.4,
+      "bytes": 15525,
+      "elapsed_ms": 425.3,
+      "error": ""
+    },
+    {
+      "path": "/en/qualita",
+      "url": "https://site-jade-eight-50.vercel.app/en/qualita",
+      "status": 200,
+      "ok": true,
+      "bytes": 12388,
+      "elapsed_ms": 371.9,
+      "error": ""
+    },
+    {
+      "path": "/en/confronto",
+      "url": "https://site-jade-eight-50.vercel.app/en/confronto",
+      "status": 200,
+      "ok": true,
+      "bytes": 13805,
+      "elapsed_ms": 372.8,
       "error": ""
     },
     {
@@ -165,8 +192,17 @@
       "url": "https://site-jade-eight-50.vercel.app/en/robustezza",
       "status": 200,
       "ok": true,
-      "bytes": 14112,
-      "elapsed_ms": 415.6,
+      "bytes": 14008,
+      "elapsed_ms": 350.4,
+      "error": ""
+    },
+    {
+      "path": "/en/verifiche",
+      "url": "https://site-jade-eight-50.vercel.app/en/verifiche",
+      "status": 200,
+      "ok": true,
+      "bytes": 17506,
+      "elapsed_ms": 403.0,
       "error": ""
     },
     {
@@ -174,8 +210,8 @@
       "url": "https://site-jade-eight-50.vercel.app/scanner51.csv",
       "status": 200,
       "ok": true,
-      "bytes": 11572,
-      "elapsed_ms": 351.3,
+      "bytes": 11647,
+      "elapsed_ms": 401.5,
       "error": ""
     },
     {
@@ -183,8 +219,8 @@
       "url": "https://site-jade-eight-50.vercel.app/scanner51.json",
       "status": 200,
       "ok": true,
-      "bytes": 16895,
-      "elapsed_ms": 359.7,
+      "bytes": 16970,
+      "elapsed_ms": 873.5,
       "error": ""
     },
     {
@@ -193,7 +229,7 @@
       "status": 200,
       "ok": true,
       "bytes": 496,
-      "elapsed_ms": 340.0,
+      "elapsed_ms": 444.4,
       "error": ""
     }
   ]

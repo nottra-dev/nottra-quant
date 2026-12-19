@@ -44,8 +44,8 @@ buy-and-hold on raw return:
 | Aggressive with the circuit breaker | Max loss 19.22% instead of 32.71% over the same worst stretch — measured, not promised |
 | Strategy lab walk-forward (`reports/strategy-lab.md`) | Buy & hold +5.99%; every tested strategy trails it after costs |
 
-Test suite and coverage at the last local `ci` run: 761 passed, 3 skipped,
-0 failed, coverage 82.30% (gate 80%). GitHub CI runs the same checks; see the
+Test suite and coverage at the last local `ci` run: 770 passed, 3 skipped,
+0 failed, coverage 82.07% (gate 80%). GitHub CI runs the same checks; see the
 badge in the repository README.
 
 ## Block 53: final review
@@ -81,7 +81,7 @@ data: `site/scanner51.csv` (29 markets, source and time per row). Details:
   English switch and the same numbers as the Italian pages.
 - **No forecasts, no promised returns**: roadmap rule added; proposals that
   ask for forecasts or promised returns are discarded and written as such.
-- CI: ruff clean, 761 passed, 3 skipped, 0 failed, coverage 82.30%.
+- CI: ruff clean, 770 passed, 3 skipped, 0 failed, coverage 82.07%.
   Screenshots: `docs/block54/` (57 PNG). Details: `reports/block54.md`.
 
 ## Start in three lines

@@ -11,6 +11,7 @@ import html
 import json
 import re
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from . import scanner_diff
@@ -18,7 +19,8 @@ from . import site_generator as sg
 
 ROOT = sg.ROOT
 EN_PAGES: tuple[str, ...] = (
-    "index", "come-funziona", "risultati", "trasparenza", "limiti", "robustezza", "perche",
+    "index", "grafico", "risultati", "perche", "trasparenza", "come-funziona",
+    "limiti", "qualita", "confronto", "robustezza", "verifiche",
 )
 
 EN_LEGAL = (
@@ -222,16 +224,16 @@ def _en_header() -> str:
         '<header><h1>nottra-quant — public scanner</h1><a href="#contenuto">Skip to content</a>'
         '<nav class="topnav" aria-label="sections">'
         '<a href="index.html">Scanner</a>'
+        '<a href="grafico.html">Chart</a>'
         '<a href="risultati.html">Results</a>'
         '<a href="perche.html">Why not 85%</a>'
         '<a href="trasparenza.html">Transparency</a>'
         '<a href="come-funziona.html">How it works</a>'
         '<a href="limiti.html">Limits</a>'
+        '<a href="qualita.html">Quality</a>'
+        '<a href="confronto.html">Compare</a>'
         '<a href="robustezza.html">Robustness</a>'
-        '<a href="../grafico.html" hreflang="it">Chart (IT)</a>'
-        '<a href="../qualita.html" hreflang="it">Quality (IT)</a>'
-        '<a href="../confronto.html" hreflang="it">Compare (IT)</a>'
-        '<a href="../verifiche.html" hreflang="it">Checks (IT)</a>'
+        '<a href="verifiche.html">Checks</a>'
         '<a class="lang-switch" href="../{file}.html" hreflang="it" lang="it">Italiano</a>'
         "</nav></header>"
     )
@@ -245,8 +247,8 @@ def _en_footer() -> str:
         f"scanner data of {html.escape(generated)} (reports/block51.json, reports/block52.json); "
         "sources: Coinbase Exchange public 1d candles, Yahoo Finance chart API 1d candles, "
         "local reports in reports/. Where a value is missing the page writes «not measured». "
-        'Proof on <a href="../qualita.html">Quality (IT)</a> and '
-        '<a href="../trasparenza.html">Transparency (IT)</a>.</p></footer>'
+        'Proof on <a href="qualita.html">Quality</a> and '
+        '<a href="trasparenza.html">Transparency</a>.</p></footer>'
     )
 
 
@@ -426,7 +428,7 @@ def render_en_index(*, now: datetime | None = None) -> str:
         '<section id="transparency"><h2>Transparency: what we declare and how we prove it</h2>'
         '<p class="lead">Left: what we declare. Right: the proof that exists, with the command or file. '
         "True limit: the software does not predict the future and gives no investment advice. "
-        'Full Italian table on <a href="../trasparenza.html">/trasparenza</a>.</p>'
+        'Full table on <a href="trasparenza.html">Transparency</a>.</p>'
         '<p class="muted">Every number in this page is the same as the Italian page.</p></section>'
     )
     return _en_page("index", "Scanner", "".join(body))
@@ -549,7 +551,7 @@ def render_en_limiti() -> str:
 <li>The web version is read-only: no order, no key, no configuration change, no write endpoint.</li>
 <li>Exchange keys and execution stay only on the user PC. Remote check means a private tunnel to the powered PC, never keys in the cloud.</li>
 <li>If the web data file is older than 24 hours, the pages say so on top and do not show entry levels.</li>
-<li>Robustness (Block 52): out of sample the engine has 91 operations, fewer than the 100 required; it is not promoted. Details on the Italian <a href="../robustezza.html">/robustezza</a> and <a href="robustezza.html">English Robustness</a> page.</li>
+<li>Robustness (Block 52): out of sample the engine has 91 operations, fewer than the 100 required; it is not promoted. Details on the <a href="robustezza.html">Robustness</a> page.</li>
 </ul>
 <h2 id="why-the-feed-matters">Why the feed matters</h2>
 <p class="lead">A target taken on the broker feed is valid on that account and not on the market. The price you see always says where it comes from: «market price» when no exchange is connected, or the name of the connected feed, with the age of the data.</p>
@@ -868,14 +870,385 @@ the future. If a number is not measured, we write «not measured».</p>
     return _en_page("perche", "Why we do not promise 85%", body)
 
 
+def _chart_js_en() -> str:
+    """English chart script: same drawing code, UI strings translated, ../web-data.json."""
+    js = sg.CHART_WEB_SCRIPT
+    pairs = [
+        ('var DATA_URL = "web-data.json";', 'var DATA_URL = "../web-data.json";'),
+        ('"età non disponibile"', '"age not available"'),
+        ('" ore"', '" hours"'),
+        ('"prezzo di mercato"', '"market price"'),
+        ('" · età "', '" · age "'),
+        ('"Ora: "', '"Time: "'),
+        ('"PERIODO NON DISPONIBILE: "', '"PERIOD NOT AVAILABLE: "'),
+        ('"nessuna candela reale"', '"no real candle"'),
+        ('" — fonte: "', '" — source: "'),
+        ('volume non disponibile', 'volume not available'),
+        ('non disponibile', 'not available'),
+        ('"Nessuna candela reale per questo periodo. Il grafico non inventa prezzi."',
+         '"No real candle for this period. The chart does not invent prices."'),
+        ('"Nessuna candela nel payload per "', '"No candle in the payload for "'),
+        ('"ENTRATA "', '"ENTRY "'),
+        ('" · in gioco "', '" · at stake "'),
+        ('" · rischio "', '" · risk "'),
+        ('" · utile "', '" · reward "'),
+        ('" · sessione "', '" · session "'),
+        ('" · fuori sessione"', '" · outside session"'),
+        ('"<br>prezzo "', '"<br>price "'),
+        ('" · chiusura "', '" · close "'),
+        ('"<br>apertura "', '"<br>open "'),
+        ('operazione paper ', 'paper trade '),
+        ('"in attivo"', '"in profit"'),
+        ('"in perdita"', '"in loss"'),
+        ('"<br>chiusa il "', '"<br>closed on "'),
+        ('"Mirino: "', '"Cursor: "'),
+        ('" · prezzo sotto il cursore "', '" · price under cursor "'),
+        (' candele visibili su ', ' visible candles of '),
+        (' candele visibili', ' visible candles'),
+        ('" nel periodo · serie: "', '" in the period · series: "'),
+        ('"Disegno: "', '"Draw: "'),
+        ('" · dato: "', '" · data: "'),
+        ('" · ora mostrata: "', '" · shown time: "'),
+        ('"SMA 20 · giallo"', '"SMA 20 · yellow"'),
+        ('"SMA 50 · blu"', '"SMA 50 · blue"'),
+        ('"SMA 200 · viola"', '"SMA 200 · purple"'),
+        ('"RSI 14 · verde, pannello basso"', '"RSI 14 · green, lower panel"'),
+        ('"volume · verde/rosso"', '"volume · green/red"'),
+        ('"Londra 08:00–16:30 UTC"', '"London 08:00–16:30 UTC"'),
+        ('"Operazioni paper: "', '"Paper trades: "'),
+        ('" aperta ("', '" open ("'),
+        ('" ingresso "', '" entry "'),
+        ('", rischio "', '", risk "'),
+        ('"Operazioni paper: nessuna aperta su questo strumento"', '"Paper trades: none open on this instrument"'),
+        ('" chiuse disegnate (segno sulla candela di uscita)"', '" closed drawn (mark on the exit candle)"'),
+        ('Fuso: <strong>', 'Time zone: <strong>'),
+        ("— le sessioni sono orari fissi UTC dichiarati (non seguono l'ora legale).",
+         "— sessions are declared fixed UTC hours (they do not follow daylight saving)."),
+        ('"esito non dichiarato"', '"outcome not declared"'),
+        ('"DATO NON DISPONIBILE: web-data.json non leggibile. Nessun prezzo inventato."',
+         '"DATA NOT AVAILABLE: web-data.json cannot be read. No price is invented."'),
+        ('"FILE DATI OLTRE 24 ORE: livelli non mostrati"', '"DATA FILE OLDER THAN 24 HOURS: levels not shown"'),
+        ('"FILE DATI OLTRE 24 ORE: il grafico mostra le candele reali, l\'età è scritta sopra."',
+         '"DATA FILE OLDER THAN 24 HOURS: the chart shows real candles, the age is written above."'),
+        ('"FEED CAMBIATO: "', '"FEED CHANGED: "'),
+        ('" · scarto "', '" · gap "'),
+        ('" — OLTRE SOGLIA "', '" — OVER THRESHOLD "'),
+        ('return (p.header || ((state.symbol || "") + " · " + (p.feed_label || "market price"))) +',
+         'return (enText(p.header) || ((state.symbol || "") + " · " + (enText(p.feed_label) || "market price"))) +'),
+        ('(p.feed_label || "market price") + " · age " + ageText(p.feed_age_s);',
+         '(enText(p.feed_label) || "market price") + " · age " + ageText(p.feed_age_s);'),
+        ('var label = state.payload.feed_label || "market price";',
+         'var label = enText(state.payload.feed_label) || "market price";'),
+        ('(p.series_note || p.source || "n/d");', '(enText(p.series_note) || p.source || "n/d");'),
+        ('(p.reason || "no real candle")', '(enText(p.reason) || "no real candle")'),
+        ('(p.header || ((state.symbol || "") + " · " + (enText(p.feed_label) || "market price")))',
+         '(enText(p.header) || ((state.symbol || "") + " · " + (enText(p.feed_label) || "market price")))'),
+    ]
+    for old, new in pairs:
+        js = js.replace(old, new)
+    tz_fn = (
+        '  function tzLabel() {\n'
+        '    var found = C.ZONES.filter(function (z) { return z.id === state.tz; })[0];\n'
+        '    return found ? found.label + " (" + found.id + ")" : state.tz;\n'
+        '  }\n'
+    )
+    en_text_js = r"""
+  function enText(s) {
+    if (s === null || s === undefined) return s;
+    var t = String(s);
+    t = t.replace(/feed exchange pubblico /g, "public feed ")
+      .replace(/exchange pubblico senza chiavi/g, "public exchange without keys")
+      .replace(/exchange pubblico, /g, "public exchange, ")
+      .replace(/ · mercato /g, " · market ")
+      .replace(/− mercato /g, "− market ")
+      .replace(/ = scarto /g, " = gap ")
+      .replace(/ punti \(/g, " points (")
+      .replace(/prezzo di mercato\b/g, "market price")
+      .replace(/scarto oltre sogl[^:]*:/g, "gap over threshold:")
+      .replace(/scarto dentro la sogl(?:ia)? dichiarata/g, "gap inside the declared threshold")
+      .replace(/i due mondi non coincidono, i risultati non sono confrontabili/g, "the two worlds do not coincide, the results are not comparable")
+      .replace(/i due mondi non coincidono/g, "the two worlds do not coincide")
+      .replace(/— oltre la sogl(?:ia)? ([\d.,]+)%:/g, "— over the threshold $1%:")
+      .replace(/oltre la sogl(?:ia)? ([\d.,]+)%:/g, "over the threshold $1%:")
+      .replace(/punti di prezzo/g, "price points")
+      .replace(/nessun exchange collegato: prezzi di mercato/g, "no exchange connected: market prices")
+      .replace(/exchange pubblico non raggiungibile: il grafico usa il mercato e scrive il motivo/g, "public feed unreachable: the chart uses the market and writes the reason")
+      .replace(/non misurato: manca un prezzo/g, "not measured: a price is missing")
+      .replace(/volume misurato da /g, "volume measured by ")
+      .replace(/dato dentro la sogl(?:ia)?/g, "data inside the threshold")
+      .replace(/dato oltre la sogl(?:ia)? di [\d]+ min: livelli non disegnati/g, "data over the threshold of 90 min: levels not drawn")
+      .replace(/(\S+) non disponibile: candele (\S+) Yahoo assenti/g, "$1 not available: candles $2 Yahoo absent")
+      .replace(/(\S+) (\S+) non disponibile ora/g, "$1 $2 not available")
+      .replace(/(\S+) aggregati dalle candele (\S+) reali/g, "$1 aggregated from the $2 real candles")
+      .replace(/candele (\S+) reali da /g, "$1 real candles from ")
+      .replace(/candele (\S+) reali/g, "$1 real candles")
+      .replace(/sola lettura, nessuna chiave/g, "read only, no key")
+      .replace(/ultima seduta/g, "last session")
+      .replace(/nessuna candela reale/g, "no real candle")
+      .replace(/non disponibile/g, "not available");
+    return t;
+  }
+    """
+    en_fn = tz_fn + en_text_js
+    if tz_fn in js and "function enText" not in js:
+        js = js.replace(tz_fn, en_fn, 1)
+    return js
+
+
+def _chart_core_js_en() -> str:
+    return sg.CHART_CORE_JS.replace('"Londra"', '"London"').replace('label: "Roma"', 'label: "Rome"')
+
+
+def render_en_grafico(web: dict[str, Any] | None = None, *, now: datetime | None = None) -> str:
+    stamp = now or datetime.now(UTC)
+    body = (
+        "<h1>Chart</h1>"
+        '<p class="lead">Real candles from the declared chain (Binance → Coinbase → Kraken → market), '
+        "no invented candles. Feed, data age and time zone are written on the chart: no hidden hour.</p>"
+        f"{_en_web_note(web, now=stamp)}"
+        "<style>"
+        ".chart-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}"
+        ".chart-toolbar>label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}"
+        ".chart-toolbar select,.chart-toolbar button{min-height:40px;background:var(--panel2);"
+        "color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit}"
+        ".chart-toolbar button{cursor:pointer}"
+        ".chart-ind{border:1px solid var(--line);border-radius:8px;padding:4px 10px;display:flex;"
+        "gap:12px;flex-wrap:wrap;margin:0}"
+        ".chart-ind legend{font-size:12px;color:var(--muted);padding:0 4px}"
+        ".chart-ind label{font-size:13px;display:flex;gap:6px;align-items:center;min-height:32px}"
+        ".chart-wrap{position:relative;margin:8px 0 0}"
+        "#web-chart{display:block;width:100%;height:520px;background:var(--inset);"
+        "border:1px solid var(--line);border-radius:8px;touch-action:none;cursor:crosshair}"
+        ".chart-tip{position:absolute;display:none;background:var(--panel2);border:1px solid var(--line);"
+        "border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.45;max-width:260px;"
+        "pointer-events:none;z-index:5;color:var(--txt)}"
+        ".chart-legend{margin-top:8px}"
+        ".chip{display:inline-flex;align-items:center;gap:6px;margin:0 10px 6px 0;"
+        "font-size:12px;color:var(--txt2)}"
+        ".chip i{width:10px;height:10px;border-radius:2px;display:inline-block}"
+        "#web-chart-meta{font-size:13px;color:var(--txt2)}"
+        "@media(max-width:768px){#web-chart{height:440px}}"
+        "@media(max-width:420px){#web-chart{height:360px}.chart-toolbar{gap:8px}"
+        ".chart-toolbar>label{flex:1 1 45%}.chart-toolbar select{width:100%}"
+        "#web-reset{min-height:44px;flex:1 1 100%}.chart-ind{flex:1 1 100%}}"
+        "</style>"
+        '<div class="chart-toolbar">'
+        '<label>Instrument<select id="web-sym" aria-label="Instrument"></select></label>'
+        '<label>Timeframe<select id="web-tf" aria-label="Timeframe"></select></label>'
+        '<label>Time zone<select id="web-tz" aria-label="Time zone"></select></label>'
+        '<fieldset class="chart-ind"><legend>Indicators</legend>'
+        '<label><input type="checkbox" id="web-sma20"> SMA 20</label>'
+        '<label><input type="checkbox" id="web-sma50" checked> SMA 50</label>'
+        '<label><input type="checkbox" id="web-sma200"> SMA 200</label>'
+        '<label><input type="checkbox" id="web-rsi"> RSI 14</label>'
+        "</fieldset>"
+        '<button id="web-reset" type="button">Reset view</button>'
+        "</div>"
+        '<p id="web-chart-meta" aria-live="polite">Loading…</p>'
+        '<div id="web-chart-wrap" class="chart-wrap">'
+        '<canvas id="web-chart" role="img" tabindex="0" '
+        'aria-label="Candlestick chart with prices, feed and time zone declared"></canvas>'
+        '<div id="web-chart-tip" class="chart-tip" style="display:none"></div>'
+        "</div>"
+        '<p id="web-chart-cross" class="muted" aria-live="polite">'
+        "Cursor: move the mouse on the chart for price and time under the cursor. "
+        "Drag to pan, wheel or pinch to zoom, double click for the initial view.</p>"
+        '<div id="web-chart-legend" class="chart-legend"></div>'
+        f"<script>{_chart_core_js_en()}</script>"
+        f"<script>{_chart_js_en()}</script>"
+    )
+    return _en_page("grafico", "Chart", body)
+
+
+def render_en_qualita() -> str:
+    from .quality_audit import build_audit
+
+    audit = build_audit()
+    below = audit.get("below_four") or []
+    cards = (
+        '<div class="audit-summary">'
+        f'<div class="card"><div class="label">Functions listed</div><div class="value">{audit["count"]}</div></div>'
+        f'<div class="card"><div class="label">All four criteria at 5</div><div class="value">{len(audit["all_five"])}</div></div>'
+        f'<div class="card"><div class="label">Items below 4 on at least one criterion</div><div class="value">{len(below)}</div></div>'
+        f'<div class="card"><div class="label">Total mean (max 20)</div><div class="value">{audit["mean_total"]}</div></div>'
+        "</div>"
+    )
+    if below:
+        below_block = (
+            "<h3>What stays below 4 and why</h3><ul>"
+            + "".join(f"<li><strong>{html.escape(str(row.get('name') or ''))}</strong></li>" for row in below)
+            + "</ul>"
+        )
+    else:
+        below_block = (
+            "<h3>What stays below 4 and why</h3>"
+            "<p>No function stays below 4 on at least one criterion: every row has A, B, C and D at least 4. "
+            "The proofs are in the table below and in <code>reports/audit-block46.md</code>.</p>"
+        )
+    body = (
+        "<h1>Quality of the project, function by function</h1>"
+        '<p class="lead">Every real function of the project has four votes from 1 to 5. '
+        "A vote without proof counts as 1. Low votes stay low: they are not inflated. "
+        "Proofs are files, tests and screenshots you can check.</p>"
+        f"{cards}"
+        "<h3>How to read the votes</h3><ul>"
+        "<li><strong>A</strong> — uses real data and writes the source on screen.</li>"
+        "<li><strong>B</strong> — handles ugly cases: network down, missing data, double click, narrow phone, PC off, corrupt file.</li>"
+        "<li><strong>C</strong> — has a test that breaks it on purpose, with the result in numbers.</li>"
+        "<li><strong>D</strong> — explains itself, in plain language.</li></ul>"
+        f"{below_block}"
+        "<h3>Full table</h3>"
+        f'<p>The full table with all {audit["count"]} functions, their four votes and the proof for each vote '
+        'is in Italian on <a href="../qualita.html" hreflang="it">/qualita</a>; the same table is in '
+        "<code>reports/audit-block46.md</code>, generated by <code>nottra_quant/quality_audit.py</code> "
+        "and the Block 46 tests. The numbers on this page are the same numbers as the Italian page.</p>"
+        '<p class="muted">Where a value is missing the page writes «not measured».</p>'
+    )
+    return _en_page("qualita", "Quality", body)
+
+
+def render_en_confronto() -> str:
+    body = """
+<h1>Compare with popular scanners</h1>
+<p class="lead">What popular scanners have (live price, risk/reward, charts, signals) and what we have. Only things that really exist: where we are missing, we say so.</p>
+
+<h2>Table</h2>
+<div class="table-wrap"><table class="site-scan"><thead><tr><th>Feature</th><th>Popular scanner</th><th>nottra-quant</th><th>Where</th></tr></thead><tbody>
+<tr><td>Price with time</td><td>yes</td><td>yes (last live quote with time, on every market)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Daily change</td><td>yes</td><td>yes</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Buy/sell signal</td><td>yes</td><td>yes, but only if it passes the rules; otherwise discarded with the reason</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Reason with real numbers</td><td>rare</td><td>yes (RSI, averages, volume, full reason)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Rule that generates the signal</td><td>rare</td><td>yes (R1, R2, R3 with label)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Historical outcome of the rule</td><td>no</td><td>yes (last 30/60/100 signals, targets hit, average gain, average time)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Quality score 0-100</td><td>rare</td><td>yes (five parts clickable in the dashboard)</td><td><a href="index.html#scanner51">Scanner</a> and dashboard</td></tr>
+<tr><td>Anti-loss coherence</td><td>no</td><td>yes (cost, regime, portfolio stop; signal discarded if it does not pass)</td><td>dashboard</td></tr>
+<tr><td>Charts</td><td>yes</td><td>partial: score and proof chart, not intraday price chart</td><td><a href="grafico.html">Chart</a></td></tr>
+<tr><td>Explicit risk/reward</td><td>yes</td><td>no: there is a fixed 2% target and no stop price or risk/reward ratio</td><td><a href="limiti.html">Limits</a></td></tr>
+<tr><td>Live intraday price</td><td>yes</td><td>no: we use daily candles; the price shown is the last quote, not tick by tick</td><td><a href="limiti.html">Limits</a></td></tr>
+<tr><td>Automatic update</td><td>yes</td><td>yes (scan --auto, dashboard every 15 s, runtime files)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Cited sources</td><td>rare</td><td>yes (Coinbase Exchange, Yahoo Finance, source status)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+<tr><td>Mobile at 390 px</td><td>varies</td><td>yes (compact cards, no overflow)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
+</tbody></table></div>
+
+<h2>What is really missing</h2>
+<p>Intraday price chart, explicit risk/reward ratio, stop price and target price for each signal. If needed, they must be added in a future block. We do not have them today.</p>
+<p class="muted">References: <a href="come-funziona.html">How it works</a>, <a href="limiti.html">Limits</a>, <a href="qualita.html">Quality</a>.</p>
+"""
+    report = sg._block51_report()
+    generated = str((report or {}).get("generated_at") or "not measured")
+    body += (
+        f'<p class="muted">Source: repository tests and page <a href="qualita.html">/qualita</a>; '
+        f"last data check: {html.escape(generated)} (reports/block51.json). "
+        "Features that are missing are declared as missing.</p>"
+    )
+    return _en_page("confronto", "Compare", body)
+
+
+def render_en_verifiche() -> str:
+    """English checks page: reads the same real reports as the Italian /verifiche."""
+    ci_path = sg.ROOT / "reports" / "last_ci.json"
+    checks_path = sg.ROOT / "reports" / "site_checks.json"
+
+    def _read(path: Path) -> dict[str, Any] | None:
+        if not path.exists():
+            return None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def _cell(value: Any) -> str:
+        if value is None or value == "":
+            return "not measured"
+        return html.escape(str(value))
+
+    ci = _read(ci_path)
+    checks = _read(checks_path)
+    body = [
+        "<h1>Checks</h1>",
+        '<p class="lead">The checks done, with date, command and real numeric result. '
+        "This page reads <code>reports/last_ci.json</code> and <code>reports/site_checks.json</code>: "
+        "no number is written by hand. Where a check is missing the page writes «not measured».</p>",
+    ]
+    body.append('<section id="ci"><h2>Last full CI</h2>')
+    if not ci:
+        body.append('<p class="state"><strong>NOT MEASURED:</strong> reports/last_ci.json missing or unreadable. '
+                    "Run <code>nottra-quant ci</code>.</p>")
+    else:
+        cov = ci.get("coverage_pct")
+        cov_text = "not measured" if cov is None else f"{float(cov):.2f}%".replace(".", ",")
+        rows_ci = [
+            ("Check date", ci.get("checked_at")),
+            ("Command", ci.get("command")),
+            ("Result", "ok" if ci.get("ok") else "FAILED"),
+            ("Ruff", "ok" if ci.get("ruff_ok") else "not measured"),
+            ("Tests passed", ci.get("passed")),
+            ("Tests skipped", ci.get("skipped")),
+            ("Tests failed", ci.get("failed")),
+            ("Coverage", cov_text),
+        ]
+        body.append("<table><thead><tr><th>Item</th><th>Real value</th></tr></thead><tbody>")
+        body.extend(f"<tr><td>{html.escape(k)}</td><td>{_cell(v)}</td></tr>" for k, v in rows_ci)
+        body.append("</tbody></table>")
+        body.append('<p class="muted">Source: reports/last_ci.json, read at build time.</p>')
+    body.append("</section>")
+    body.append('<section id="curl"><h2>Public pages check (curl)</h2>')
+    if not checks:
+        body.append('<p class="state"><strong>NOT MEASURED:</strong> reports/site_checks.json missing or unreadable. '
+                    "The real HTTP check has not run yet. Command: "
+                    "<code>python -m nottra_quant.verifiche --base URL</code>.</p>")
+    else:
+        body.append(
+            f'<p class="muted">Check date: {_cell(checks.get("generated_at"))} · '
+            f'Base URL: <code>{_cell(checks.get("base_url"))}</code> · command: '
+            f'<code>{_cell(checks.get("command"))}</code>. Result: {_cell(checks.get("ok"))}/'
+            f'{_cell(checks.get("total"))} answers 200, {_cell(checks.get("failed"))} different.</p>'
+        )
+        body.append(
+            '<div class="table-wrap"><table><thead><tr><th>Page</th><th>URL</th><th>HTTP status</th>'
+            "<th>Result</th><th>Bytes</th><th>Time ms</th></tr></thead><tbody>"
+        )
+        for item in checks.get("checks") or []:
+            ok = item.get("ok")
+            body.append(
+                f"<tr><td><code>{_cell(item.get('path'))}</code></td>"
+                f'<td><code>{_cell(item.get("url"))}</code></td>'
+                f'<td class="n">{_cell(item.get("status"))}</td>'
+                f'<td>{"200 ok" if ok else "different from 200"}</td>'
+                f'<td class="n">{_cell(item.get("bytes"))}</td>'
+                f'<td class="n">{_cell(item.get("elapsed_ms"))}</td></tr>'
+            )
+        body.append("</tbody></table></div>")
+        body.append('<p class="muted">Source: reports/site_checks.json. Every row is a real HTTP request.</p>')
+    body.append("</section>")
+    body.append(
+        "<section id=\"rule\"><h2>Rule and other checks</h2>"
+        '<p class="lead">Rule: if a value is missing, the page writes «not measured». '
+        "No result is invented or estimated.</p>"
+        "<ul>"
+        '<li><a href="qualita.html">Quality of the project</a>: function by function.</li>'
+        '<li><a href="trasparenza.html">Transparency</a>: every claim with its proof.</li>'
+        '<li><a href="limiti.html">Limits</a>: what the system cannot do.</li>'
+        "</ul>"
+        '<p class="muted">Files read: <code>reports/last_ci.json</code>, '
+        "<code>reports/site_checks.json</code>, <code>reports/audit-block46.md</code>.</p></section>"
+    )
+    return _en_page("verifiche", "Checks", "".join(body))
+
+
 def render_en_pages(web: dict[str, Any] | None = None, *, now: datetime | None = None) -> dict[str, str]:
     stamp = now or datetime.now(UTC)
     return {
         "index.html": render_en_index(now=stamp),
-        "come-funziona.html": render_en_come_funziona(),
+        "grafico.html": render_en_grafico(web, now=stamp),
         "risultati.html": render_en_risultati(web, now=stamp),
-        "trasparenza.html": render_en_trasparenza(web, now=stamp),
-        "limiti.html": render_en_limiti(),
-        "robustezza.html": render_en_robustezza(),
         "perche.html": render_en_perche(web),
+        "trasparenza.html": render_en_trasparenza(web, now=stamp),
+        "come-funziona.html": render_en_come_funziona(),
+        "limiti.html": render_en_limiti(),
+        "qualita.html": render_en_qualita(),
+        "confronto.html": render_en_confronto(),
+        "robustezza.html": render_en_robustezza(),
+        "verifiche.html": render_en_verifiche(),
     }

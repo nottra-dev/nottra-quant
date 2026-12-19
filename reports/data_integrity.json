@@ -2,6 +2,90 @@
   "ok": true,
   "files": [
     {
+      "source": "BNB_USD-1h.feather",
+      "pair": "BNB/USD",
+      "timeframe": "1h",
+      "candles": 8776,
+      "first": "2025-12-15 00:00:00+00:00",
+      "last": "2026-12-15 15:00:00+00:00",
+      "expected_candles": 8776,
+      "missing_candles": 0,
+      "ok": true,
+      "issues": []
+    },
+    {
+      "source": "BTC_USD-15m.feather",
+      "pair": "BTC/USD",
+      "timeframe": "15m",
+      "candles": 35040,
+      "first": "2025-12-15 15:30:00+00:00",
+      "last": "2026-12-15 15:15:00+00:00",
+      "expected_candles": 35040,
+      "missing_candles": 0,
+      "ok": true,
+      "issues": []
+    },
+    {
+      "source": "BTC_USD-1d.feather",
+      "pair": "BTC/USD",
+      "timeframe": "1d",
+      "candles": 365,
+      "first": "2025-12-16 00:00:00+00:00",
+      "last": "2026-12-15 00:00:00+00:00",
+      "expected_candles": 365,
+      "missing_candles": 0,
+      "ok": true,
+      "issues": []
+    },
+    {
+      "source": "BTC_USD-1h.feather",
+      "pair": "BTC/USD",
+      "timeframe": "1h",
+      "candles": 8776,
+      "first": "2025-12-15 00:00:00+00:00",
+      "last": "2026-12-15 15:00:00+00:00",
+      "expected_candles": 8776,
+      "missing_candles": 0,
+      "ok": true,
+      "issues": []
+    },
+    {
+      "source": "BTC_USD-1m.feather",
+      "pair": "BTC/USD",
+      "timeframe": "1m",
+      "candles": 9501,
+      "first": "2026-12-09 00:00:00+00:00",
+      "last": "2026-12-15 14:20:00+00:00",
+      "expected_candles": 9501,
+      "missing_candles": 0,
+      "ok": true,
+      "issues": []
+    },
+    {
+      "source": "BTC_USD-4h.feather",
+      "pair": "BTC/USD",
+      "timeframe": "4h",
+      "candles": 2190,
+      "first": "2025-12-15 16:00:00+00:00",
+      "last": "2026-12-15 12:00:00+00:00",
+      "expected_candles": 2190,
+      "missing_candles": 0,
+      "ok": true,
+      "issues": []
+    },
+    {
+      "source": "BTC_USDT-1d.feather",
+      "pair": "BTC/USDT",
+      "timeframe": "1d",
+      "candles": 1855,
+      "first": "2021-05-04 00:00:00+00:00",
+      "last": "2026-06-01 00:00:00+00:00",
+      "expected_candles": 1855,
+      "missing_candles": 0,
+      "ok": true,
+      "issues": []
+    },
+    {
       "source": "BTC_USDT-1h.feather",
       "pair": "BTC/USDT",
       "timeframe": "1h",
@@ -26,6 +110,18 @@
       "issues": []
     },
     {
+      "source": "ETH_USD-1h.feather",
+      "pair": "ETH/USD",
+      "timeframe": "1h",
+      "candles": 8776,
+      "first": "2025-12-15 00:00:00+00:00",
+      "last": "2026-12-15 15:00:00+00:00",
+      "expected_candles": 8776,
+      "missing_candles": 0,
+      "ok": true,
+      "issues": []
+    },
+    {
       "source": "ETH_USDT-1h.feather",
       "pair": "ETH/USDT",
       "timeframe": "1h",
@@ -33,6 +129,30 @@
       "first": "2022-12-01 00:00:00+00:00",
       "last": "2026-06-01 00:00:00+00:00",
       "expected_candles": 30673,
+      "missing_candles": 0,
+      "ok": true,
+      "issues": []
+    },
+    {
+      "source": "SOL_USD-1h.feather",
+      "pair": "SOL/USD",
+      "timeframe": "1h",
+      "candles": 8776,
+      "first": "2025-12-15 00:00:00+00:00",
+      "last": "2026-12-15 15:00:00+00:00",
+      "expected_candles": 8776,
+      "missing_candles": 0,
+      "ok": true,
+      "issues": []
+    },
+    {
+      "source": "XRP_USD-1h.feather",
+      "pair": "XRP/USD",
+      "timeframe": "1h",
+      "candles": 8776,
+      "first": "2025-12-15 00:00:00+00:00",
+      "last": "2026-12-15 15:00:00+00:00",
+      "expected_candles": 8776,
       "missing_candles": 0,
       "ok": true,
       "issues": []

@@ -1,6 +1,6 @@
 # Blocco 52 — Robustezza
 
-Generato: 2026-12-17T13:00:54.494790+00:00
+Generato: 2026-12-19T12:46:00.565043+00:00
 
 ## Verdetto
 scartato / non promosso (vedi numeri)
@@ -37,4 +37,4 @@ scartato / non promosso (vedi numeri)
 | Bollinger Breakout con filtro volume/regime | SCARTARE | 77 | -0,4298% | 7,2414% | +0,7686% | -45,3493% | operazioni 77 < 100 |
 | Stochastic RSI Cross nei range | SCARTARE | 0 | non misurato | non misurato | non misurato | -45,3493% | rendimento non misurato: non batte buy&hold (-45.35); calo massimo non misurato; operazioni 0 < 100; slippage non misurato; tutte le entrate bloccate dalle regole anti-perdita: cost_filter=63, regime_filter=120 |
 
-Fonte: Coinbase Advanced 1h, candele pubbliche reali; fee 0,09% maker / 0,10% taker; generato il 17/12/2026 (2026-12-17T13:00:54.494790+00:00). Criterio: batte buy&hold, drawdown <= 50% di buy&hold, >=100 ops fuori campione, positivo con slippage +0,05%/lato.
+Fonte: Coinbase Advanced 1h, candele pubbliche reali; fee 0,09% maker / 0,10% taker; generato il 19/12/2026 (2026-12-19T12:46:00.565043+00:00). Criterio: batte buy&hold, drawdown <= 50% di buy&hold, >=100 ops fuori campione, positivo con slippage +0,05%/lato.

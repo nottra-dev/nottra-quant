@@ -11,6 +11,24 @@
       "sent_at": "2026-12-13T08:17:28.844012+00:00",
       "delivered": true,
       "proof": "ultima esecuzione 2026-12-13T07:49:53+00:00 con esito 267009 (diverso da 0); esito ultima esecuzione: 267009, prossima esecuzione: 2026-12-14T07:05:00+00:00, stato: Running"
+    },
+    "NottraQuant-WeeklySunday:task_result": {
+      "date": "2026-12-18",
+      "sent_at": "2026-12-18T15:14:08.893565+00:00",
+      "delivered": true,
+      "proof": "ultima esecuzione 2026-12-14T06:47:09+00:00 con esito 3221225794 (diverso da 0); esito ultima esecuzione: 3221225794, prossima esecuzione: 2026-12-20T19:00:00+00:00, stato: Ready"
+    },
+    "forward:forward_stale": {
+      "date": "2026-12-17",
+      "sent_at": "2026-12-17T19:10:07.523272+00:00",
+      "delivered": true,
+      "proof": "2 punti dal 2026-12-12 al 2026-12-13; giorni dall'inizio: 6; punti mancanti nella serie: 4; ultimo punto 2026-12-13, mancano 4 giorni"
+    },
+    "forward:forward_holes": {
+      "date": "2026-12-18",
+      "sent_at": "2026-12-18T15:14:08.893565+00:00",
+      "delivered": true,
+      "proof": "3 punti dal 2026-12-12 al 2026-12-18; giorni dall'inizio: 7; punti mancanti nella serie: 4"
     }
   }
 }
