@@ -139,3 +139,35 @@ def test_load_config_merges_defaults():
     assert cfg["atr_multiplier"] == 2.0
     assert cfg["stop_rule"] == "atr"
     assert cfg["tp_ratios"] == (1.0, 2.0)
+
+
+def test_render_signal_table_shows_values_and_filters():
+    from nottra_quant.signal_table import render_signal_table
+
+    sigs = [
+        {
+            "symbol": "BTC", "direction": "long", "status": "aperto",
+            "entry_price": 100.0, "stop_price": 95.0, "tp1_price": 105.0,
+            "tp2_price": 110.0,
+        },
+        {
+            "symbol": "ETH", "direction": "short", "status": "chiuso",
+            "entry_price": 50.0, "stop_price": None, "tp1_price": None,
+            "tp2_price": None, "exit_price": 48.0, "result_R": -0.04,
+            "result_eur": -10.0, "reason": "target",
+        },
+    ]
+    html = render_signal_table(sigs)
+    assert "BTC" in html and "ETH" in html
+    assert "non misurato" in html
+    assert 'data-sym="BTC"' in html and 'data-status="aperto"' in html
+    assert 'data-sym="ETH"' in html and 'data-status="chiuso"' in html
+    assert "target" in html
+
+
+def test_render_signal_table_empty():
+    from nottra_quant.signal_table import render_signal_table
+
+    html = render_signal_table([])
+    assert "nessun segnale" in html
+    assert "non misurato" in html
