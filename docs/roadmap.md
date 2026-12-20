@@ -10,6 +10,20 @@ il futuro o di promettere un rendimento, viene **scartata** e scritta tra le
 voci scartate. I test misurati non sostengono previsioni né rendimenti
 promessi (Blocchi 40, 41, 52: tutte SCARTARE o non promosse).
 
+## Fatto e misurato (Blocco 56)
+
+| Voce | Prova | Numero |
+| --- | --- | --- |
+| Stop/target per signal | `nottra_quant/signal_stop_target.py`, test `tests/test_block56.py` | ATR(14) k=1,5 or structure; TP1=1R, TP2=2R; missing -> "not misurato" |
+| Signal table with filters | `nottra_quant/signal_table.py`, test `tests/test_block56.py` | filters simbolo/stato; missing -> "not misurato" |
+| live.json with real Kraken candles | `nottra_quant/live_intraday.py`, `reports/live_intraday.json`, `scripts/gen_live_intraday.py`, test `tests/test_block56_live.py` | Kraken public; BTC/BNB/ETH/GOLD/SOL/XRP with 1m/5m/15m/1h (500 candles each); SILVER/GLD and stocks "not reachable" |
+| Intraday chart (IT/EN) | `nottra_quant/intraday_chart.py`, `site/grafico_intraday.html`, `site/en/grafico_intraday.html`, test `tests/test_block56_chart.py` | canvas chart, zoom, mirino, entry/stop/TP1/TP2 lines when a signal is passed, stale-file warning; dashboard not yet wired |
+| Draw prep performance | `nottra_quant/intraday_chart.py::measure_draw` | 100 -> 0.033 ms; 300 -> 0.075 ms; 500 -> 0.097 ms; max 500 candles |
+| Block 56 tests | `tests/test_block56.py`, `tests/test_block56_live.py`, `tests/test_block56_chart.py` | 29 passed, 0 failed |
+| CI | `ci` | 804 passed, 2 skipped, 0 failed, coverage 82.39% (gate 80%) |
+| Block 56 screenshots | `docs/block56/`, `site/grafico_intraday.html`, `site/en/grafico_intraday.html` | 3 PNG (390/768/1440); no horizontal overflow observed; label overlap observed at 390 px |
+| Deploy and live checks | https://site-jade-eight-50.vercel.app, `nottra_quant.verifici` | not measured (not executed in this block) |
+
 ## Fatto e misurato (Blocco 55)
 
 | Voce | Prova | Numero |

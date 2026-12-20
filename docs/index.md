@@ -169,3 +169,13 @@ phone alert on fault; `scripts/register_guardians_task.ps1`). First
 manual guardians-task run: Ready, result 0, next 2026-12-13 08:10 local.
 Afterwards: six ok lines, overall ok, exit 0. Dashboard "Guardiani"
 lists the three tasks; `/api/guardians` includes `scheduled_tasks`.
+
+
+## Block 56: stop/target, signal table, live.json with real Kraken candles, intraday chart
+
+`nottra_quant/signal_stop_target.py` computes per signal the stop (ATR(14) with k=1.5 or structure) and targets TP1=1R and TP2=2R, with `missing_reason` for missing data. `nottra_quant/signal_table.py` renders the signal table with simbolo/stato filters and writes "not misurato" for missing values. `nottra_quant/live_intraday.py` (with `scripts/gen_live_intraday.py`) builds `reports/live_intraday.json` from the public Kraken OHLC API: time frames 1m/5m/15m/1h; BTC, BNB, ETH, GOLD, SOL, XRP have real candles (500 each), SILVER, GLD and stocks are "not reachable". `nottra_quant/intraday_chart.py` (with `scripts/gen_chart_pages.py`) generates `site/grafico_intraday.html` and `site/en/grafico_intraday.html`, a standalone canvas chart with zoom, mirino, stale-file warning and entry/stop/TP1/TP2 lines when a signal is passed. Report: `reports/block56.md`. The chart is not yet wired into the local dashboard (port 8795).
+
+
+## Block 56: stop/target, signal table, live.json with real Kraken candles, intraday chart
+
+`nottra_quant/signal_stop_target.py` computes per signal the stop (ATR(14) with k=1.5 or structure) and targets TP1=1R and TP2=2R, with `missing_reason` for missing data. `nottra_quant/signal_table.py` renders the signal table with simbolo/stato filters and writes "not misurato" for missing values. `nottra_quant/live_intraday.py` (with `scripts/gen_live_intraday.py`) builds `reports/live_intraday.json` from the public Kraken OHLC API: time frames 1m/5m/15m/1h; BTC, BNB, ETH, GOLD, SOL, XRP have real candles (500 each), SILVER, GLD and stocks are "not reachable". `nottra_quant/intraday_chart.py` (with `scripts/gen_chart_pages.py`) generates `site/grafico_intraday.html` and `site/en/grafico_intraday.html`, a standalone canvas chart with zoom, mirino, stale-file warning and entry/stop/TP1/TP2 lines when a signal is passed. Report: `reports/block56.md`. The chart is not yet wired into the local dashboard (port 8795).

@@ -1,10 +1,10 @@
 {
   "ok": true,
-  "passed": 770,
-  "skipped": 3,
+  "passed": 804,
+  "skipped": 2,
   "failed": 0,
-  "coverage_pct": 82.07,
+  "coverage_pct": 82.39,
   "ruff_ok": true,
-  "checked_at": "2026-12-19T12:38:38.395410+00:00",
+  "checked_at": "2026-12-20T10:30:25.955995+00:00",
   "command": "nottra-quant ci"
 }

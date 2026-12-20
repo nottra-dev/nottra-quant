@@ -298,3 +298,13 @@ pagina lo dice in evidenza e non mostra i livelli di ingresso. I
 dati si rigenerano con `scripts/rebuild_site.ps1` (scansione vera,
 poi `site-build`); se la scansione fallisce, il sito vecchio resta
 con la sua data vecchia in vista.
+
+
+## Blocco 56: stop/target, tabella segnali, live.json con candele reali, grafico intraday
+
+- `nottra_quant/signal_stop_target.py`: stop da ATR(14) con k=1,5 oppure da struttura; TP1=1R e TP2=2R; casi mancanti "non misurato".
+- `nottra_quant/signal_table.py`: tabella con filtri simbolo/stato; valori mancanti "non misurato".
+- `nottra_quant/live_intraday.py` e `scripts/gen_live_intraday.py`: `reports/live_intraday.json` con candele reali da Kraken (BTC, BNB, ETH, GOLD, SOL, XRP; time frame 1m/5m/15m/1h; SILVER, GLD e azioni "non raggiungibile").
+- `nottra_quant/intraday_chart.py` e `scripts/gen_chart_pages.py`: pagine `site/grafico_intraday.html` (IT) e `site/en/grafico_intraday.html` (EN) con grafico a candele su canvas, zoom, mirino e linee segnale quando un segnale è passato.
+- Report: `reports/block56.md`.
+- Il grafico non è ancora collegato alla dashboard (porta 8795).
