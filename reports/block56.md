@@ -47,9 +47,8 @@ promessa di rendimento (regola fissa del Blocco 54).
 - Screenshot: `docs/block56/grafico_intraday_390.png`,
   `docs/block56/grafico_intraday_768.png`,
   `docs/block56/grafico_intraday_1440.png` (chrome-headless-shell reale).
-- Verifica screenshot: larghezze 390/768/1440 rispettate, nessun overflow
-  orizzontale osservato; etichette sovrapposte osservate nel grafico a
-  390 px (y-axis e date) — resta da sistemare se serve.
+- Correzione etichette a 390 px: le etichette dell'asse y sono ora disposte a sinistra del grafico (right-aligned) e le date sono limitate a circa 5 posizioni; lo screenshot a 390 px è stato rifatto.
+- Verifica screenshot: larghezze 390/768/1440 rispettate, nessun overflow orizzontale osservato.
 
 ## 5. Prestazioni di preparazione dei dati
 
@@ -76,8 +75,6 @@ promessa di rendimento (regola fissa del Blocco 54).
 
 ## 8. Cosa resta
 
-- Collegamento del grafico alla dashboard (porta 8795): la pagina è presente
-  sul sito IT/EN, non ancora integrata nella dashboard locale.
-- Screenshot con etichette sistemate (le etichette sovrapposte al 390 px).
+- Dashboard (porta 8795): la dashboard ora serve la pagina su `/grafico_intraday` (route in `nottra_quant/dashboard.py`) e ha la voce di menu "Grafico intraday (Block 56)".
 - Deploy Vercel e curl di verifica IT, EN e live.json.
 - Push GitHub (token non valido).

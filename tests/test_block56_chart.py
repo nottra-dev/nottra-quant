@@ -106,3 +106,12 @@ def test_chart_data_too_many_candles():
     payload = make_payload(n=501)
     with pytest.raises(ChartError, match="max 500"):
         chart_data(payload, "BTC", "1h")
+
+
+def test_chart_html_label_layout_fixed():
+    payload = make_payload(n=10)
+    html = render_html(payload, "BTC", "1h", None, "it")
+    assert "LEFT - 4" in html
+    assert "ctx.textAlign = 'right';" in html
+    assert "Math.ceil(cs.length / 5)" in html
+    assert "fillText(p.toFixed(2), 4, y + 4)" not in html

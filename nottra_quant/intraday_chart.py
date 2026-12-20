@@ -176,11 +176,12 @@ function draw() {
   const plotW = W - LEFT - RIGHT;
   const stepW = plotW / Math.max(1, cs.length);
   ctx.strokeStyle = '#21262d';
+  ctx.textAlign = 'right';
   for (let g = 0; g <= 4; g++) {
     const y = TOP + (BOT - TOP) * g / 4;
     ctx.beginPath(); ctx.moveTo(LEFT, y); ctx.lineTo(LEFT + plotW, y); ctx.stroke();
     const p = lo + (hi - lo) * g / 4;
-    ctx.fillStyle = '#a7b3c0'; ctx.font = '11px sans-serif'; ctx.fillText(p.toFixed(2), 4, y + 4);
+    ctx.fillStyle = '#a7b3c0'; ctx.font = '11px sans-serif'; ctx.fillText(p.toFixed(2), LEFT - 4, y + 4);
   }
   if (DATA.signal) {
     for (const s of DATA.signal) {
@@ -208,7 +209,9 @@ function draw() {
     ctx.fillRect(x - bw / 2, Math.min(y0, y1), bw, Math.max(1, Math.abs(y0 - y1)));
   }
   ctx.fillStyle = '#a7b3c0'; ctx.font = '10px sans-serif';
-  for (let k = 0; k < cs.length; k += Math.ceil(cs.length / 6)) {
+  ctx.textAlign = 'left';
+  const labelEvery = Math.max(1, Math.ceil(cs.length / 5));
+  for (let k = 0; k < cs.length; k += labelEvery) {
     ctx.fillText(cs[k].tr, LEFT + k * stepW, BOT + 16);
   }
 }
