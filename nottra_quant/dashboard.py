@@ -44,6 +44,7 @@ from urllib.parse import parse_qs, urlparse
 
 from . import antiloss, equity_history, session, tokenstore
 from . import mode as mode_mod
+from .backtest_fast import BacktestConfig, result_to_dict, run_backtest
 from .command_runner import CommandRunner
 from .context import context_overview
 from .costs import TIMEFRAME
@@ -55,6 +56,7 @@ from .lab_config import load_lab_config
 from .net import fetch_with_retry, http_json, http_text
 from .protection import ProtectionGuard, load_limits
 from .sentiment import current_sentiment
+from .sqlite_health import check_sqlite, corrupt_message
 from .supervisor import Supervisor
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -501,7 +503,7 @@ def decision_records(
     """
     path = Path(db_path) if db_path is not None else DECISIONS_DB
     if not path.exists():
-        return {"available": False, "reason": "non disponibile: nessun registro decisioni", "records": []}
+        return {"available": False, "reason": "Registro decisioni non disponibile: nessun registro decisioni", "records": [], "explain": "Nessun file registro decisioni. Si crea al primo avvio del sistema."}
     try:
         connection = sqlite3.connect(str(path))
         connection.row_factory = sqlite3.Row
@@ -523,7 +525,7 @@ def decision_records(
         ]
         connection.close()
     except sqlite3.Error as exc:
-        return {"available": False, "reason": f"non disponibile: registro decisioni illeggibile ({exc.__class__.__name__})", "records": []}
+        return {"available": False, "reason": "Registro decisioni non disponibile: " + str(exc), "records": [], "explain": corrupt_message(str(path), str(exc))}
     proposals = agent_proposals(limit=200).get("proposals") or []
     executed = [item for item in proposals if item.get("status") in ("executed", "approved", "pending")]
     records: list[dict[str, Any]] = []
@@ -752,6 +754,59 @@ def charts_payload() -> dict[str, Any]:
         "exposure": exposure,
         "trade_results": results,
     }
+
+
+def run_backtest_api(strategy: str = "buy_hold", slippage: str = "medium") -> dict[str, Any]:
+    """Run a backtest on cached BTC daily candles (paper, no real money)."""
+    path = ROOT / "user_data" / "data" / "coinbase" / "BTC_USD-1d.feather"
+    if not path.exists():
+        return {"available": False, "reason": "nessun dato cached per BTC 1d"}
+    try:
+        import pandas as pd
+        df = pd.read_feather(path)
+    except Exception as exc:
+        return {"available": False, "reason": f"lettura dati fallita: {exc}"}
+    candles = [{"open": float(r["open"]), "high": float(r["high"]),
+                "low": float(r["low"]), "close": float(r["close"])}
+               for _, r in df.iterrows()]
+
+    def buy_hold(hist):
+        return 1 if len(hist) == 1 else 0
+
+    def sma_cross(hist):
+        if len(hist) < 50:
+            return 0
+        a = sum(x["close"] for x in hist[-20:]) / 20
+        b = sum(x["close"] for x in hist[-50:]) / 50
+        return 1 if a > b else -1
+
+    def momentum(hist):
+        if len(hist) < 11:
+            return 0
+        if hist[-1]["close"] > hist[-11]["close"]:
+            return 1
+        if hist[-1]["close"] < hist[-11]["close"]:
+            return -1
+        return 0
+
+    strats = {"buy_hold": buy_hold, "sma_cross": sma_cross, "momentum": momentum}
+    fn = strats.get(strategy, buy_hold)
+    try:
+        cfg = BacktestConfig(fee_rate=0.001, slippage_level=slippage)
+    except Exception:
+        cfg = BacktestConfig(fee_rate=0.001, slippage_level="medium")
+    result = run_backtest(candles, fn, cfg)
+    out = result_to_dict(result)
+    out["available"] = True
+    out["strategy"] = strategy
+    out["instrument"] = "BTC"
+    out["timeframe"] = "1d"
+    out["bars"] = len(candles)
+    # downsample equity curve for the browser
+    ec = result.equity_curve
+    step = max(1, len(ec) // 60)
+    out["equity_curve"] = ec[::step]
+    return out
 
 
 def _csv_cell(value: Any) -> Any:
@@ -1084,7 +1139,17 @@ def registry(db_path: Path | None = None, limit: int = 8) -> dict[str, Any]:
             "decisions": [],
             "db": str(path),
         }
-    connection = sqlite3.connect(path)
+    try:
+        connection = sqlite3.connect(str(path))
+    except sqlite3.Error as exc:
+        return {
+            "available": False,
+            "reason": "Registro decisioni non disponibile: " + str(exc),
+            "explain": corrupt_message(str(path), str(exc)),
+            "protection_events": [],
+            "decisions": [],
+            "db": str(path),
+        }
     connection.row_factory = sqlite3.Row
     events: list[dict[str, Any]] = []
     decisions: list[dict[str, Any]] = []
@@ -1111,7 +1176,21 @@ def registry(db_path: Path | None = None, limit: int = 8) -> dict[str, Any]:
     except sqlite3.Error:
         decisions = []
     finally:
-        connection.close()
+        import contextlib
+        with contextlib.suppress(sqlite3.Error):
+            connection.close()
+    if not events and not decisions:
+        # could be corrupt; check integrity
+        health = check_sqlite(path)
+        if not health["ok"]:
+            return {
+                "available": False,
+                "reason": "Registro decisioni non disponibile: " + health["reason"],
+                "explain": corrupt_message(str(path), health["reason"]),
+                "protection_events": [],
+                "decisions": [],
+                "db": str(path),
+            }
     return {
         "available": True,
         "db": str(path),
@@ -1161,7 +1240,7 @@ def run_action(action: str) -> dict[str, Any]:
         command,
         cwd=ROOT,
         capture_output=True,
-        text=True,
+        text=True, encoding="utf-8", errors="replace",
         timeout=120,
         check=False,
     )
@@ -1522,6 +1601,14 @@ PAGE = """<!doctype html>
     <h2>Ultime decisioni</h2>
     <p class="lead">Le ultime decisioni del sistema, in ordine di tempo.</p>
     <div id="decisions" class="muted">...</div>
+  </section>
+<section class="grp-decisioni">
+    <h2>Laboratorio strategie (paper)</h2>
+    <p class="lead">Backtest su candele reali cached (BTC, 1d). Nessun soldo vero.</p>
+    <label>strategia <select id="lab-strategy"><option value="buy_hold">buy &amp; hold</option><option value="sma_cross">sma cross 20/50</option><option value="momentum">momentum 10</option></select></label>
+    <label>slippage <select id="lab-slippage"><option value="low">basso</option><option value="medium">medio</option><option value="high">alto</option></select></label>
+    <button onclick="runLab()">Esegui backtest</button>
+    <div id="lab-result" class="muted">...</div>
   </section>
 <section class="grp-decisioni">
     <h2>Grafici: esposizione e risultati delle operazioni</h2>
@@ -2614,6 +2701,28 @@ async function loadDecisionLog() {
       }).join("") + "</tbody></table>";
   } catch (err) { host.textContent = NA + ": " + err; }
 }
+
+async function runLab() {
+  const host = document.getElementById("lab-result"); if (!host) return;
+  const strategy = (document.getElementById("lab-strategy") || {}).value || "buy_hold";
+  const slippage = (document.getElementById("lab-slippage") || {}).value || "medium";
+  host.textContent = "esecuzione...";
+  try {
+    const payload = (await getJson("/api/backtest?strategy=" + encodeURIComponent(strategy) + "&slippage=" + encodeURIComponent(slippage))).body;
+    if (!payload.available) { host.textContent = esc(payload.reason || NA); return; }
+    host.innerHTML = "<p><strong>" + esc(strategy) + "</strong> su " + esc(payload.instrument) + " " + esc(payload.timeframe) + " (" + payload.bars + " barre)</p>" +
+      "<table><tr><th>trade</th><td>" + payload.num_trades + "</td></tr>" +
+      "<tr><th>% win</th><td>" + payload.win_rate + "</td></tr>" +
+      "<tr><th>rendimento %</th><td>" + payload.total_return_pct + "</td></tr>" +
+      "<tr><th>max drawdown %</th><td>" + payload.max_drawdown_pct + "</td></tr>" +
+      "<tr><th>profit factor</th><td>" + (payload.profit_factor == null ? "n/a" : payload.profit_factor) + "</td></tr>" +
+      "<tr><th>sharpe</th><td>" + (payload.sharpe == null ? "n/a" : payload.sharpe) + "</td></tr>" +
+      "<tr><th>esposizione %</th><td>" + payload.exposure_pct + "</td></tr>" +
+      "<tr><th>tempo ms</th><td>" + payload.elapsed_ms.toFixed(1) + "</td></tr></table>" +
+      "<p class=\"muted\">Paper trading: nessun soldo vero. Costi: fee 0.1% + slippage " + esc(slippage) + ".</p>";
+  } catch (e) { host.textContent = "errore: " + e; }
+}
+
 function drawSimpleChart(canvasId, points, key, color) {
   const canvas = document.getElementById(canvasId); if (!canvas) return;
   const ctx = canvas.getContext("2d"); ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -3452,7 +3561,8 @@ async function refresh() {
     ? "<table><tr><th>ora</th><th>coppia</th><th>segnale</th><th>prezzo</th><th>motivo</th></tr>" +
       registry.decisions.map(r => "<tr><td>" + esc(r.ts) + "</td><td>" + esc(r.pair) + "</td><td>" +
         esc(r.signal) + "</td><td>" + num(r.price) + "</td><td>" + esc(r.reason) + "</td></tr>").join("") + "</table>"
-    : NA + (registry.available ? " (nessuna decisione per ora)" : ": " + esc(registry.reason));
+    : NA + (registry.available ? " (nessuna decisione per ora)" : ": " + esc(registry.reason) +
+      " <button onclick=\"alert('" + esc((registry.explain || "").replace(/'/g, "\'")) + "')\">Spiega</button>");
 
   const news = (await getJson("/api/news")).body;
   document.getElementById("news").innerHTML = news.items.length
@@ -4254,6 +4364,10 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, decision_records(limit=limit_value, strategy=strategy_filter, outcome=outcome_filter))
             elif path == "/api/charts":
                 self._json(200, charts_payload())
+            elif path == "/api/backtest":
+                strategy = (query.get("strategy") or ["buy_hold"])[0]
+                slippage = (query.get("slippage") or ["medium"])[0]
+                self._json(200, run_backtest_api(strategy, slippage))
             elif path == "/api/agent":
                 self._json(200, agent_proposals())
             elif path == "/api/agent-memory":

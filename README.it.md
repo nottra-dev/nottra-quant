@@ -328,3 +328,12 @@ con la sua data vecchia in vista.
 - Prestazioni su 500 candele BTC 1h: 815 indicatori in 405.759 ms, catalogo intero 410.259 ms, memoria di picco 97072 byte (`reports/block57_perf.json`).
 - `docs/indicatori.md` generato dal catalogo; pagine `site/indicazioni.html` e `site/en/indicazioni.html` con ricerca, filtri e grafico; rotte `/indicazioni` e `/en/indicazioni` nella dashboard locale.
 - Report: `reports/block57.md`.
+
+## Blocco 60: backtest veloce e laboratorio strategie
+
+- `nottra_quant/backtest_fast.py`: motore con commissioni, slippage a 3 livelli, equity curve, drawdown, profit factor, Sharpe. Nessun look-ahead (test che lo verifica). 125.18 ms per 10.000 candele.
+- `tests/test_block60_backtest.py`: 10 test verdi (trade noto a mano, compra e tiene, nessuna operazione, dati costanti, divisione per zero, no look-ahead, costi riducono il rendimento).
+- `scripts/gen_backtest_results.py`: genera `site/backtest_results.json` (9 righe: 3 strategie x 3 livelli slippage) da candele BTC reali (Coinbase).
+- Dashboard: sezione "Laboratorio strategie" e API `/api/backtest`.
+- Pagine pubbliche: `site/confronto.html` e `site/en/confronto.html` con tabella backtest.
+- Report: `reports/block60.md`.

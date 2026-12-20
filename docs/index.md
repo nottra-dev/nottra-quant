@@ -187,3 +187,9 @@ lists the three tasks; `/api/guardians` includes `scheduled_tasks`.
 
 `nottra_quant/indicators.py` (motore a funzioni pure su `Series`, nessuna dipendenza nuova; funzioni del Block 36 ripristinate) e `nottra_quant/indicator_catalog.py` con 818 record: 815 indicatori misurabili (trend 558, momentum 207, volatilita 26, volume 10, statistiche 14) e 3 record orderflow (OrderFlowDelta, NetVolume, VolumeDelta) marcati "non misurato". Test: `tests/test_block57_indicators.py`, 7 passed. Prestazioni misurate su 500 candele BTC 1h: 815 indicatori in 405.759 ms, catalogo intero 410.259 ms, memoria di picco 97072 byte (`reports/block57_perf.json`). Documentazione: `docs/indicatori.md`. Pagine pubbliche IT/EN: `site/indicazioni.html`, `site/en/indicazioni.html` (ricerca, filtri per categoria, grafico canvas); dashboard locale: rotte `/indicazioni` e `/en/indicazioni`. Report: `reports/block57.md`.
 
+## Blocco 60 (2026-12-20)
+
+Fast backtest engine (`nottra_quant/backtest_fast.py`), 125.18 ms per
+10.000 candele, 10 test verdi. Public strategy comparison at
+`site/confronto.html` fed by `site/backtest_results.json` (9 rows,
+BTC 1d). Dashboard strategy lab at `/api/backtest`.

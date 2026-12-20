@@ -130,3 +130,12 @@ Scartate per regola, non solo per ora:
   dal comportamento "dato non aggiornato" quando il file manca.
 - Traduzioni delle pagine non elencate (Grafico, Qualità, Confronto, Verifiche):
   restano in italiano con link marcate `(IT)` dalle pagine inglesi.
+
+## Fatto e misurato (Blocco 60)
+
+| Voce | Prova | Numero |
+| --- | --- | --- |
+| Motore backtest veloce | `nottra_quant/backtest_fast.py`, `tests/test_block60_backtest.py` | 125.18 ms per 10.000 candele; 10 test verdi |
+| Confronto strategie pubblico | `site/backtest_results.json`, `site/confronto.html`, `site/en/confronto.html` | 9 righe (3 strategie x 3 livelli slippage), schema fisso, data e fonte dichiarate |
+| Laboratorio strategie (dashboard) | `nottra_quant/dashboard.py` (`/api/backtest`, sezione "Laboratorio strategie") | backtest su BTC 1d cached, 3 strategie, 3 livelli slippage |
+| Paper trading | tutto il blocco | nessuna promessa di rendimento; costi sempre mostrati |

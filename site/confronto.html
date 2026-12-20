@@ -133,10 +133,29 @@ main td code{overflow-wrap:anywhere;word-break:break-word}
 <h2>Cosa manca davvero</h2>
 <p>Grafico dei prezzi intraday, rapporto rischio/profitto esplicito, stop price e prezzo target per singolo segnale. Se servono, vanno aggiunti in un blocco futuro. Non li abbiamo oggi.</p>
 <p class="muted">Riferimenti: <a href="come-funziona.html">Come funziona</a>, <a href="limiti.html">Limiti</a>, <a href="qualita.html">Qualita'</a>.</p>
-<p class="muted">Fonte: test del repository e pagina <a href="qualita.html">/qualita</a>; ultimo controllo dei dati: 2026-12-19T12:43:56.322014+00:00 (reports/block51.json). Le funzioni non presenti sono dichiarate come mancanti.</p>
-<footer class="legal" id="fonte-dati"><p><strong>Fonte e data:</strong> dati scanner del 2026-12-19T12:43:56.322014+00:00 (reports/block51.json, reports/block52.json); fonti: Coinbase Exchange candele pubbliche 1g, Yahoo Finance chart API candele 1g, report locali in reports/. Dove un dato manca è scritto «non misurato». Prove in <a href="qualita.html">/qualita</a> e <a href="trasparenza.html">/trasparenza</a>. Pagine in inglese: <a href="en/index.html" hreflang="en">English</a>.</p></footer>
+<p class="muted">Fonte: test del repository e pagina <a href="qualita.html">/qualita</a>; ultimo controllo dei dati: 2026-12-20T20:46:37.483632+00:00 (reports/block51.json). Le funzioni non presenti sono dichiarate come mancanti.</p>
+<footer class="legal" id="fonte-dati"><p><strong>Fonte e data:</strong> dati scanner del 2026-12-20T20:46:37.483632+00:00 (reports/block51.json, reports/block52.json); fonti: Coinbase Exchange candele pubbliche 1g, Yahoo Finance chart API candele 1g, report locali in reports/. Dove un dato manca è scritto «non misurato». Prove in <a href="qualita.html">/qualita</a> e <a href="trasparenza.html">/trasparenza</a>. Pagine in inglese: <a href="en/index.html" hreflang="en">English</a>.</p></footer>
 <div class="state" role="note"><strong>SOLA LETTURA.</strong> Versione web in SOLA LETTURA: grafico, risultati, trasparenza e stato del sistema. Nessun ordine, nessuna chiave, nessuna modifica di configurazione, nessun endpoint che scrive. Le chiavi dell'exchange e l'esecuzione restano solo sul PC dell'utente: una chiave su un server la può leggere chiunque entri nel server, e chi la legge può muovere i soldi. Se servirà controllare da remoto si farà col PC acceso tramite tunnel privato, mai mettendo chiavi nel cloud.</div>
 <aside class="legal"><p>nottra-quant è un software di analisi e di simulazione. Non fornisce consulenza finanziaria e non esegue ordini. Tutti i risultati sono calcolati su dati storici in paper trading. I rendimenti passati non dicono nulla sul futuro. L'uso è a proprio rischio.</p></aside>
+
+<section id="backtest-results">
+<h2>Confronto strategie (backtest)</h2>
+<p class="muted">Fonte: site/backtest_results.json. Numeri misurati su candele giornaliere reali (Coinbase). Paper trading, nessun soldo vero.</p>
+<div id="bt-table">caricamento...</div>
+<script>
+fetch('backtest_results.json').then(r=>r.json()).then(d=>{
+  const rows = d.results || [];
+  let html = '<table><thead><tr><th>strategia</th><th>strumento</th><th>tf</th><th>periodo</th><th>trade</th><th>% win</th><th>rendimento %</th><th>max DD %</th><th>slippage</th><th>stato</th></tr></thead><tbody>';
+  for (const r of rows) {
+    html += '<tr><td>'+r.strategy+'</td><td>'+r.instrument+'</td><td>'+r.timeframe+'</td><td>'+r.period_start+' → '+r.period_end+'</td><td>'+r.num_trades+'</td><td>'+r.win_rate+'</td><td>'+r.total_return_pct+'</td><td>'+r.max_drawdown_pct+'</td><td>'+r.slippage_level+'</td><td>'+r.status+'</td></tr>';
+  }
+  html += '</tbody></table>';
+  html += '<p class="muted">Generato: '+d.generated_at+' — '+d.data_source+'</p>';
+  document.getElementById('bt-table').innerHTML = html;
+}).catch(e=>{ document.getElementById('bt-table').textContent = 'non disponibile'; });
+</script>
+</section>
+
 </main>
 </body>
 </html>

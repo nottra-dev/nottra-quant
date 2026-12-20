@@ -133,9 +133,28 @@ main td code{overflow-wrap:anywhere;word-break:break-word}
 <h2>What is really missing</h2>
 <p>Intraday price chart, explicit risk/reward ratio, stop price and target price for each signal. If needed, they must be added in a future block. We do not have them today.</p>
 <p class="muted">References: <a href="come-funziona.html">How it works</a>, <a href="limiti.html">Limits</a>, <a href="qualita.html">Quality</a>.</p>
-<p class="muted">Source: repository tests and page <a href="qualita.html">/qualita</a>; last data check: 2026-12-19T12:43:56.322014+00:00 (reports/block51.json). Features that are missing are declared as missing.</p>
-<footer class="legal" id="source-data"><p><strong>Source and date:</strong> scanner data of 2026-12-19T12:43:56.322014+00:00 (reports/block51.json, reports/block52.json); sources: Coinbase Exchange public 1d candles, Yahoo Finance chart API 1d candles, local reports in reports/. Where a value is missing the page writes «not measured». Proof on <a href="qualita.html">Quality</a> and <a href="trasparenza.html">Transparency</a>.</p></footer><div class="state" role="note"><strong>READ ONLY. Web version: chart, results, transparency and system state. No orders, no keys, no configuration change, no write endpoint.</strong></div>
+<p class="muted">Source: repository tests and page <a href="qualita.html">/qualita</a>; last data check: 2026-12-20T20:46:37.483632+00:00 (reports/block51.json). Features that are missing are declared as missing.</p>
+<footer class="legal" id="source-data"><p><strong>Source and date:</strong> scanner data of 2026-12-20T20:46:37.483632+00:00 (reports/block51.json, reports/block52.json); sources: Coinbase Exchange public 1d candles, Yahoo Finance chart API 1d candles, local reports in reports/. Where a value is missing the page writes «not measured». Proof on <a href="qualita.html">Quality</a> and <a href="trasparenza.html">Transparency</a>.</p></footer><div class="state" role="note"><strong>READ ONLY. Web version: chart, results, transparency and system state. No orders, no keys, no configuration change, no write endpoint.</strong></div>
 <aside class="legal"><p>nottra-quant is an analysis and simulation software. It does not predict the future, gives no financial advice and does not execute orders. All results are computed on historical data in paper trading. Past returns say nothing about the future. Use is at your own risk.</p></aside>
+
+<section id="backtest-results">
+<h2>Strategy comparison (backtest)</h2>
+<p class="muted">Source: site/backtest_results.json. Numbers measured on real daily candles (Coinbase). Paper trading, no real money.</p>
+<div id="bt-table">loading...</div>
+<script>
+fetch('../backtest_results.json').then(r=>r.json()).then(d=>{
+  const rows = d.results || [];
+  let html = '<table><thead><tr><th>strategy</th><th>instrument</th><th>tf</th><th>period</th><th>trades</th><th>win %</th><th>return %</th><th>max DD %</th><th>slippage</th><th>status</th></tr></thead><tbody>';
+  for (const r of rows) {
+    html += '<tr><td>'+r.strategy+'</td><td>'+r.instrument+'</td><td>'+r.timeframe+'</td><td>'+r.period_start+' to '+r.period_end+'</td><td>'+r.num_trades+'</td><td>'+r.win_rate+'</td><td>'+r.total_return_pct+'</td><td>'+r.max_drawdown_pct+'</td><td>'+r.slippage_level+'</td><td>'+r.status+'</td></tr>';
+  }
+  html += '</tbody></table>';
+  html += '<p class="muted">Generated: '+d.generated_at+' — '+d.data_source+'</p>';
+  document.getElementById('bt-table').innerHTML = html;
+}).catch(e=>{ document.getElementById('bt-table').textContent = 'unavailable'; });
+</script>
+</section>
+
 </main>
 </body>
 </html>
