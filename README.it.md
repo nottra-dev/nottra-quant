@@ -310,6 +310,16 @@ con la sua data vecchia in vista.
 - Il grafico non è ancora collegato alla dashboard (porta 8795).
 
 
+## Blocco 58: orderflow, footprint e volume profile/TPO con trade veri
+
+- `nottra_quant/trades.py`: trade reali pubblici da Kraken (Trades), 1005 trade XBTUSD, copertura ~15 minuti, lato aggressore presente, nessuna stima.
+- `nottra_quant/footprint.py`: footprint per candela (volume buy/sell, delta, cumulative delta, delta a chiusura, squilibri, stacked, assorbimento, divergenza). 15 candele 1m in 2.46 ms.
+- `nottra_quant/volume_profile.py`: volume profile (POC/VAH/VAL/HVN/LVN, value area 70%) e TPO a lettere (30 min). Parametri in un solo posto.
+- `site/footprint.html` e `site/en/footprint.html`: canvas footprint + volume profile + TPO, legenda, pannello "come si legge", auto-refresh 60s, avviso stale. Dati in `site/footprint.json` (schema `footprint/v1`).
+- Test: `tests/test_block58_trades.py`, `tests/test_block58_footprint.py`, `tests/test_block58_volume_profile.py` (22 passed).
+- CI: 834 passed, 2 skipped, 0 failed, coverage 82.52%.
+- Report: `reports/block58.md`.
+
 ## Blocco 57: libreria indicatori (815 indicatori misurabili)
 
 - `nottra_quant/indicators.py`: motore a funzioni pure su `Series`; funzioni pandas/numpy del Block 36 ripristinate; fix `adx`/`dmi`.

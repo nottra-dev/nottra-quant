@@ -2,7 +2,7 @@
 
 Regola: ogni voce dice se è **fatta e misurata**, **proposta da misurare** o
 **scartata**. Nessuna promessa di rendimento. I numeri vengono dai file in
-`reports/` e dai test in `tests/`. Data ultimo aggiornamento: 2026-12-19.
+`reports/` e dai test in `tests/`. Data ultimo aggiornamento: 2026-12-20.
 
 Regola fissa del Blocco 54: **nessuna proposta di previsione o promessa di
 rendimento** è ammessa in questo progetto. Se una proposta chiede di prevedere
@@ -10,7 +10,22 @@ il futuro o di promettere un rendimento, viene **scartata** e scritta tra le
 voci scartate. I test misurati non sostengono previsioni né rendimenti
 promessi (Blocchi 40, 41, 52: tutte SCARTARE o non promosse).
 
+## Fatto e misurato (Blocco 58)
+
+| Voce | Prova | Numero |
+| --- | --- | --- |
+| Trade reali (Kraken public Trades) | `nottra_quant/trades.py`, `reports/block58_trades.json`, `scripts/gen_trades.py`, test `tests/test_block58_trades.py` | 1005 trade XBTUSD, copertura ~15 minuti (limite della fonte pubblica Kraken); lato aggressore presente (b/s), nessuna stima |
+| Footprint per candela | `nottra_quant/footprint.py`, test `tests/test_block58_footprint.py` | 8 test: volume buy/sell, delta, squilibri (>=3:1), stacked, assorbimento, divergenza, delta cumulativo e delta a chiusura; 15 candele 1m in 2.46 ms su 1005 trade |
+| Volume profile e TPO | `nottra_quant/volume_profile.py`, test `tests/test_block58_volume_profile.py` | POC/VAH/VAL, HVN/LVN, value area 70%; TPO a lettere (30 min), initial balance, estensione, doppia distribuzione; parametri in un solo posto |
+| Pagine IT/EN | `site/footprint.html`, `site/en/footprint.html`, `scripts/gen_footprint_pages.py`, `nottra_quant/footprint_page.py` | canvas footprint + volume profile + TPO, legenda, pannello "come si legge" con esempio dai dati; auto-refresh 60s, avviso stale; nessun overflow a 390/768/1440 px (screenshot `screenshots/`) |
+| Dati pubblici | `site/footprint.json` | schema `footprint/v1`, 15 candele, POC/VAH/VAL, TPO; fonte e ora Europe/Rome dichiarate |
+| Test | `tests/test_block58_trades.py`, `tests/test_block58_footprint.py`, `tests/test_block58_volume_profile.py` | 22 passed, 0 failed |
+| CI | `ci` | 834 passed, 2 skipped, 0 failed, coverage 82.52% (gate 80%), ruff clean |
+| Paper trading | tutto il blocco | nessuna promessa di rendimento; nessun numero inventato; valori non misurati scritti come "non misurato" |
+
 ## Fatto e misurato (Blocco 57)
+
+
 
 | Voce | Prova | Numero |
 | --- | --- | --- |
