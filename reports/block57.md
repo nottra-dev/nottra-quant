@@ -82,5 +82,11 @@ corretto usando l'ora corrente, cosi' il test non dipende piu' dal calendario.
   quindi il volume usato nelle prove e' derivato dalla variazione di chiusura.
 - Prestazioni su altri simboli, time frame o numero di candele: misurate
   solo su BTC 1h con 500 candele.
-- Push e deploy Vercel: token di push non valido; deploy non eseguito in
-  questo blocco.
+- Push su GitHub: non eseguito, il token in riga di comando non e' valido
+  ("Invalid username or token").
+- Deploy Vercel: eseguito in produzione (deployment
+  site-nc5emfvxy-axsenxzcs-projects.vercel.app). curl dopo il deploy:
+  /indicazioni -> 200, /en/indicazioni -> 200, /indicazioni.html -> 200
+  (redirect 308 da cleanUrls). Nelle pagine live si legge "815 indicatori
+  misurabili | 3 record non misurati" (IT) e "815 measurable indicators |
+  3 records not measured" (EN).

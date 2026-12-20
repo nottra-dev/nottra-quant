@@ -21,7 +21,7 @@ promessi (Blocchi 40, 41, 52: tutte SCARTARE o non promosse).
 | Pagine IT/EN | `site/indicazioni.html`, `site/en/indicazioni.html`, `scripts/gen_indicator_pages.py` | 818 record ricercabili e filtrabili per categoria, testa con 815/3 veri, grafico canvas per 803 indicatori; nessun overflow a 390/768/1440 px (screenshot `docs/block57/`) |
 | Dashboard locale | `nottra_quant/dashboard.py` | rotte `/indicazioni` e `/en/indicazioni` (200), link nel menu |
 | Report | `reports/block57.md` | cosa fatto, numeri misurati, cosa resta "non misurato" |
-| Push e deploy | Vercel | non misurato (token di push non valido, deploy non eseguito in questo blocco) |
+| Deploy Vercel | https://site-jade-eight-50.vercel.app/indicazioni, /en/indicazioni | 200; testa con 815 indicatori misurabili / 3 non misurati; push GitHub non eseguito (token non valido) |
 
 ## Fatto e misurato (Blocco 56)
 
