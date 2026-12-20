@@ -1434,6 +1434,7 @@ PAGE = """<!doctype html>
   <a href="#grafico">Grafico (Block 36)</a>
   <a href="/grafico_intraday">Grafico intraday (Block 56)</a>
   <a href="/indicazioni">Catalogo indicatori (Block 57)</a>
+  <a href="/footprint">Footprint e volume profile (Block 58)</a>
   <a href="#costi-tasse">8. Costi e tasse</a>
   <a href="#trasparenza">9. Trasparenza</a>
 </nav>
@@ -4165,6 +4166,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._send(200, page.read_text(encoding="utf-8"), "text/html; charset=utf-8")
             else:
                 self._send(404, json.dumps({"error": "indicazioni.html non trovato"}), "application/json")
+            return
+        if path in ("/footprint", "/en/footprint"):
+            page = ROOT / "site" / ("en/footprint.html" if path.startswith("/en/") else "footprint.html")
+            if page.is_file():
+                self._send(200, page.read_text(encoding="utf-8"), "text/html; charset=utf-8")
+            else:
+                self._send(404, json.dumps({"error": "footprint.html non trovato"}), "application/json")
             return
         try:
             if path == "/api/price":
