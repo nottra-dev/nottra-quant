@@ -356,11 +356,11 @@ def _adx_dmi(series: Series, period: int):
 
 
 def adx(series: Series, period: int = 14) -> list[float]:
-    return _adx_dmi(series, period, period)[0]
+    return _adx_dmi(series, period)[0]
 
 
 def dmi(series: Series, period: int = 14, atr_len: int = 14) -> list[float]:
-    return _adx_dmi(series, period, period)[1]
+    return _adx_dmi(series, period)[1]
 
 
 def aroon(series: Series, p: int = 5, q: int = 3) -> list[float]:
