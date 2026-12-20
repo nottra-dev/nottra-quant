@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footprint and volume profile - nottra-quant</title>
+<style>
+body{margin:0;font:400 15px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#0d1117;color:#e6edf3}
+main{padding:16px;max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+#hdr{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px 14px;font-size:14px}
+#warn{background:#2a2110;border:1px solid #8a6d1f;color:#e3b341;border-radius:8px;padding:10px 14px;font-size:14px;display:none}
+#meta{font-size:12px;color:#a7b3c0}
+#controls{display:flex;gap:8px;flex-wrap:wrap}
+button{background:#1c232e;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:14px}
+canvas{border:1px solid #30363d;border-radius:8px;background:#0b0f14;max-width:100%}
+#grid{display:grid;grid-template-columns:1fr 320px;gap:10px}
+@media (max-width:768px){#grid{grid-template-columns:1fr}}
+.panel{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px}
+.panel h3{margin:0 0 8px 0;font-size:14px;color:#e6edf3}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#a7b3c0}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+#how{font-size:13px;line-height:1.5;color:#c9d1d9}
+#how ul{margin:6px 0;padding-left:18px}
+#ex{font-size:13px;color:#a7b3c0;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+<div id="hdr">Footprint 1m | XBTUSD | Fonte: Kraken pubblico (Trades) | Trade: 1005 | Aggiornato: 2026-12-20T20:57:32.008654+01:00</div>
+<div id="warn"></div>
+<div id="meta">Last update: 2026-12-20T19:57:32.008654+00:00</div>
+<div id="controls"><button id="zout">-</button><button id="zreset">Reset</button><button id="zin">+</button></div>
+<div id="grid">
+  <canvas id="fp"></canvas>
+  <div>
+    <canvas id="vp"></canvas>
+    <div class="panel" style="margin-top:10px">
+      <h3>Buy/Sell</h3>
+      <div class="legend">
+        <span><span class="dot" style="background:#3fb950"></span>Buy</span>
+        <span><span class="dot" style="background:#ff7b72"></span>Sell</span>
+        <span><span class="dot" style="background:#f0c000"></span>POC</span>
+        <span><span class="dot" style="background:#58a6ff"></span>VAH/VAL</span>
+        <span><span class="dot" style="background:#d29922"></span>Absorption</span>
+        <span><span class="dot" style="background:#bc8cff"></span>Divergence</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="panel">
+  <h3>How to read</h3>
+  <div id="how"><ul id="howlist"></ul></div>
+  <div id="ex"></div>
+</div>
+</main>
+<script>
+const DATA = {"schema": "footprint/v1", "source": "Kraken pubblico (Trades)", "symbol": "XBTUSD", "trade_count": 1005, "coverage_from": "2026-12-20T19:40:33.975140+00:00", "coverage_to": "2026-12-20T19:54:02.671886+00:00", "generated_at_utc": "2026-12-20T19:57:32.008654+00:00", "generated_at_rome": "2026-12-20T20:57:32.008654+01:00", "stale_after_seconds": 300, "refresh_interval_seconds": 60, "timeframe_minutes": 1, "bin_size": 2.0, "candles": [{"open_time": "2026-12-20T19:40:33.975140+00:00", "trade_count": 27, "open": 46804.0, "high": 46806.0, "low": 46802.0, "close": 46806.0, "total_volume": 0.04322903999999999, "buy_volume": 0.03797749, "sell_volume": 0.005251549999999999, "delta": 0.03272594, "cumulative_delta": 0.03272594, "delta_at_close": 0.03272594, "max_delta": 0.021934570000000004, "min_delta": 0.0014302800000000001, "levels": {"46804.0": {"buy": 0.00149028, "sell": 6e-05}, "46802.0": {"buy": 0.026125170000000003, "sell": 0.004190599999999999}, "46806.0": {"buy": 0.010362040000000001, "sell": 0.00100095}}, "imbalances": [{"price": 46804.0, "side": "buy", "ratio": 24.838}, {"price": 46802.0, "side": "buy", "ratio": 6.234231374982104}, {"price": 46806.0, "side": "buy", "ratio": 10.352205404865378}], "stacked_imbalances": [{"side": "buy", "prices": [46802.0, 46804.0, 46806.0]}], "absorptions": [], "divergence": false, "close_time": "2026-12-20T19:40:56.954354+00:00"}, {"open_time": "2026-12-20T19:41:02.083569+00:00", "trade_count": 89, "open": 46806.0, "high": 46834.0, "low": 46806.0, "close": 46828.0, "total_volume": 0.7900092199999997, "buy_volume": 0.19999553000000003, "sell_volume": 0.5900136900000001, "delta": -0.3900181600000001, "cumulative_delta": -0.3572922200000001, "delta_at_close": -0.3572922200000001, "max_delta": 0.07842150000000002, "min_delta": -0.53375255, "levels": {"46806.0": {"buy": 0.08395450000000002, "sell": 0.005533}, "46808.0": {"buy": 0.0006950000000000001, "sell": 0.00013954}, "46810.0": {"buy": 0.0011200000000000001, "sell": 0.0}, "46814.0": {"buy": 0.00025, "sell": 0.0}, "46816.0": {"buy": 6e-05, "sell": 0.0}, "46818.0": {"buy": 0.00039, "sell": 0.0216817}, "46820.0": {"buy": 0.0042520100000000005, "sell": 0.53800456}, "46822.0": {"buy": 0.0001, "sell": 0.0}, "46824.0": {"buy": 0.00031, "sell": 0.0}, "46826.0": {"buy": 0.00016, "sell": 0.0}, "46828.0": {"buy": 0.02378698, "sell": 0.00023704}, "46830.0": {"buy": 0.0548429, "sell": 0.02394285}, "46832.0": {"buy": 0.00016, "sell": 0.0}, "46834.0": {"buy": 0.02991414, "sell": 0.000475}}, "imbalances": [{"price": 46806.0, "side": "buy", "ratio": 15.173414061088021}, {"price": 46808.0, "side": "buy", "ratio": 4.980650709473986}, {"price": 46810.0, "side": "buy", "ratio": Infinity}, {"price": 46814.0, "side": "buy", "ratio": Infinity}, {"price": 46816.0, "side": "buy", "ratio": Infinity}, {"price": 46818.0, "side": "sell", "ratio": 55.59410256410257}, {"price": 46820.0, "side": "sell", "ratio": 126.52946724019932}, {"price": 46822.0, "side": "buy", "ratio": Infinity}, {"price": 46824.0, "side": "buy", "ratio": Infinity}, {"price": 46826.0, "side": "buy", "ratio": Infinity}, {"price": 46828.0, "side": "buy", "ratio": 100.35006749915625}, {"price": 46832.0, "side": "buy", "ratio": Infinity}, {"price": 46834.0, "side": "buy", "ratio": 62.97713684210526}], "stacked_imbalances": [{"side": "buy", "prices": [46806.0, 46808.0, 46810.0, 46814.0, 46816.0]}, {"side": "sell", "prices": [46818.0, 46820.0]}, {"side": "buy", "prices": [46822.0, 46824.0, 46826.0, 46828.0]}, {"side": "buy", "prices": [46832.0, 46834.0]}], "absorptions": [], "divergence": true, "close_time": "2026-12-20T19:41:59.333625+00:00"}, {"open_time": "2026-12-20T19:42:01.073925+00:00", "trade_count": 86, "open": 46826.0, "high": 46848.0, "low": 46824.0, "close": 46848.0, "total_volume": 0.9110732799999992, "buy_volume": 0.8052605199999995, "sell_volume": 0.10581276, "delta": 0.6994477599999995, "cumulative_delta": 0.3421555399999994, "delta_at_close": 0.3421555399999994, "max_delta": 0.46716677999999995, "min_delta": -0.03749004, "levels": {"46826.0": {"buy": 0.002255, "sell": 0.0030012199999999998}, "46824.0": {"buy": 0.061991849999999994, "sell": 0.00029}, "46828.0": {"buy": 0.02120003, "sell": 0.0}, "46830.0": {"buy": 0.46716677999999995, "sell": 0.0}, "46832.0": {"buy": 0.0001, "sell": 0.0}, "46836.0": {"buy": 0.00283593, "sell": 0.036513159999999996}, "46838.0": {"buy": 0.00321676, "sell": 0.0246257}, "46834.0": {"buy": 0.0, "sell": 0.03749004}, "46840.0": {"buy": 6e-05, "sell": 0.0}, "46842.0": {"buy": 0.00016, "sell": 0.0}, "46844.0": {"buy": 0.022069710000000003, "sell": 0.0}, "46848.0": {"buy": 0.22420446000000002, "sell": 0.00232187}, "46846.0": {"buy": 0.0, "sell": 0.00157077}}, "imbalances": [{"price": 46824.0, "side": "buy", "ratio": 213.765}, {"price": 46828.0, "side": "buy", "ratio": Infinity}, {"price": 46830.0, "side": "buy", "ratio": Infinity}, {"price": 46832.0, "side": "buy", "ratio": Infinity}, {"price": 46836.0, "side": "sell", "ratio": 12.875197906859476}, {"price": 46838.0, "side": "sell", "ratio": 7.655435904450441}, {"price": 46834.0, "side": "sell", "ratio": Infinity}, {"price": 46840.0, "side": "buy", "ratio": Infinity}, {"price": 46842.0, "side": "buy", "ratio": Infinity}, {"price": 46844.0, "side": "buy", "ratio": Infinity}, {"price": 46848.0, "side": "buy", "ratio": 96.5620211295206}, {"price": 46846.0, "side": "sell", "ratio": Infinity}], "stacked_imbalances": [{"side": "buy", "prices": [46828.0, 46830.0, 46832.0]}, {"side": "sell", "prices": [46834.0, 46836.0, 46838.0]}, {"side": "buy", "prices": [46840.0, 46842.0, 46844.0]}], "absorptions": [], "divergence": false, "close_time": "2026-12-20T19:42:59.124966+00:00"}, {"open_time": "2026-12-20T19:43:00.127935+00:00", "trade_count": 85, "open": 46848.0, "high": 46892.0, "low": 46848.0, "close": 46882.0, "total_volume": 2.9371101800000035, "buy_volume": 2.8718168600000036, "sell_volume": 0.06529332, "delta": 2.8065235400000037, "cumulative_delta": 3.148679080000003, "delta_at_close": 3.148679080000003, "max_delta": 2.7801170400000004, "min_delta": -0.029487440000000004, "levels": {"46848.0": {"buy": 2.7801170400000004, "sell": 0.0}, "46850.0": {"buy": 0.0001, "sell": 0.0}, "46852.0": {"buy": 6e-05, "sell": 0.0}, "46854.0": {"buy": 0.0197701, "sell": 0.0}, "46856.0": {"buy": 0.000435, "sell": 0.0025}, "46858.0": {"buy": 0.0001, "sell": 0.0}, "46860.0": {"buy": 0.00408255, "sell": 0.0}, "46862.0": {"buy": 0.000435, "sell": 0.0}, "46864.0": {"buy": 0.0024197199999999998, "sell": 0.02134568}, "46866.0": {"buy": 0.0049318800000000005, "sell": 0.00018910999999999998}, "46868.0": {"buy": 0.0008151500000000001, "sell": 0.0}, "46870.0": {"buy": 0.00016, "sell": 0.0}, "46872.0": {"buy": 0.00016, "sell": 0.0}, "46874.0": {"buy": 0.02305942, "sell": 0.0}, "46876.0": {"buy": 6e-05, "sell": 0.0}, "46878.0": {"buy": 0.00025, "sell": 0.0}, "46880.0": {"buy": 0.00016, "sell": 0.0}, "46882.0": {"buy": 0.021781699999999998, "sell": 6.956e-05}, "46888.0": {"buy": 0.00190777, "sell": 0.000475}, "46886.0": {"buy": 6e-05, "sell": 6e-05}, "46884.0": {"buy": 0.01069153, "sell": 0.04017897}, "46890.0": {"buy": 0.00016, "sell": 0.0}, "46892.0": {"buy": 0.0001, "sell": 0.000475}}, "imbalances": [{"price": 46848.0, "side": "buy", "ratio": Infinity}, {"price": 46850.0, "side": "buy", "ratio": Infinity}, {"price": 46852.0, "side": "buy", "ratio": Infinity}, {"price": 46854.0, "side": "buy", "ratio": Infinity}, {"price": 46856.0, "side": "sell", "ratio": 5.747126436781609}, {"price": 46858.0, "side": "buy", "ratio": Infinity}, {"price": 46860.0, "side": "buy", "ratio": Infinity}, {"price": 46862.0, "side": "buy", "ratio": Infinity}, {"price": 46864.0, "side": "sell", "ratio": 8.821549600780257}, {"price": 46866.0, "side": "buy", "ratio": 26.07942467347047}, {"price": 46868.0, "side": "buy", "ratio": Infinity}, {"price": 46870.0, "side": "buy", "ratio": Infinity}, {"price": 46872.0, "side": "buy", "ratio": Infinity}, {"price": 46874.0, "side": "buy", "ratio": Infinity}, {"price": 46876.0, "side": "buy", "ratio": Infinity}, {"price": 46878.0, "side": "buy", "ratio": Infinity}, {"price": 46880.0, "side": "buy", "ratio": Infinity}, {"price": 46882.0, "side": "buy", "ratio": 313.1354226566992}, {"price": 46888.0, "side": "buy", "ratio": 4.016357894736842}, {"price": 46884.0, "side": "sell", "ratio": 3.7580187307148747}, {"price": 46890.0, "side": "buy", "ratio": Infinity}, {"price": 46892.0, "side": "sell", "ratio": 4.75}], "stacked_imbalances": [{"side": "buy", "prices": [46848.0, 46850.0, 46852.0, 46854.0]}, {"side": "buy", "prices": [46858.0, 46860.0, 46862.0]}, {"side": "buy", "prices": [46866.0, 46868.0, 46870.0, 46872.0, 46874.0, 46876.0, 46878.0, 46880.0, 46882.0]}, {"side": "buy", "prices": [46888.0, 46890.0]}], "absorptions": [], "divergence": false, "close_time": "2026-12-20T19:43:58.095397+00:00"}, {"open_time": "2026-12-20T19:44:02.966717+00:00", "trade_count": 49, "open": 46882.0, "high": 46882.0, "low": 46860.0, "close": 46866.0, "total_volume": 0.12199837000000002, "buy_volume": 0.08008665000000002, "sell_volume": 0.041911720000000006, "delta": 0.03817493000000002, "cumulative_delta": 3.186854010000003, "delta_at_close": 3.186854010000003, "max_delta": 0.030660009999999994, "min_delta": -0.00025, "levels": {"46882.0": {"buy": 0.00026459, "sell": 0.00036543999999999997}, "46880.0": {"buy": 0.0, "sell": 6e-05}, "46876.0": {"buy": 0.0, "sell": 0.00016195}, "46872.0": {"buy": 0.009325670000000001, "sell": 0.00186833}, "46870.0": {"buy": 0.0, "sell": 0.00016}, "46868.0": {"buy": 0.0, "sell": 0.00016}, "46866.0": {"buy": 0.06893102, "sell": 0.03827101}, "46864.0": {"buy": 0.0, "sell": 0.00025}, "46862.0": {"buy": 0.00016, "sell": 0.0001}, "46860.0": {"buy": 0.00140537, "sell": 0.00051499}}, "imbalances": [{"price": 46880.0, "side": "sell", "ratio": Infinity}, {"price": 46876.0, "side": "sell", "ratio": Infinity}, {"price": 46872.0, "side": "buy", "ratio": 4.9914469071309675}, {"price": 46870.0, "side": "sell", "ratio": Infinity}, {"price": 46868.0, "side": "sell", "ratio": Infinity}, {"price": 46864.0, "side": "sell", "ratio": Infinity}], "stacked_imbalances": [{"side": "sell", "prices": [46868.0, 46870.0]}, {"side": "sell", "prices": [46876.0, 46880.0]}], "absorptions": [], "divergence": true, "close_time": "2026-12-20T19:44:53.823917+00:00"}, {"open_time": "2026-12-20T19:45:00.175128+00:00", "trade_count": 90, "open": 46866.0, "high": 46888.0, "low": 46866.0, "close": 46868.0, "total_volume": 0.30067037999999985, "buy_volume": 0.25935015, "sell_volume": 0.04132023, "delta": 0.21802992, "cumulative_delta": 3.404883930000003, "delta_at_close": 3.404883930000003, "max_delta": 0.09246260999999997, "min_delta": -0.01572961, "levels": {"46866.0": {"buy": 0.09246260999999997, "sell": 0.0}, "46868.0": {"buy": 6e-05, "sell": 4.559e-05}, "46870.0": {"buy": 0.09289899000000001, "sell": 0.01427909}, "46872.0": {"buy": 0.04733533, "sell": 0.00053502}, "46874.0": {"buy": 0.00016, "sell": 0.0030545299999999997}, "46876.0": {"buy": 6e-05, "sell": 0.00016}, "46878.0": {"buy": 0.00817655, "sell": 0.0}, "46880.0": {"buy": 0.000635, "sell": 0.01636461}, "46882.0": {"buy": 0.00016, "sell": 6e-05}, "46884.0": {"buy": 0.01400593, "sell": 0.000435}, "46886.0": {"buy": 0.0033957400000000004, "sell": 0.005911390000000001}, "46888.0": {"buy": 0.0, "sell": 0.000475}}, "imbalances": [{"price": 46866.0, "side": "buy", "ratio": Infinity}, {"price": 46870.0, "side": "buy", "ratio": 6.5059461072099145}, {"price": 46872.0, "side": "buy", "ratio": 88.47394489925611}, {"price": 46874.0, "side": "sell", "ratio": 19.0908125}, {"price": 46878.0, "side": "buy", "ratio": Infinity}, {"price": 46880.0, "side": "sell", "ratio": 25.771039370078743}, {"price": 46884.0, "side": "buy", "ratio": 32.19754022988506}, {"price": 46888.0, "side": "sell", "ratio": Infinity}], "stacked_imbalances": [{"side": "buy", "prices": [46870.0, 46872.0]}], "absorptions": [], "divergence": false, "close_time": "2026-12-20T19:45:59.930109+00:00"}, {"open_time": "2026-12-20T19:46:02.262605+00:00", "trade_count": 51, "open": 46868.0, "high": 46868.0, "low": 46856.0, "close": 46860.0, "total_volume": 0.30781786999999994, "buy_volume": 0.28452909, "sell_volume": 0.023288780000000002, "delta": 0.26124031, "cumulative_delta": 3.666124240000003, "delta_at_close": 3.666124240000003, "max_delta": 0.16248791999999998, "min_delta": -0.00817881, "levels": {"46868.0": {"buy": 0.16548100999999998, "sell": 0.00299309}, "46866.0": {"buy": 0.0, "sell": 6e-05}, "46864.0": {"buy": 0.0, "sell": 0.00032}, "46862.0": {"buy": 0.00076001, "sell": 0.0083452}, "46860.0": {"buy": 0.00227273, "sell": 0.0032316800000000002}, "46858.0": {"buy": 0.11601534000000001, "sell": 0.00016}, "46856.0": {"buy": 0.0, "sell": 0.00817881}}, "imbalances": [{"price": 46868.0, "side": "buy", "ratio": 55.28768262898877}, {"price": 46866.0, "side": "sell", "ratio": Infinity}, {"price": 46864.0, "side": "sell", "ratio": Infinity}, {"price": 46862.0, "side": "sell", "ratio": 10.980381837081092}, {"price": 46858.0, "side": "buy", "ratio": 725.095875}, {"price": 46856.0, "side": "sell", "ratio": Infinity}], "stacked_imbalances": [{"side": "sell", "prices": [46862.0, 46864.0, 46866.0]}], "absorptions": [], "divergence": true, "close_time": "2026-12-20T19:46:58.408541+00:00"}, {"open_time": "2026-12-20T19:47:00.109468+00:00", "trade_count": 58, "open": 46868.0, "high": 46868.0, "low": 46856.0, "close": 46856.0, "total_volume": 0.31812463000000013, "buy_volume": 0.057592080000000004, "sell_volume": 0.26053255, "delta": -0.20294046999999998, "cumulative_delta": 3.4631837700000028, "delta_at_close": 3.4631837700000028, "max_delta": 0.013048170000000001, "min_delta": -0.19610075000000002, "levels": {"46868.0": {"buy": 0.0, "sell": 0.0159773}, "46866.0": {"buy": 0.03882608, "sell": 0.028457730000000004}, "46864.0": {"buy": 0.0, "sell": 0.19610075000000002}, "46862.0": {"buy": 0.00204872, "sell": 0.01299178}, "46860.0": {"buy": 0.0, "sell": 6e-05}, "46858.0": {"buy": 0.01671728, "sell": 0.0036691099999999997}, "46856.0": {"buy": 0.0, "sell": 0.00327588}}, "imbalances": [{"price": 46868.0, "side": "sell", "ratio": Infinity}, {"price": 46864.0, "side": "sell", "ratio": Infinity}, {"price": 46862.0, "side": "sell", "ratio": 6.341413175055645}, {"price": 46860.0, "side": "sell", "ratio": Infinity}, {"price": 46858.0, "side": "buy", "ratio": 4.556222081104138}, {"price": 46856.0, "side": "sell", "ratio": Infinity}], "stacked_imbalances": [{"side": "sell", "prices": [46860.0, 46862.0, 46864.0]}], "absorptions": [], "divergence": false, "close_time": "2026-12-20T19:47:58.253960+00:00"}, {"open_time": "2026-12-20T19:48:02.840453+00:00", "trade_count": 42, "open": 46858.0, "high": 46864.0, "low": 46856.0, "close": 46864.0, "total_volume": 0.93278658, "buy_volume": 0.37013218999999997, "sell_volume": 0.56265439, "delta": -0.19252219999999998, "cumulative_delta": 3.270661570000003, "delta_at_close": 3.270661570000003, "max_delta": 0.1732031, "min_delta": -0.42763654, "levels": {"46858.0": {"buy": 0.1732031, "sell": 0.0}, "46856.0": {"buy": 0.0, "sell": 0.42763654}, "46864.0": {"buy": 0.19692908999999995, "sell": 0.12684271}, "46862.0": {"buy": 0.0, "sell": 0.00817514}}, "imbalances": [{"price": 46858.0, "side": "buy", "ratio": Infinity}, {"price": 46856.0, "side": "sell", "ratio": Infinity}, {"price": 46862.0, "side": "sell", "ratio": Infinity}], "stacked_imbalances": [], "absorptions": [], "divergence": true, "close_time": "2026-12-20T19:48:55.871128+00:00"}, {"open_time": "2026-12-20T19:49:00.774255+00:00", "trade_count": 85, "open": 46864.0, "high": 46864.0, "low": 46830.0, "close": 46830.0, "total_volume": 4.273857750000002, "buy_volume": 0.40896702000000007, "sell_volume": 3.8648907300000013, "delta": -3.4559237100000013, "cumulative_delta": -0.18526213999999852, "delta_at_close": -0.18526213999999852, "max_delta": 0.20596744999999997, "min_delta": -3.5614437700000003, "levels": {"46864.0": {"buy": 0.19254349999999998, "sell": 0.01926881}, "46860.0": {"buy": 0.0, "sell": 0.00016}, "46858.0": {"buy": 0.00151845, "sell": 0.00039380000000000003}, "46856.0": {"buy": 0.0, "sell": 3.5614437700000003}, "46854.0": {"buy": 0.0, "sell": 6e-05}, "46852.0": {"buy": 0.0, "sell": 0.00031}, "46850.0": {"buy": 0.0, "sell": 0.011360529999999999}, "46848.0": {"buy": 0.0, "sell": 0.00055}, "46846.0": {"buy": 0.0, "sell": 0.00016}, "46844.0": {"buy": 0.0, "sell": 0.00016}, "46842.0": {"buy": 0.0, "sell": 6e-05}, "46840.0": {"buy": 0.20650244999999998, "sell": 0.000535}, "46838.0": {"buy": 0.0, "sell": 0.00329758}, "46836.0": {"buy": 0.0, "sell": 0.00016}, "46834.0": {"buy": 0.0, "sell": 0.0001}, "46832.0": {"buy": 0.00206787, "sell": 0.024700709999999997}, "46830.0": {"buy": 0.00633475, "sell": 0.24217053}}, "imbalances": [{"price": 46864.0, "side": "buy", "ratio": 9.99249564451567}, {"price": 46860.0, "side": "sell", "ratio": Infinity}, {"price": 46858.0, "side": "buy", "ratio": 3.8558913153885217}, {"price": 46856.0, "side": "sell", "ratio": Infinity}, {"price": 46854.0, "side": "sell", "ratio": Infinity}, {"price": 46852.0, "side": "sell", "ratio": Infinity}, {"price": 46850.0, "side": "sell", "ratio": Infinity}, {"price": 46848.0, "side": "sell", "ratio": Infinity}, {"price": 46846.0, "side": "sell", "ratio": Infinity}, {"price": 46844.0, "side": "sell", "ratio": Infinity}, {"price": 46842.0, "side": "sell", "ratio": Infinity}, {"price": 46840.0, "side": "buy", "ratio": 385.98588785046724}, {"price": 46838.0, "side": "sell", "ratio": Infinity}, {"price": 46836.0, "side": "sell", "ratio": Infinity}, {"price": 46834.0, "side": "sell", "ratio": Infinity}, {"price": 46832.0, "side": "sell", "ratio": 11.945001378229772}, {"price": 46830.0, "side": "sell", "ratio": 38.22890090374521}], "stacked_imbalances": [{"side": "sell", "prices": [46830.0, 46832.0, 46834.0, 46836.0, 46838.0]}, {"side": "sell", "prices": [46842.0, 46844.0, 46846.0, 46848.0, 46850.0, 46852.0, 46854.0, 46856.0]}], "absorptions": [], "divergence": false, "close_time": "2026-12-20T19:49:58.696225+00:00"}, {"open_time": "2026-12-20T19:50:00.709141+00:00", "trade_count": 88, "open": 46830.0, "high": 46860.0, "low": 46830.0, "close": 46860.0, "total_volume": 0.53790755, "buy_volume": 0.53118232, "sell_volume": 0.006725230000000001, "delta": 0.52445709, "cumulative_delta": 0.33919495000000144, "delta_at_close": 0.33919495000000144, "max_delta": 0.27047140000000003, "min_delta": -0.000315, "levels": {"46830.0": {"buy": 0.09180932, "sell": 0.00135637}, "46832.0": {"buy": 6e-05, "sell": 0.0}, "46834.0": {"buy": 0.00016, "sell": 0.0}, "46836.0": {"buy": 0.0001, "sell": 0.0}, "46838.0": {"buy": 0.00016, "sell": 0.0}, "46840.0": {"buy": 0.02522294, "sell": 0.0}, "46842.0": {"buy": 6e-05, "sell": 0.000375}, "46844.0": {"buy": 0.00031, "sell": 0.0}, "46846.0": {"buy": 0.00433592, "sell": 0.0}, "46848.0": {"buy": 0.0014073100000000002, "sell": 0.0001747}, "46850.0": {"buy": 0.000375, "sell": 0.0001}, "46852.0": {"buy": 0.043856, "sell": 0.00047599000000000003}, "46854.0": {"buy": 0.005701630000000001, "sell": 0.00364839}, "46858.0": {"buy": 0.27106618000000005, "sell": 0.00059478}, "46856.0": {"buy": 0.000535, "sell": 0.0}, "46860.0": {"buy": 0.08602301999999999, "sell": 0.0}}, "imbalances": [{"price": 46830.0, "side": "buy", "ratio": 67.68751889233764}, {"price": 46832.0, "side": "buy", "ratio": Infinity}, {"price": 46834.0, "side": "buy", "ratio": Infinity}, {"price": 46836.0, "side": "buy", "ratio": Infinity}, {"price": 46838.0, "side": "buy", "ratio": Infinity}, {"price": 46840.0, "side": "buy", "ratio": Infinity}, {"price": 46842.0, "side": "sell", "ratio": 6.25}, {"price": 46844.0, "side": "buy", "ratio": Infinity}, {"price": 46846.0, "side": "buy", "ratio": Infinity}, {"price": 46848.0, "side": "buy", "ratio": 8.055580995993132}, {"price": 46850.0, "side": "buy", "ratio": 3.75}, {"price": 46852.0, "side": "buy", "ratio": 92.13638941994579}, {"price": 46858.0, "side": "buy", "ratio": 455.74192138269615}, {"price": 46856.0, "side": "buy", "ratio": Infinity}, {"price": 46860.0, "side": "buy", "ratio": Infinity}], "stacked_imbalances": [{"side": "buy", "prices": [46830.0, 46832.0, 46834.0, 46836.0, 46838.0, 46840.0]}, {"side": "buy", "prices": [46844.0, 46846.0, 46848.0, 46850.0, 46852.0]}, {"side": "buy", "prices": [46856.0, 46858.0, 46860.0]}], "absorptions": [], "divergence": false, "close_time": "2026-12-20T19:50:59.176625+00:00"}, {"open_time": "2026-12-20T19:51:00.317151+00:00", "trade_count": 101, "open": 46862.0, "high": 46896.0, "low": 46862.0, "close": 46880.0, "total_volume": 2.265299520000002, "buy_volume": 2.149648920000001, "sell_volume": 0.11565060000000002, "delta": 2.033998320000001, "cumulative_delta": 2.3731932700000025, "delta_at_close": 2.3731932700000025, "max_delta": 1.99962, "min_delta": -0.06259635000000001, "levels": {"46862.0": {"buy": 0.00021449, "sell": 0.0}, "46864.0": {"buy": 0.00018878, "sell": 0.0}, "46870.0": {"buy": 0.10054, "sell": 0.0}, "46886.0": {"buy": 0.0001, "sell": 0.00016}, "46888.0": {"buy": 2.00006, "sell": 0.00044}, "46890.0": {"buy": 0.007866709999999999, "sell": 0.000475}, "46892.0": {"buy": 0.00030000000000000003, "sell": 0.0}, "46894.0": {"buy": 0.0001, "sell": 0.0}, "46896.0": {"buy": 0.00463196, "sell": 0.00681597}, "46884.0": {"buy": 0.01603842, "sell": 0.0342101}, "46882.0": {"buy": 0.00731185, "sell": 0.0699082}, "46880.0": {"buy": 0.012296710000000002, "sell": 0.00364133}}, "imbalances": [{"price": 46862.0, "side": "buy", "ratio": Infinity}, {"price": 46864.0, "side": "buy", "ratio": Infinity}, {"price": 46870.0, "side": "buy", "ratio": Infinity}, {"price": 46888.0, "side": "buy", "ratio": 4545.590909090909}, {"price": 46890.0, "side": "buy", "ratio": 16.561494736842103}, {"price": 46892.0, "side": "buy", "ratio": Infinity}, {"price": 46894.0, "side": "buy", "ratio": Infinity}, {"price": 46882.0, "side": "sell", "ratio": 9.5609455883258}, {"price": 46880.0, "side": "buy", "ratio": 3.376983135282988}], "stacked_imbalances": [{"side": "buy", "prices": [46862.0, 46864.0, 46870.0, 46880.0]}, {"side": "buy", "prices": [46888.0, 46890.0, 46892.0, 46894.0]}], "absorptions": [], "divergence": false, "close_time": "2026-12-20T19:51:58.742939+00:00"}, {"open_time": "2026-12-20T19:52:00.283506+00:00", "trade_count": 70, "open": 46880.0, "high": 46896.0, "low": 46880.0, "close": 46886.0, "total_volume": 0.18378066999999984, "buy_volume": 0.05047984999999998, "sell_volume": 0.13330081999999996, "delta": -0.08282096999999998, "cumulative_delta": 2.2903723000000027, "delta_at_close": 2.2903723000000027, "max_delta": 0.018638400000000003, "min_delta": -0.09358566999999998, "levels": {"46880.0": {"buy": 0.014839239999999998, "sell": 0.10842490999999999}, "46886.0": {"buy": 0.0005257, "sell": 0.00016}, "46888.0": {"buy": 6e-05, "sell": 6e-05}, "46890.0": {"buy": 0.00385511, "sell": 0.0175837}, "46892.0": {"buy": 0.010597740000000001, "sell": 0.0054985500000000005}, "46894.0": {"buy": 0.00055, "sell": 0.00016}, "46896.0": {"buy": 0.020052060000000003, "sell": 0.0014136600000000002}}, "imbalances": [{"price": 46880.0, "side": "sell", "ratio": 7.306634975915208}, {"price": 46886.0, "side": "buy", "ratio": 3.285625}, {"price": 46890.0, "side": "sell", "ratio": 4.561140927236837}, {"price": 46894.0, "side": "buy", "ratio": 3.4375}, {"price": 46896.0, "side": "buy", "ratio": 14.18449980900641}], "stacked_imbalances": [{"side": "buy", "prices": [46894.0, 46896.0]}], "absorptions": [], "divergence": true, "close_time": "2026-12-20T19:52:58.861251+00:00"}, {"open_time": "2026-12-20T19:53:00.140977+00:00", "trade_count": 73, "open": 46886.0, "high": 46896.0, "low": 46882.0, "close": 46882.0, "total_volume": 0.5460693399999998, "buy_volume": 0.49062586, "sell_volume": 0.05544348, "delta": 0.43518238000000004, "cumulative_delta": 2.725554680000003, "delta_at_close": 2.725554680000003, "max_delta": 0.37599015, "min_delta": -0.03195453, "levels": {"46886.0": {"buy": 0.10053500000000001, "sell": 0.006017540000000001}, "46884.0": {"buy": 0.00839313, "sell": 0.00893133}, "46882.0": {"buy": 0.00312863, "sell": 0.03508316}, "46888.0": {"buy": 6e-05, "sell": 0.0032125}, "46890.0": {"buy": 0.00016, "sell": 0.0}, "46894.0": {"buy": 0.00016, "sell": 0.0}, "46896.0": {"buy": 0.3781891, "sell": 0.0021989500000000003}}, "imbalances": [{"price": 46886.0, "side": "buy", "ratio": 16.70699322314434}, {"price": 46882.0, "side": "sell", "ratio": 11.213585499084266}, {"price": 46888.0, "side": "sell", "ratio": 53.541666666666664}, {"price": 46890.0, "side": "buy", "ratio": Infinity}, {"price": 46894.0, "side": "buy", "ratio": Infinity}, {"price": 46896.0, "side": "buy", "ratio": 171.98622069624136}], "stacked_imbalances": [{"side": "buy", "prices": [46890.0, 46894.0, 46896.0]}], "absorptions": [], "divergence": true, "close_time": "2026-12-20T19:53:56.474590+00:00"}, {"open_time": "2026-12-20T19:54:00.286352+00:00", "trade_count": 11, "open": 46882.0, "high": 46882.0, "low": 46882.0, "close": 46882.0, "total_volume": 0.05593902, "buy_volume": 0.0054042199999999995, "sell_volume": 0.0505348, "delta": -0.04513058, "cumulative_delta": 2.680424100000003, "delta_at_close": 2.680424100000003, "max_delta": -0.04513058, "min_delta": -0.04513058, "levels": {"46882.0": {"buy": 0.0054042199999999995, "sell": 0.0505348}}, "imbalances": [{"price": 46882.0, "side": "sell", "ratio": 9.35098867181573}], "stacked_imbalances": [], "absorptions": [], "divergence": false, "close_time": "2026-12-20T19:54:02.671886+00:00"}], "profile": {"bin_size": 2.0, "total_volume": 14.525673399999999, "bins": {"46802.0": 0.030315770000000002, "46804.0": 0.0015502799999999998, "46806.0": 0.10085049000000001, "46808.0": 0.0008345400000000002, "46810.0": 0.0011200000000000001, "46814.0": 0.00025, "46816.0": 6e-05, "46818.0": 0.0220717, "46820.0": 0.5422565699999999, "46822.0": 0.0001, "46824.0": 0.06259184999999999, "46826.0": 0.005416220000000001, "46828.0": 0.04522405, "46830.0": 0.8876234999999997, "46832.0": 0.027088579999999998, "46834.0": 0.06813918000000001, "46836.0": 0.03960909, "46838.0": 0.03130004000000001, "46840.0": 0.23232038999999996, "46842.0": 0.0006550000000000001, "46844.0": 0.022539710000000004, "46846.0": 0.0060666900000000005, "46848.0": 3.0087753800000003, "46850.0": 0.01193553, "46852.0": 0.04470199, "46854.0": 0.02918012, "46856.0": 4.004005, "46858.0": 0.58343804, "46860.0": 0.09775034, "46862.0": 0.03323034, "46864.0": 0.75620904, "46866.0": 0.2721294400000002, "46868.0": 0.18553213999999998, "46870.0": 0.20803808000000001, "46872.0": 0.05922435, "46874.0": 0.02627395, "46876.0": 0.00044195, "46878.0": 0.00842655, "46880.0": 0.15642179999999994, "46882.0": 0.19407215, "46884.0": 0.13288441000000004, "46886.0": 0.11692537000000001, "46888.0": 2.006750269999999, "46890.0": 0.030100520000000002, "46892.0": 0.01697129, "46894.0": 0.0009700000000000003, "46896.0": 0.4133016999999999}, "poc": 46856.0, "vah": 46874.0, "val": 46830.0, "hvn": [46848.0, 46856.0, 46888.0], "lvn": [46802.0, 46804.0, 46806.0, 46808.0, 46810.0, 46814.0, 46816.0, 46818.0, 46822.0, 46824.0, 46826.0, 46828.0, 46832.0, 46834.0, 46836.0, 46838.0, 46840.0, 46842.0, 46844.0, 46846.0, 46850.0, 46852.0, 46854.0, 46860.0, 46862.0, 46866.0, 46868.0, 46870.0, 46872.0, 46874.0, 46876.0, 46878.0, 46880.0, 46882.0, 46884.0, 46886.0, 46890.0, 46892.0, 46894.0], "value_area_volume": 10.635765920000003, "value_area_pct_reached": 0.7322046714887589}, "tpo": {"bin_size": 2.0, "minutes_per_letter": 30, "letters": ["A"], "tpo_bins": {"46802.0": ["A"], "46804.0": ["A"], "46806.0": ["A"], "46808.0": ["A"], "46810.0": ["A"], "46814.0": ["A"], "46816.0": ["A"], "46818.0": ["A"], "46820.0": ["A"], "46822.0": ["A"], "46824.0": ["A"], "46826.0": ["A"], "46828.0": ["A"], "46830.0": ["A"], "46832.0": ["A"], "46834.0": ["A"], "46836.0": ["A"], "46838.0": ["A"], "46840.0": ["A"], "46842.0": ["A"], "46844.0": ["A"], "46846.0": ["A"], "46848.0": ["A"], "46850.0": ["A"], "46852.0": ["A"], "46854.0": ["A"], "46856.0": ["A"], "46858.0": ["A"], "46860.0": ["A"], "46862.0": ["A"], "46864.0": ["A"], "46866.0": ["A"], "46868.0": ["A"], "46870.0": ["A"], "46872.0": ["A"], "46874.0": ["A"], "46876.0": ["A"], "46878.0": ["A"], "46880.0": ["A"], "46882.0": ["A"], "46884.0": ["A"], "46886.0": ["A"], "46888.0": ["A"], "46890.0": ["A"], "46892.0": ["A"], "46894.0": ["A"], "46896.0": ["A"]}, "poc": 46804.0, "initial_balance_high": 46896.0, "initial_balance_low": 46802.0, "extensions": [], "double_distribution": true, "clusters": 2}};
+const L = {"title": "Footprint and volume profile - nottra-quant", "no_candles": "No candles available.", "stale": "Data stale: source may be down. Values not measured.", "zoom_out": "-", "zoom_in": "+", "reset": "Reset", "last_update": "Last update", "refresh": "Auto-refresh every 60s", "how_title": "How to read", "how_lines": ["Delta = buy volume - sell volume of the candle. Positive = buying pressure.", "Imbalance: a level with buy/sell >= 3:1 (or vice versa) shows who controls that price.", "Stacked imbalance: two or more consecutive levels imbalanced in the same direction.", "Absorption: high volume on a level with small delta and price not passing = acceptance.", "Delta divergence: price up but delta negative (or vice versa) = possible weakness.", "POC = price with most volume; VAH/VAL bound the value area (70% of volume); HVN/LVN dense/rare zones.", "TPO: letters A, B, C... per 30-minute bracket. Initial balance = first hour range."], "example": "Example from shown data: POC ", "legend_buy": "Buy", "legend_sell": "Sell", "legend_poc": "POC", "legend_vah": "VAH", "legend_val": "VAL", "legend_abs": "Absorption", "legend_div": "Divergence"};
+const canvas = document.getElementById('fp');
+const ctx = canvas.getContext('2d');
+const vcanvas = document.getElementById('vp');
+const vctx = vcanvas.getContext('2d');
+let zoom = 1;
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  canvas.width = Math.max(200, Math.floor(r.width));
+  canvas.height = 520;
+  const vr = vcanvas.getBoundingClientRect();
+  vcanvas.width = Math.max(200, Math.floor(vr.width));
+  vcanvas.height = 520;
+}
+resize();
+window.addEventListener('resize', function(){ resize(); draw(); });
+const LEFT=52, RIGHT=8, TOP=10, BOT=18;
+function priceRange() {
+  let lo=Infinity, hi=-Infinity;
+  for (const c of DATA.candles) {
+    if (c.low < lo) lo=c.low;
+    if (c.high > hi) hi=c.high;
+  }
+  if (!isFinite(lo)) { lo=0; hi=1; }
+  if (DATA.profile && DATA.profile.poc != null) {
+    if (DATA.profile.val != null && DATA.profile.val < lo) lo = DATA.profile.val;
+    if (DATA.profile.vah != null && DATA.profile.vah > hi) hi = DATA.profile.vah;
+  }
+  return {lo, hi};
+}
+function priceY(p, lo, hi, H) {
+  return TOP + (1 - (p-lo)/(hi-lo)) * (H - TOP - BOT);
+}
+function maxLevelVol(c) {
+  let m=0;
+  for (const k in c.levels) { const v=c.levels[k]; const t=(v.buy||0)+(v.sell||0); if (t>m) m=t; }
+  return m || 1;
+}
+function drawFootprint() {
+  const W=canvas.width, H=canvas.height;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b0f14'; ctx.fillRect(0,0,W,H);
+  const cs = DATA.candles;
+  if (!cs.length) { ctx.fillStyle='#c9d1d9'; ctx.font='14px sans-serif'; ctx.fillText(L.no_candles,10,30); return; }
+  const {lo,hi}=priceRange();
+  const n=cs.length;
+  const plotW=W-LEFT-RIGHT;
+  const stepW=plotW/Math.max(1,n)*zoom;
+  const totalW=stepW*n;
+  const offsetX=Math.max(0,(W-LEFT-RIGHT-totalW)/2);
+  ctx.strokeStyle='#21262d'; ctx.textAlign='right';
+  const levelsCount = Math.max(4, Math.round((H-TOP-BOT)/14));
+  for (let g=0; g<=levelsCount; g++) {
+    const p = lo + (hi-lo)*g/levelsCount;
+    const y = priceY(p,lo,hi,H);
+    ctx.beginPath(); ctx.moveTo(LEFT,y); ctx.lineTo(LEFT+plotW,y); ctx.stroke();
+    ctx.fillStyle='#a7b3c0'; ctx.font='10px sans-serif';
+    ctx.fillText(p.toFixed(0), LEFT-4, y+3);
+  }
+  for (let k=0; k<n; k++) {
+    const c=cs[k];
+    const x=LEFT+offsetX+k*stepW;
+    const cw=Math.max(4, stepW*0.75);
+    const mv=maxLevelVol(c);
+    const prices=Object.keys(c.levels).map(Number).sort((a,b)=>a-b);
+    for (const pr of prices) {
+      const v=c.levels[String(pr)] || c.levels[pr];
+      const buy=v.buy||0, sell=v.sell||0;
+      const y=priceY(pr,lo,hi,H);
+      const cellH=Math.max(2, (H-TOP-BOT)/( (hi-lo)/DATA.bin_size +1 )*0.9 );
+      const bw=Math.min(cw/2-1, (buy/mv)*(cw/2-1));
+      ctx.fillStyle='#3fb950';
+      ctx.fillRect(x-cw/2, y-cellH/2, bw, cellH);
+      const sw=Math.min(cw/2-1, (sell/mv)*(cw/2-1));
+      ctx.fillStyle='#ff7b72';
+      ctx.fillRect(x, y-cellH/2, sw, cellH);
+      for (const im of (c.imbalances||[])) {
+        if (Number(im.price)===pr) {
+          ctx.strokeStyle = im.side==='buy'?'#3fb950':'#ff7b72';
+          ctx.lineWidth=2;
+          ctx.strokeRect(x-cw/2-1, y-cellH/2-1, cw+2, cellH+2);
+          ctx.lineWidth=1;
+        }
+      }
+    }
+    for (const a of (c.absorptions||[])) {
+      const y=priceY(a.price,lo,hi,H);
+      ctx.fillStyle='#d29922';
+      ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI*2); ctx.fill();
+    }
+    if (c.divergence) {
+      ctx.fillStyle='#bc8cff'; ctx.font='10px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('D', x, TOP-2);
+    }
+    ctx.fillStyle = c.delta>=0?'#3fb950':'#ff7b72';
+    ctx.font='9px sans-serif'; ctx.textAlign='center';
+    ctx.fillText((c.delta>=0?'+':'')+c.delta.toFixed(0), x, H-4);
+  }
+}
+function drawProfile() {
+  const W=vcanvas.width, H=vcanvas.height;
+  vctx.setTransform(1,0,0,1,0,0);
+  vctx.fillStyle='#0b0f14'; vctx.fillRect(0,0,W,H);
+  const p=DATA.profile;
+  if (!p || p.poc==null) { vctx.fillStyle='#c9d1d9'; vctx.font='14px sans-serif'; vctx.fillText(L.no_candles,10,30); return; }
+  const {lo,hi}=priceRange();
+  const bins=p.bins||{};
+  const prices=Object.keys(bins).map(Number).sort((a,b)=>a-b);
+  let maxV=0;
+  for (const pr of prices) if (bins[String(pr)]>maxV) maxV=bins[String(pr)];
+  if (maxV===0) maxV=1;
+  const plotH=H-TOP-BOT;
+  for (const pr of prices) {
+    const v=bins[String(pr)];
+    const y=priceY(pr,lo,hi,H);
+    const bw=(v/maxV)*(W-44);
+    const cellH=Math.max(2, plotH/( (hi-lo)/DATA.bin_size +1 )*0.85);
+    vctx.fillStyle = (pr===p.poc)?'#f0c000':(pr>=p.val && pr<=p.vah)?'#58a6ff':'#30363d';
+    vctx.fillRect(4, y-cellH/2, bw, cellH);
+  }
+  const ypoc=priceY(p.poc,lo,hi,H);
+  vctx.strokeStyle='#f0c000'; vctx.lineWidth=2;
+  vctx.beginPath(); vctx.moveTo(0,ypoc); vctx.lineTo(W,ypoc); vctx.stroke();
+  vctx.fillStyle='#f0c000'; vctx.font='11px sans-serif'; vctx.textAlign='left';
+  vctx.fillText('POC '+p.poc.toFixed(0), 6, ypoc-3);
+  if (p.vah!=null) {
+    const yv=priceY(p.vah,lo,hi,H);
+    vctx.strokeStyle='#58a6ff'; vctx.lineWidth=1.5; vctx.setLineDash([4,3]);
+    vctx.beginPath(); vctx.moveTo(0,yv); vctx.lineTo(W,yv); vctx.stroke();
+    vctx.setLineDash([]);
+    vctx.fillStyle='#58a6ff'; vctx.fillText('VAH '+p.vah.toFixed(0), 6, yv-3);
+  }
+  if (p.val!=null) {
+    const yv=priceY(p.val,lo,hi,H);
+    vctx.strokeStyle='#58a6ff'; vctx.lineWidth=1.5; vctx.setLineDash([4,3]);
+    vctx.beginPath(); vctx.moveTo(0,yv); vctx.lineTo(W,yv); vctx.stroke();
+    vctx.setLineDash([]);
+    vctx.fillStyle='#58a6ff'; vctx.fillText('VAL '+p.val.toFixed(0), 6, yv+12);
+  }
+  const t=DATA.tpo;
+  if (t && t.tpo_bins) {
+    vctx.font='9px monospace'; vctx.fillStyle='#c9d1d9'; vctx.textAlign='right';
+    for (const prStr in t.tpo_bins) {
+      const pr=Number(prStr);
+      const y=priceY(pr,lo,hi,H);
+      const letters=(t.tpo_bins[prStr]||[]).join('');
+      vctx.fillText(letters, W-4, y+3);
+    }
+  }
+  if (t && t.initial_balance_high!=null && t.initial_balance_low!=null) {
+    vctx.strokeStyle='#bc8cff'; vctx.lineWidth=1; vctx.setLineDash([2,2]);
+    const yh=priceY(t.initial_balance_high,lo,hi,H);
+    const yl=priceY(t.initial_balance_low,lo,hi,H);
+    vctx.beginPath(); vctx.moveTo(W-2,yh); vctx.lineTo(W-2,yl); vctx.stroke();
+    vctx.setLineDash([]);
+  }
+}
+function draw() { drawFootprint(); drawProfile(); updateMeta(); }
+function updateMeta() {
+  const gen=DATA.generated_at_utc||'';
+  document.getElementById('meta').textContent = L.last_update + ': ' + gen + ' | ' + L.refresh;
+  const warn=document.getElementById('warn');
+  if (DATA.generated_at_utc) {
+    const then=new Date(DATA.generated_at_utc).getTime();
+    const now=Date.now();
+    if (now-then > (DATA.stale_after_seconds||300)*1000) {
+      warn.style.display='block';
+      warn.textContent=L.stale;
+    } else {
+      warn.style.display='none';
+    }
+  }
+  const ex=document.getElementById('ex');
+  const p=DATA.profile||{};
+  ex.textContent = L.example + (p.poc!=null?p.poc.toFixed(0):'n/a') + ' | delta cumulativo finale: ' + (DATA.candles.length? DATA.candles[DATA.candles.length-1].cumulative_delta.toFixed(0):'n/a');
+}
+const ul=document.getElementById('howlist');
+for (const line of L.how_lines) {
+  const li=document.createElement('li'); li.textContent=line; ul.appendChild(li);
+}
+document.getElementById('zin').onclick=function(){ zoom=Math.min(4,zoom*2); draw(); };
+document.getElementById('zout').onclick=function(){ zoom=Math.max(0.5,zoom/2); draw(); };
+document.getElementById('zreset').onclick=function(){ zoom=1; draw(); };
+draw();
+setInterval(function(){
+  fetch('footprint.json', {cache:'no-store'}).then(r=>r.json()).then(d=>{
+    DATA= d; window.DATA=d;
+    draw();
+  }).catch(function(){});
+}, (DATA.refresh_interval_seconds||60)*1000);
+</script>
+</body>
+</html>

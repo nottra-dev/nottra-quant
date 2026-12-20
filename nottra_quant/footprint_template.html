@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+body{margin:0;font:400 15px system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#0d1117;color:#e6edf3}
+main{padding:16px;max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+#hdr{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px 14px;font-size:14px}
+#warn{background:#2a2110;border:1px solid #8a6d1f;color:#e3b341;border-radius:8px;padding:10px 14px;font-size:14px;display:none}
+#meta{font-size:12px;color:#a7b3c0}
+#controls{display:flex;gap:8px;flex-wrap:wrap}
+button{background:#1c232e;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:14px}
+canvas{border:1px solid #30363d;border-radius:8px;background:#0b0f14;max-width:100%}
+#grid{display:grid;grid-template-columns:1fr 320px;gap:10px}
+@media (max-width:768px){#grid{grid-template-columns:1fr}}
+.panel{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px}
+.panel h3{margin:0 0 8px 0;font-size:14px;color:#e6edf3}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#a7b3c0}
+.legend span{display:inline-flex;align-items:center;gap:4px}
+.dot{width:10px;height:10px;border-radius:2px;display:inline-block}
+#how{font-size:13px;line-height:1.5;color:#c9d1d9}
+#how ul{margin:6px 0;padding-left:18px}
+#ex{font-size:13px;color:#a7b3c0;margin-top:6px}
+</style>
+</head>
+<body>
+<main>
+<div id="hdr">__HDR__</div>
+<div id="warn"></div>
+<div id="meta">__META__</div>
+<div id="controls"><button id="zout">__ZOOM_OUT__</button><button id="zreset">__RESET__</button><button id="zin">__ZOOM_IN__</button></div>
+<div id="grid">
+  <canvas id="fp"></canvas>
+  <div>
+    <canvas id="vp"></canvas>
+    <div class="panel" style="margin-top:10px">
+      <h3>__LEGEND_TITLE__</h3>
+      <div class="legend">
+        <span><span class="dot" style="background:#3fb950"></span>__BUY__</span>
+        <span><span class="dot" style="background:#ff7b72"></span>__SELL__</span>
+        <span><span class="dot" style="background:#f0c000"></span>__POC__</span>
+        <span><span class="dot" style="background:#58a6ff"></span>__VAH__/__VAL__</span>
+        <span><span class="dot" style="background:#d29922"></span>__ABS__</span>
+        <span><span class="dot" style="background:#bc8cff"></span>__DIV__</span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="panel">
+  <h3>__HOW_TITLE__</h3>
+  <div id="how"><ul id="howlist"></ul></div>
+  <div id="ex"></div>
+</div>
+</main>
+<script>
+const DATA = __DATA__;
+const L = __LABELS__;
+const canvas = document.getElementById('fp');
+const ctx = canvas.getContext('2d');
+const vcanvas = document.getElementById('vp');
+const vctx = vcanvas.getContext('2d');
+let zoom = 1;
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  canvas.width = Math.max(200, Math.floor(r.width));
+  canvas.height = 520;
+  const vr = vcanvas.getBoundingClientRect();
+  vcanvas.width = Math.max(200, Math.floor(vr.width));
+  vcanvas.height = 520;
+}
+resize();
+window.addEventListener('resize', function(){ resize(); draw(); });
+const LEFT=52, RIGHT=8, TOP=10, BOT=18;
+function priceRange() {
+  let lo=Infinity, hi=-Infinity;
+  for (const c of DATA.candles) {
+    if (c.low < lo) lo=c.low;
+    if (c.high > hi) hi=c.high;
+  }
+  if (!isFinite(lo)) { lo=0; hi=1; }
+  if (DATA.profile && DATA.profile.poc != null) {
+    if (DATA.profile.val != null && DATA.profile.val < lo) lo = DATA.profile.val;
+    if (DATA.profile.vah != null && DATA.profile.vah > hi) hi = DATA.profile.vah;
+  }
+  return {lo, hi};
+}
+function priceY(p, lo, hi, H) {
+  return TOP + (1 - (p-lo)/(hi-lo)) * (H - TOP - BOT);
+}
+function maxLevelVol(c) {
+  let m=0;
+  for (const k in c.levels) { const v=c.levels[k]; const t=(v.buy||0)+(v.sell||0); if (t>m) m=t; }
+  return m || 1;
+}
+function drawFootprint() {
+  const W=canvas.width, H=canvas.height;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#0b0f14'; ctx.fillRect(0,0,W,H);
+  const cs = DATA.candles;
+  if (!cs.length) { ctx.fillStyle='#c9d1d9'; ctx.font='14px sans-serif'; ctx.fillText(L.no_candles,10,30); return; }
+  const {lo,hi}=priceRange();
+  const n=cs.length;
+  const plotW=W-LEFT-RIGHT;
+  const stepW=plotW/Math.max(1,n)*zoom;
+  const totalW=stepW*n;
+  const offsetX=Math.max(0,(W-LEFT-RIGHT-totalW)/2);
+  ctx.strokeStyle='#21262d'; ctx.textAlign='right';
+  const levelsCount = Math.max(4, Math.round((H-TOP-BOT)/14));
+  for (let g=0; g<=levelsCount; g++) {
+    const p = lo + (hi-lo)*g/levelsCount;
+    const y = priceY(p,lo,hi,H);
+    ctx.beginPath(); ctx.moveTo(LEFT,y); ctx.lineTo(LEFT+plotW,y); ctx.stroke();
+    ctx.fillStyle='#a7b3c0'; ctx.font='10px sans-serif';
+    ctx.fillText(p.toFixed(0), LEFT-4, y+3);
+  }
+  for (let k=0; k<n; k++) {
+    const c=cs[k];
+    const x=LEFT+offsetX+k*stepW;
+    const cw=Math.max(4, stepW*0.75);
+    const mv=maxLevelVol(c);
+    const prices=Object.keys(c.levels).map(Number).sort((a,b)=>a-b);
+    for (const pr of prices) {
+      const v=c.levels[String(pr)] || c.levels[pr];
+      const buy=v.buy||0, sell=v.sell||0;
+      const y=priceY(pr,lo,hi,H);
+      const cellH=Math.max(2, (H-TOP-BOT)/( (hi-lo)/DATA.bin_size +1 )*0.9 );
+      const bw=Math.min(cw/2-1, (buy/mv)*(cw/2-1));
+      ctx.fillStyle='#3fb950';
+      ctx.fillRect(x-cw/2, y-cellH/2, bw, cellH);
+      const sw=Math.min(cw/2-1, (sell/mv)*(cw/2-1));
+      ctx.fillStyle='#ff7b72';
+      ctx.fillRect(x, y-cellH/2, sw, cellH);
+      for (const im of (c.imbalances||[])) {
+        if (Number(im.price)===pr) {
+          ctx.strokeStyle = im.side==='buy'?'#3fb950':'#ff7b72';
+          ctx.lineWidth=2;
+          ctx.strokeRect(x-cw/2-1, y-cellH/2-1, cw+2, cellH+2);
+          ctx.lineWidth=1;
+        }
+      }
+    }
+    for (const a of (c.absorptions||[])) {
+      const y=priceY(a.price,lo,hi,H);
+      ctx.fillStyle='#d29922';
+      ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI*2); ctx.fill();
+    }
+    if (c.divergence) {
+      ctx.fillStyle='#bc8cff'; ctx.font='10px sans-serif'; ctx.textAlign='center';
+      ctx.fillText('D', x, TOP-2);
+    }
+    ctx.fillStyle = c.delta>=0?'#3fb950':'#ff7b72';
+    ctx.font='9px sans-serif'; ctx.textAlign='center';
+    ctx.fillText((c.delta>=0?'+':'')+c.delta.toFixed(0), x, H-4);
+  }
+}
+function drawProfile() {
+  const W=vcanvas.width, H=vcanvas.height;
+  vctx.setTransform(1,0,0,1,0,0);
+  vctx.fillStyle='#0b0f14'; vctx.fillRect(0,0,W,H);
+  const p=DATA.profile;
+  if (!p || p.poc==null) { vctx.fillStyle='#c9d1d9'; vctx.font='14px sans-serif'; vctx.fillText(L.no_candles,10,30); return; }
+  const {lo,hi}=priceRange();
+  const bins=p.bins||{};
+  const prices=Object.keys(bins).map(Number).sort((a,b)=>a-b);
+  let maxV=0;
+  for (const pr of prices) if (bins[String(pr)]>maxV) maxV=bins[String(pr)];
+  if (maxV===0) maxV=1;
+  const plotH=H-TOP-BOT;
+  for (const pr of prices) {
+    const v=bins[String(pr)];
+    const y=priceY(pr,lo,hi,H);
+    const bw=(v/maxV)*(W-44);
+    const cellH=Math.max(2, plotH/( (hi-lo)/DATA.bin_size +1 )*0.85);
+    vctx.fillStyle = (pr===p.poc)?'#f0c000':(pr>=p.val && pr<=p.vah)?'#58a6ff':'#30363d';
+    vctx.fillRect(4, y-cellH/2, bw, cellH);
+  }
+  const ypoc=priceY(p.poc,lo,hi,H);
+  vctx.strokeStyle='#f0c000'; vctx.lineWidth=2;
+  vctx.beginPath(); vctx.moveTo(0,ypoc); vctx.lineTo(W,ypoc); vctx.stroke();
+  vctx.fillStyle='#f0c000'; vctx.font='11px sans-serif'; vctx.textAlign='left';
+  vctx.fillText('POC '+p.poc.toFixed(0), 6, ypoc-3);
+  if (p.vah!=null) {
+    const yv=priceY(p.vah,lo,hi,H);
+    vctx.strokeStyle='#58a6ff'; vctx.lineWidth=1.5; vctx.setLineDash([4,3]);
+    vctx.beginPath(); vctx.moveTo(0,yv); vctx.lineTo(W,yv); vctx.stroke();
+    vctx.setLineDash([]);
+    vctx.fillStyle='#58a6ff'; vctx.fillText('VAH '+p.vah.toFixed(0), 6, yv-3);
+  }
+  if (p.val!=null) {
+    const yv=priceY(p.val,lo,hi,H);
+    vctx.strokeStyle='#58a6ff'; vctx.lineWidth=1.5; vctx.setLineDash([4,3]);
+    vctx.beginPath(); vctx.moveTo(0,yv); vctx.lineTo(W,yv); vctx.stroke();
+    vctx.setLineDash([]);
+    vctx.fillStyle='#58a6ff'; vctx.fillText('VAL '+p.val.toFixed(0), 6, yv+12);
+  }
+  const t=DATA.tpo;
+  if (t && t.tpo_bins) {
+    vctx.font='9px monospace'; vctx.fillStyle='#c9d1d9'; vctx.textAlign='right';
+    for (const prStr in t.tpo_bins) {
+      const pr=Number(prStr);
+      const y=priceY(pr,lo,hi,H);
+      const letters=(t.tpo_bins[prStr]||[]).join('');
+      vctx.fillText(letters, W-4, y+3);
+    }
+  }
+  if (t && t.initial_balance_high!=null && t.initial_balance_low!=null) {
+    vctx.strokeStyle='#bc8cff'; vctx.lineWidth=1; vctx.setLineDash([2,2]);
+    const yh=priceY(t.initial_balance_high,lo,hi,H);
+    const yl=priceY(t.initial_balance_low,lo,hi,H);
+    vctx.beginPath(); vctx.moveTo(W-2,yh); vctx.lineTo(W-2,yl); vctx.stroke();
+    vctx.setLineDash([]);
+  }
+}
+function draw() { drawFootprint(); drawProfile(); updateMeta(); }
+function updateMeta() {
+  const gen=DATA.generated_at_utc||'';
+  document.getElementById('meta').textContent = L.last_update + ': ' + gen + ' | ' + L.refresh;
+  const warn=document.getElementById('warn');
+  if (DATA.generated_at_utc) {
+    const then=new Date(DATA.generated_at_utc).getTime();
+    const now=Date.now();
+    if (now-then > (DATA.stale_after_seconds||300)*1000) {
+      warn.style.display='block';
+      warn.textContent=L.stale;
+    } else {
+      warn.style.display='none';
+    }
+  }
+  const ex=document.getElementById('ex');
+  const p=DATA.profile||{};
+  ex.textContent = L.example + (p.poc!=null?p.poc.toFixed(0):'n/a') + ' | delta cumulativo finale: ' + (DATA.candles.length? DATA.candles[DATA.candles.length-1].cumulative_delta.toFixed(0):'n/a');
+}
+const ul=document.getElementById('howlist');
+for (const line of L.how_lines) {
+  const li=document.createElement('li'); li.textContent=line; ul.appendChild(li);
+}
+document.getElementById('zin').onclick=function(){ zoom=Math.min(4,zoom*2); draw(); };
+document.getElementById('zout').onclick=function(){ zoom=Math.max(0.5,zoom/2); draw(); };
+document.getElementById('zreset').onclick=function(){ zoom=1; draw(); };
+draw();
+setInterval(function(){
+  fetch('footprint.json', {cache:'no-store'}).then(r=>r.json()).then(d=>{
+    DATA= d; window.DATA=d;
+    draw();
+  }).catch(function(){});
+}, (DATA.refresh_interval_seconds||60)*1000);
+</script>
+</body>
+</html>
