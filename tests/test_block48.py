@@ -672,11 +672,12 @@ def test_cli_risk_resume_clears_antiloss_stops(tmp_path, monkeypatch, capsys):
     cfg_path = tmp_path / "antiloss.json"
     state_path = tmp_path / "antiloss_state.json"
     antiloss.save_config(_cfg(), cfg_path)
+    now = datetime.now(UTC)
     state = antiloss.AntiLossState(
         peak_equity=1000.0, last_equity=900.0,
         portfolio_stop_active=True,
-        portfolio_stop_at=T0.isoformat(),
-        portfolio_stop_until=(T0 + timedelta(days=5)).isoformat(),
+        portfolio_stop_at=now.isoformat(),
+        portfolio_stop_until=(now + timedelta(days=5)).isoformat(),
         portfolio_stop_reason="STOP DI PORTAFOGLIO: test",
         consecutive_losses=3,
         streak_stop_active=True,

@@ -308,3 +308,13 @@ con la sua data vecchia in vista.
 - `nottra_quant/intraday_chart.py` e `scripts/gen_chart_pages.py`: pagine `site/grafico_intraday.html` (IT) e `site/en/grafico_intraday.html` (EN) con grafico a candele su canvas, zoom, mirino e linee segnale quando un segnale è passato.
 - Report: `reports/block56.md`.
 - Il grafico non è ancora collegato alla dashboard (porta 8795).
+
+
+## Blocco 57: libreria indicatori (815 indicatori misurabili)
+
+- `nottra_quant/indicators.py`: motore a funzioni pure su `Series`; funzioni pandas/numpy del Block 36 ripristinate; fix `adx`/`dmi`.
+- `nottra_quant/indicator_catalog.py`: 818 record, 815 indicatori misurabili (trend 558, momentum 207, volatilita 26, volume 10, statistiche 14) e 3 record orderflow (OrderFlowDelta, NetVolume, VolumeDelta) "non misurato".
+- `tests/test_block57_indicators.py`: 7 test verdi con valori noti e dati reali BTC 1h.
+- Prestazioni su 500 candele BTC 1h: 815 indicatori in 405.759 ms, catalogo intero 410.259 ms, memoria di picco 97072 byte (`reports/block57_perf.json`).
+- `docs/indicatori.md` generato dal catalogo; pagine `site/indicazioni.html` e `site/en/indicazioni.html` con ricerca, filtri e grafico; rotte `/indicazioni` e `/en/indicazioni` nella dashboard locale.
+- Report: `reports/block57.md`.

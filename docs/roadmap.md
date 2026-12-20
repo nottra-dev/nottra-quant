@@ -10,6 +10,19 @@ il futuro o di promettere un rendimento, viene **scartata** e scritta tra le
 voci scartate. I test misurati non sostengono previsioni né rendimenti
 promessi (Blocchi 40, 41, 52: tutte SCARTARE o non promosse).
 
+## Fatto e misurato (Blocco 57)
+
+| Voce | Prova | Numero |
+| --- | --- | --- |
+| Catalogo indicatori | `nottra_quant/indicator_catalog.py`, `docs/indicatori.md`, test `tests/test_block57_indicators.py` | 818 record: 815 indicatori misurabili (trend 558, momentum 207, volatilità 26, volume 10, statistiche 14), 3 orderflow "non misurato" (OrderFlowDelta, NetVolume, VolumeDelta) |
+| Motore indicatori | `nottra_quant/indicators.py` | funzioni pure su `Series`, nessuna dipendenza nuova; funzioni pandas/numpy del Block 36 ripristinate; fix adx/dmi |
+| Test indicatori | `tests/test_block57_indicators.py` | 7 passed: valori noti a mano per trend/momentum/volatilità/volume/statistiche + struttura su BTC 1h reale |
+| Prestazioni | `scripts/measure_indicators.py`, `reports/block57_perf.json` | 500 candele BTC 1h: 815 indicatori in 405.759 ms, catalogo intero 410.259 ms, memoria di picco 97072 byte |
+| Pagine IT/EN | `site/indicazioni.html`, `site/en/indicazioni.html`, `scripts/gen_indicator_pages.py` | 818 record ricercabili e filtrabili per categoria, testa con 815/3 veri, grafico canvas per 803 indicatori; nessun overflow a 390/768/1440 px (screenshot `docs/block57/`) |
+| Dashboard locale | `nottra_quant/dashboard.py` | rotte `/indicazioni` e `/en/indicazioni` (200), link nel menu |
+| Report | `reports/block57.md` | cosa fatto, numeri misurati, cosa resta "non misurato" |
+| Push e deploy | Vercel | non misurato (token di push non valido, deploy non eseguito in questo blocco) |
+
 ## Fatto e misurato (Blocco 56)
 
 | Voce | Prova | Numero |
