@@ -193,3 +193,7 @@ Fast backtest engine (`nottra_quant/backtest_fast.py`), 125.18 ms per
 10.000 candele, 10 test verdi. Public strategy comparison at
 `site/confronto.html` fed by `site/backtest_results.json` (9 rows,
 BTC 1d). Dashboard strategy lab at `/api/backtest`.
+
+## Blocco 61 (2026-12-20)
+
+Agent score, paper account 100.000$, confronto pubblico, bozze lancio. Solo paper trading.

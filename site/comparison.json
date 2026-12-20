@@ -1,0 +1,14 @@
+{
+  "version": "comparison/v1",
+  "generated_at": "2026-12-20",
+  "paper_only": true,
+  "rows": [
+    {"feature": "Prezzo", "nottra_quant": "Gratis, MIT", "luxalgo": "Piani a pagamento (non verificato)", "vela": "Piani a pagamento (non verificato)", "source": "sito ufficiale vendori", "date": "2026-12-20", "verified": false},
+    {"feature": "Indicatori", "nottra_quant": "815 misurabili (blocco 57)", "luxalgo": "800+ (dichiarato, non verificato)", "vela": "non verificato", "source": "nottra-quant reports/block57.md", "date": "2026-12-20", "verified": true},
+    {"feature": "Orderflow / footprint", "nottra_quant": "Si (blocco 58)", "luxalgo": "non verificato", "vela": "non verificato", "source": "nottra-quant reports/block58.md", "date": "2026-12-20", "verified": true},
+    {"feature": "Backtest veloce", "nottra_quant": "125.18 ms / 10k candele (blocco 60)", "luxalgo": "non verificato", "vela": "non verificato", "source": "nottra-quant reports/block60.md", "date": "2026-12-20", "verified": true},
+    {"feature": "Paper trading 100.000$", "nottra_quant": "Si, multi-posizione (blocco 61)", "luxalgo": "non verificato", "vela": "non verificato", "source": "nottra-quant reports/block61.md", "date": "2026-12-20", "verified": true},
+    {"feature": "Agente AI spiegato", "nottra_quant": "Si, punteggio + motivo + numeri", "luxalgo": "Agente integrato (non verificato)", "vela": "non verificato", "source": "nottra-quant", "date": "2026-12-20", "verified": true},
+    {"feature": "Licenza", "nottra_quant": "MIT (codice aperto)", "luxalgo": "Proprietaria (non verificato)", "vela": "Proprietaria (non verificato)", "source": "repository", "date": "2026-12-20", "verified": true}
+  ]
+}

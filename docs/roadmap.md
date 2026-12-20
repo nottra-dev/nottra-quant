@@ -139,3 +139,13 @@ Scartate per regola, non solo per ora:
 | Confronto strategie pubblico | `site/backtest_results.json`, `site/confronto.html`, `site/en/confronto.html` | 9 righe (3 strategie x 3 livelli slippage), schema fisso, data e fonte dichiarate |
 | Laboratorio strategie (dashboard) | `nottra_quant/dashboard.py` (`/api/backtest`, sezione "Laboratorio strategie") | backtest su BTC 1d cached, 3 strategie, 3 livelli slippage |
 | Paper trading | tutto il blocco | nessuna promessa di rendimento; costi sempre mostrati |
+
+## Fatto e misurato (Blocco 61)
+
+| Voce | Prova | Numero |
+| --- | --- | --- |
+| Agente score | `nottra_quant/agent_score.py`, `tests/test_block61.py` | punteggio 0-100, direzione, motivo, numeri usati, confidenza bassa/media/alta; 4 test |
+| Paper account 100.000$ | `nottra_quant/paper_account.py`, `tests/test_block61.py` | capitale virtuale 100.000$, multi-posizione, fee 0.1% + slippage, 5 test |
+| Pagina pubblica paper | `site/paper.html`, `site/en/paper.html`, `site/paper_account.json` | schema paper_account/v1 |
+| Confronto vendori | `site/comparison.json`, `site/confronto-vendori.html` | 7 righe con fonte/data, "non verificato" dove non verificabile |
+| Bozze lancio | `docs/launch-drafts.md` | 3 post X + 1 Reddit, non pubblicati |

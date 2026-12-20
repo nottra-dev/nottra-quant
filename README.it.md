@@ -337,3 +337,12 @@ con la sua data vecchia in vista.
 - Dashboard: sezione "Laboratorio strategie" e API `/api/backtest`.
 - Pagine pubbliche: `site/confronto.html` e `site/en/confronto.html` con tabella backtest.
 - Report: `reports/block60.md`.
+
+## Blocco 61: agente Quant, paper trading 100.000$, confronto pubblico
+
+- `nottra_quant/agent_score.py`: punteggio 0-100, direzione, motivo, numeri usati, confidenza classe.
+- `nottra_quant/paper_account.py`: paper account 100.000$ multi-posizione, fee + slippage, pausa/stop/restart.
+- `site/paper.html`, `site/en/paper.html`, `site/paper_account.json`: pagina pubblica.
+- `site/comparison.json`, `site/confronto-vendori.html`: confronto con LuxAlgo e Vela.
+- `docs/launch-drafts.md`: bozze X/Reddit (non pubblicate).
+- `reports/block61.md`.

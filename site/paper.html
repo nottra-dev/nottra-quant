@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper trading 100.000$ - nottra-quant</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#0d1117;color:#c9d1d9}
+h1{font-size:1.4rem}
+.card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px;margin:12px 0}
+table{width:100%;border-collapse:collapse}
+td,th{padding:6px;border-bottom:1px solid #30363d;text-align:left}
+.muted{color:#8b949e;font-size:.9rem}
+@media(max-width:480px){table{font-size:.85rem}}
+</style>
+</head>
+<body>
+<h1>Paper trading 100.000$ (virtuale)</h1>
+<p class="muted">Solo paper trading. Nessun consiglio finanziario. I soldi sono finti.</p>
+<div class="card">
+<div>Capitale virtuale: <strong id="capital">-</strong></div>
+<div>Equity: <strong id="equity">-</strong></div>
+<div>Stato: <strong id="status">-</strong></div>
+<div>Ultimo aggiornamento: <span id="updated">-</span></div>
+</div>
+<div class="card"><h2>Posizioni aperte</h2><div id="positions">nessuna</div></div>
+<div class="card"><h2>Ultimi trade</h2><div id="trades">nessuno</div></div>
+<p class="muted">Fonte: paper_account.json. Aggiornamento automatico ogni 60s.</p>
+<script>
+async function load(){
+  try{
+    const r=await fetch('paper_account.json');const d=await r.json();const a=d.account;
+    document.getElementById('capital').textContent=a.cash.toFixed(2)+' $';
+    document.getElementById('equity').textContent=a.equity.toFixed(2)+' $';
+    document.getElementById('status').textContent=a.stopped?'fermo':(a.paused?'pausa':'in esecuzione');
+    document.getElementById('updated').textContent=d.generated_at;
+    const pos=a.positions||[];
+    document.getElementById('positions').innerHTML=pos.length?pos.map(p=>'<div>'+p.pair+' '+p.amount.toFixed(4)+' @ '+p.entry_price.toFixed(2)+'</div>').join(''):'nessuna';
+    const tr=a.trades||[];
+    document.getElementById('trades').innerHTML=tr.length?tr.slice(-10).reverse().map(t=>'<div>'+t.pair+' PnL '+t.pnl.toFixed(2)+' ('+t.exit_reason+')</div>').join(''):'nessuno';
+  }catch(e){console.error(e);}
+}
+load();setInterval(load,60000);
+</script>
+</body>
+</html>

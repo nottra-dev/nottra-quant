@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confronto con LuxAlgo e Vela - nottra-quant</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#0d1117;color:#c9d1d9}
+h1{font-size:1.4rem}
+table{width:100%;border-collapse:collapse;margin:12px 0}
+td,th{padding:6px;border:1px solid #30363d;text-align:left;font-size:.9rem}
+.muted{color:#8b949e;font-size:.85rem}
+@media(max-width:480px){table{font-size:.75rem}}
+</style>
+</head>
+<body>
+<h1>Confronto pubblico (fatti verificabili)</h1>
+<p class="muted">Solo paper trading. Nessun consiglio finanziario. Ogni riga ha fonte e data in comparison.json. Dati concorrenti non verificabili scritti "non verificato".</p>
+<div id="tbl">caricamento...</div>
+<script>
+async function load(){
+  const r=await fetch('comparison.json');const d=await r.json();
+  let html='<table><thead><tr><th>Funzione</th><th>nottra-quant</th><th>LuxAlgo</th><th>Vela</th><th>Fonte</th><th>Data</th></tr></thead><tbody>';
+  for(const row of d.rows){
+    html+='<tr><td>'+row.feature+'</td><td>'+row.nottra_quant+'</td><td>'+row.luxalgo+'</td><td>'+row.vela+'</td><td>'+row.source+'</td><td>'+row.date+'</td></tr>';
+  }
+  html+='</tbody></table>';
+  document.getElementById('tbl').innerHTML=html;
+}
+load();
+</script>
+</body>
+</html>
