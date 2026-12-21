@@ -16,7 +16,7 @@ td,th{padding:6px;border:1px solid #30363d;text-align:left;font-size:.9rem}
 <body>
 <h1>Confronto pubblico (fatti verificabili)</h1>
 <p class="muted">Solo paper trading. Nessun consiglio finanziario. Ogni riga ha fonte e data in comparison.json. Dati concorrenti non verificabili scritti "non verificato".</p>
-<div id="tbl">caricamento...</div>
+<div id="tbl" class="table-wrap" style="overflow-x:auto">caricamento...</div>
 <script>
 async function load(){
   const r=await fetch('comparison.json');const d=await r.json();

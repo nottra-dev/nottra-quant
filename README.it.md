@@ -346,3 +346,37 @@ con la sua data vecchia in vista.
 - `site/comparison.json`, `site/confronto-vendori.html`: confronto con LuxAlgo e Vela.
 - `docs/launch-drafts.md`: bozze X/Reddit (non pubblicate).
 - `reports/block61.md`.
+
+## Installazione e avvio (senza Docker)
+
+Requisiti: Python 3.11+, git. Opzionale: Node per Vercel CLI.
+
+```bash
+git clone https://github.com/nottra-dev/nottra-quant.git
+cd nottra-quant
+python -m venv .venv
+# Windows
+.venv/Scripts/pip install -r requirements.txt
+# Linux/macOS
+.venv/bin/pip install -r requirements.txt
+```
+
+Avvio dashboard locale:
+```bash
+PYTHONPATH=. .venv/Scripts/python -m nottra_quant.dashboard
+# oppure
+.venv/Scripts/python -m nottra_quant.cli dashboard
+```
+Apri http://127.0.0.1:8000
+
+Test:
+```bash
+.venv/Scripts/ruff check .
+.venv/Scripts/pytest -q
+```
+
+Errori comuni:
+- "ModuleNotFoundError: nottra_quant": imposta `PYTHONPATH=.` prima del comando.
+- Porta 8000 occupata: chiudi il processo precedente o cambia porta con `--port`.
+- DB decisioni corrotto: la dashboard mostra "Registro decisioni non disponibile" e il pulsante "Spiega".
+- Token GitHub scaduto: il push fallisce con "Invalid username or token"; serve un token nuovo.
