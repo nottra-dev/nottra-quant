@@ -36,14 +36,18 @@ def _contrast(fg: str, bg: str) -> float:
 
 
 def test_seven_sections_in_order_with_leads() -> None:
-    ids = ['id="stato-adesso"', 'id="fonti-dati"', 'id="decisioni-evidenza"',
-           'id="laboratorio"', 'id="avvisi-work"', 'id="collegamento-exchange"',
-           'id="aiuto"']
-    positions = [PAGE.index(i) for i in ids if i in PAGE]
-    assert positions == sorted(positions), ids
+    # Block 63: 8 fixed sections in order; old sections live under Dettagli tecnici.
+    order = ['id="oggi"', 'id="grafico-sec"', 'id="segnali-oggi"',
+             'id="operazioni-paper"', 'id="strategie-provate"', 'id="avvisi-sec"',
+             'id="dettagli-tecnici"', 'id="aiuto-sec"']
+    positions = [PAGE.index(i) for i in order]
+    assert positions == sorted(positions), order
     for title in ("Stato adesso", "Fonti dati", "Decisioni e posizioni",
                   "Laboratorio strategie", "Avvisi", "Collegamento exchange", "Aiuto"):
         assert title in PAGE
+    for kept in ('id="stato-adesso"', 'id="fonti-dati"', 'id="decisioni-evidenza"',
+                 'id="laboratorio"', 'id="avvisi-work"', 'id="collegamento-exchange"'):
+        assert kept in PAGE, kept
     assert PAGE.count('class="lead"') >= 7
     assert 'class="cards"' in PAGE or 'id="stato-cards"' in PAGE
 

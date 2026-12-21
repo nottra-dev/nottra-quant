@@ -48,6 +48,7 @@ from .backtest_fast import BacktestConfig, result_to_dict, run_backtest
 from .command_runner import CommandRunner
 from .context import context_overview
 from .costs import TIMEFRAME
+from .dashboard_v63 import build_v63_page as _build_v63
 from .data import load_cached_ohlcv
 from .design_css import DASHBOARD_ONLY_CSS, SHARED_CSS
 from .events import is_extreme, measure_all
@@ -456,6 +457,37 @@ def closed_trade_results(db_path: Path | None = None, limit: int = 500) -> dict[
         return {"available": False, "reason": f"non disponibile: trades file unreadable ({exc.__class__.__name__})", "results": []}
     results = [float(row[0]) for row in rows if row[0] is not None]
     return {"available": True, "count": len(results), "results": results, "source": str(path)}
+
+
+def paper_ops() -> dict[str, Any]:
+    """Block 63: simple paper operations table (open + closed) from the dry-run DB."""
+    path = TRADES_DB
+    if not path.exists():
+        return {"available": False, "reason": f"non disponibile: no trades file at {path}",
+                "open": [], "closed": [], "summary": {"gains": 0.0, "losses": 0.0, "total": 0.0, "count": 0}}
+    try:
+        connection = sqlite3.connect(str(path))
+        open_rows = connection.execute(
+            "select pair, open_date, open_rate, stake_amount, is_short from trades where is_open = 1"
+        ).fetchall()
+        closed_rows = connection.execute(
+            "select pair, open_date, close_date, close_profit_abs, exit_reason, is_short"
+            " from trades where is_open = 0 order by close_date limit 500"
+        ).fetchall()
+        connection.close()
+    except sqlite3.Error as exc:
+        return {"available": False, "reason": f"non disponibile: trades file unreadable ({exc.__class__.__name__})",
+                "open": [], "closed": [], "summary": {"gains": 0.0, "losses": 0.0, "total": 0.0, "count": 0}}
+    closed = [{"pair": r[0], "open_date": r[1], "close_date": r[2],
+               "pnl": float(r[3] or 0.0), "exit_reason": r[4], "is_short": bool(r[5])}
+              for r in closed_rows]
+    open_list = [{"pair": r[0], "open_date": r[1], "open_rate": r[2],
+                  "stake_amount": r[3], "is_short": bool(r[4])} for r in open_rows]
+    gains = round(sum(t["pnl"] for t in closed if t["pnl"] > 0), 2)
+    losses = round(sum(t["pnl"] for t in closed if t["pnl"] < 0), 2)
+    return {"available": True, "open": open_list, "closed": closed,
+            "summary": {"gains": gains, "losses": losses, "total": round(gains + losses, 2),
+                        "count": len(closed)}, "read_at": now_iso()}
 
 
 def risk_bars() -> dict[str, Any]:
@@ -1941,7 +1973,13 @@ function statusClass(status) {
   return status === "ok" ? "ok" : (status === "in ritardo" ? "warn" : "bad");
 }
 async function getJson(url) {
-  const response = await fetch(url, {cache: "no-store"});
+  let response;
+  try {
+    response = await fetch(url, {cache: "no-store"});
+  } catch (first) {
+    await new Promise(function (r) { setTimeout(r, 400); });
+    response = await fetch(url, {cache: "no-store"});
+  }
   return {status: response.status, body: await response.json()};
 }
 function saveToken() {
@@ -2513,7 +2551,7 @@ async function loadRobustness() {
       "<div>verdetto: " + esc(body.verdict || "non misurato") + "</div>" +
       "<div>operazioni fuori campione: " + esc((body.out_of_sample || {}).operations == null ? "non misurato" : body.out_of_sample.operations) + "</div>" +
       "<div>rendimento fuori campione: " + esc((body.out_of_sample || {}).return_pct == null ? "non misurato" : body.out_of_sample.return_pct) + "</div>" +
-      "<h3>Strategie candidate (Block 52)</h3>" +
+      "<h3>Strategie candidate</h3>" +
       "<div class='muted'>fonte: Coinbase Advanced 1h; fee 0,09% maker / 0,10% taker; generato: " + esc(body.generated_at || "non misurato") + "</div>" +
       "<div class='robust-table'>" + candHtml + "</div>";
   } catch (err) { host.textContent = "non misurato: " + err; }
@@ -2719,7 +2757,7 @@ async function runLab() {
       "<tr><th>sharpe</th><td>" + (payload.sharpe == null ? "n/a" : payload.sharpe) + "</td></tr>" +
       "<tr><th>esposizione %</th><td>" + payload.exposure_pct + "</td></tr>" +
       "<tr><th>tempo ms</th><td>" + payload.elapsed_ms.toFixed(1) + "</td></tr></table>" +
-      "<p class=\"muted\">Paper trading: nessun soldo vero. Costi: fee 0.1% + slippage " + esc(slippage) + ".</p>";
+      \"<p class='muted'>Paper trading: nessun soldo vero. Costi: fee 0.1% + slippage \" + esc(slippage) + \".</p>\";
   } catch (e) { host.textContent = "errore: " + e; }
 }
 
@@ -3562,7 +3600,7 @@ async function refresh() {
       registry.decisions.map(r => "<tr><td>" + esc(r.ts) + "</td><td>" + esc(r.pair) + "</td><td>" +
         esc(r.signal) + "</td><td>" + num(r.price) + "</td><td>" + esc(r.reason) + "</td></tr>").join("") + "</table>"
     : NA + (registry.available ? " (nessuna decisione per ora)" : ": " + esc(registry.reason) +
-      " <button onclick=\"alert('" + esc((registry.explain || "").replace(/'/g, "\'")) + "')\">Spiega</button>");
+      ` <button onclick='alert("` + esc((registry.explain || "").replace(/'/g, "")) + `")'>Spiega</button>`);
 
   const news = (await getJson("/api/news")).body;
   document.getElementById("news").innerHTML = news.items.length
@@ -3805,7 +3843,7 @@ async function loadAntiLoss() {
       return "<tr><td>" + esc(r.label) + "</td><td>" + (r.on ? "attiva" : "<strong>SPENTA</strong>") + " <button data-antiloss='" + esc(r.name) + "' data-on='" + (!r.on) + "'>" + (r.on ? "spegni" : "accendi") + "</button></td><td>" + esc(r.value) + "</td><td class='muted'>" + esc(r.why) + "</td></tr>";
     }).join("") + "</tbody></table>";
     if (exits && exits.length) {
-      html += "<h3 style='margin:12px 0 4px;font-size:15px'>Uscite (Block 50): ognuna con il suo interruttore</h3>" +
+      html += "<h3 style='margin:12px 0 4px;font-size:15px'>Uscite: ognuna con il suo interruttore</h3>" +
         "<table><thead><tr><th>Uscita</th><th>Interruttore</th><th>Valore attuale</th><th>Perche</th></tr></thead><tbody>" +
         exits.map(function (r) {
           return "<tr><td>" + esc(r.label) + "</td><td>" + (r.on ? "attiva" : "<strong>SPENTA</strong>") + " <button data-antiloss='" + esc(r.name) + "' data-on='" + (!r.on) + "'>" + (r.on ? "spegni" : "accendi") + "</button></td><td>" + esc(r.value) + "</td><td class='muted'>" + esc(r.why) + "</td></tr>";
@@ -4172,6 +4210,7 @@ COMMANDS_CSS = """
 @media(max-width:560px){#antiloss-host table{font-size:var(--t1)}}
 """
 PAGE = PAGE.replace("/*CSS34*/", SHARED_CSS + DASHBOARD_ONLY_CSS + COMMANDS_CSS)
+PAGE = _build_v63(PAGE)
 
 
 
@@ -4284,6 +4323,26 @@ class DashboardHandler(BaseHTTPRequestHandler):
             else:
                 self._send(404, json.dumps({"error": "footprint.html non trovato"}), "application/json")
             return
+        if path.startswith("/assets/"):
+            rel = path[len("/assets/"):]
+            # prevent traversal
+            if ".." in rel.split("/") or rel.startswith("/"):
+                self._send(404, json.dumps({"error": "not found"}), "application/json")
+                return
+            fpath = ROOT / "site" / "assets" / rel
+            if fpath.is_file():
+                import mimetypes
+                ctype = mimetypes.guess_type(str(fpath))[0] or "application/octet-stream"
+                data = fpath.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            self._send(404, json.dumps({"error": "asset non trovato"}), "application/json")
+            return
         try:
             if path == "/api/price":
                 feed = getattr(self.server, "live_feed", None)
@@ -4353,6 +4412,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, equity_history.load_history(window))
             elif path == "/api/strategies":
                 self._json(200, strategies_with_state())
+            elif path == "/api/paper-ops":
+                self._json(200, paper_ops())
             elif path == "/api/positions":
                 self._json(200, cached_positions())
             elif path == "/api/risk-bars":
@@ -4656,6 +4717,12 @@ class DashboardHandler(BaseHTTPRequestHandler):
         self._json(404, {"error": f"no route {path}"})
 
 
+class _DashboardServer(ThreadingHTTPServer):
+    # the page fires ~25 requests in parallel: default backlog 5 drops some connects
+    request_queue_size = 128
+    daemon_threads = True
+
+
 def make_server(
     host: str = "127.0.0.1",
     port: int = 8795,
@@ -4668,7 +4735,7 @@ def make_server(
 ) -> ThreadingHTTPServer:
     if host not in ("127.0.0.1", "localhost"):
         raise ValueError("the dashboard binds 127.0.0.1 only")
-    server = ThreadingHTTPServer((host, port), DashboardHandler)
+    server = _DashboardServer((host, port), DashboardHandler)
     server.coinbase_url = coinbase_url  # type: ignore[attr-defined]
     server.kraken_url = kraken_url  # type: ignore[attr-defined]
     server.command_runner = command_runner  # type: ignore[attr-defined]

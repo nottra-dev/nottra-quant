@@ -347,6 +347,15 @@ con la sua data vecchia in vista.
 - `docs/launch-drafts.md`: bozze X/Reddit (non pubblicate).
 - `reports/block61.md`.
 
+## Blocco 63: dashboard semplice e ordinata
+
+- Nuova dashboard in 8 sezioni fisse: Oggi, Grafico, Segnali di oggi, Le operazioni paper, Le strategie provate, Avvisi, Dettagli tecnici, Aiuto.
+- Sezione Oggi con prezzo BTC, patrimonio paper, ultima decisione e stato (Simulazione attiva / Pausa / Fermo), pulsanti Avvia e Ferma.
+- Operazioni paper da `/api/paper-ops` con riepilogo Guadagni · Perdite · Totale in soldi virtuali.
+- Video 3D moneta: solo spazio con poster e `prefers-reduced-motion`.
+- Screenshot di verifica 390/768/1440 e zoom 200% in `docs/block63/`.
+- Report: `reports/block63.md`.
+
 ## Installazione e avvio (senza Docker)
 
 Requisiti: Python 3.11+, git. Opzionale: Node per Vercel CLI.

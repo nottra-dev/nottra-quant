@@ -198,6 +198,11 @@ BTC 1d). Dashboard strategy lab at `/api/backtest`.
 
 Agent score, paper account 100.000$, confronto pubblico, bozze lancio. Solo paper trading.
 
+
+## Blocco 63 (2026-12-21)
+
+Dashboard semplice e ordinata (`nottra_quant/dashboard_v63.py`): 8 sezioni in ordine fisso, Oggi con 4 riquadri e pulsanti Avvia/Ferma, segnali con filtri, operazioni paper da `/api/paper-ops`, guida in 3 passi, spazio video con poster. `tests/test_block63.py` (8 test) + `tests/test_block28.py` aggiornato. Screenshot 390/768/1440 e zoom 200% in `docs/block63/`. Report: `reports/block63.md`.
+
 ## Installazione e avvio (senza Docker)
 
 Requisiti: Python 3.11+, git. Opzionale: Node per Vercel CLI.

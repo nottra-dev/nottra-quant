@@ -149,3 +149,12 @@ Scartate per regola, non solo per ora:
 | Pagina pubblica paper | `site/paper.html`, `site/en/paper.html`, `site/paper_account.json` | schema paper_account/v1 |
 | Confronto vendori | `site/comparison.json`, `site/confronto-vendori.html` | 7 righe con fonte/data, "non verificato" dove non verificabile |
 | Bozze lancio | `docs/launch-drafts.md` | 3 post X + 1 Reddit, non pubblicati |
+
+## Fatto e misurato (Blocco 63)
+
+| Voce | Prova | Numero |
+| --- | --- | --- |
+| Dashboard in 8 sezioni | `nottra_quant/dashboard_v63.py`, `tests/test_block63.py` | ordine fisso, sezioni chiuse tranne Oggi; 8 test |
+| Operazioni paper | `paper_ops()` + `/api/paper-ops` | Guadagni 0.36, Perdite -7.89, Totale -7.53, 43 operazioni |
+| Verifica schermi | `docs/block63/` | 390/768/1440 + zoom 200%: nessun overflow, 0 target <44px |
+| Token | `POST /api/action` | con token `code: 0`; senza token `unauthorized` |
