@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from html import escape
 
+from .design_css import BLOCK64_DASH_CSS, BLOCK64_REVEAL_CSS, BLOCK64_REVEAL_JS
+
 V63_CSS = """
 .v63-hero{position:relative;overflow:hidden;min-height:120px}
 .v63-coin{position:absolute;inset:0;width:100%;height:100%;opacity:.22;pointer-events:none;z-index:0;object-fit:cover;background:#0d1117}
@@ -541,11 +543,11 @@ def build_v63_page(page: str) -> str:
     # replace the whole <main ...>...</main> (first occurrence only)
     out = re.sub(r'<main id="contenuto">.*?</main>', lambda _m: new_main, out, count=1, flags=re.S)
     # insert CSS and JS
-    out = out.replace("</style>", V63_CSS + "\n</style>", 1)
+    out = out.replace("</style>", V63_CSS + BLOCK64_DASH_CSS + BLOCK64_REVEAL_CSS + "\n</style>", 1)
     # our script runs first so the Oggi cards load before the heavy refresh()
     out = re.sub(
         r"</main>\s*<script>",
-        lambda _m: "</main>\n<script>\n" + V63_JS + "\n</script>\n<script>",
+        lambda _m: "</main>\n<script>\n" + V63_JS + "\n" + BLOCK64_REVEAL_JS + "\n</script>\n<script>",
         out, count=1,
     )
     return out

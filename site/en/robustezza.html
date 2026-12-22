@@ -104,13 +104,104 @@ main td code{overflow-wrap:anywhere;word-break:break-word}
 .audit-score.s3,.audit-score.s2,.audit-score.s1{color:var(--neg)}
 @media(max-width:640px){.audit-table{font-size:var(--t1);table-layout:fixed;width:100%}.audit-table th,.audit-table td{white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding:4px}.audit-table th:nth-child(1){width:30%}.audit-table th:nth-child(2){width:22%}.audit-table .audit-proof{max-width:none;width:auto}.audit-summary{grid-template-columns:minmax(0,1fr)}}
 </style>
+
+
+
+<style id="b64-style">
+/* Block 64: site design polish */
+:root{--gold:#d4a017;--gold-hi:#f2c94c;--gold-lo:#8a6d1f}
+body{line-height:1.6}
+.site-main > header{position:relative;padding-bottom:14px;border-bottom:1px solid #262e38}
+.site-main > header h1{position:relative;padding-left:14px;letter-spacing:-.015em}
+.site-main > header h1::before{content:"";position:absolute;left:0;top:.14em;bottom:.14em;width:4px;border-radius:2px;background:var(--gold)}
+.topnav a{transition:border-color .18s ease,color .18s ease,background-color .18s ease}
+.topnav a:hover{border-color:var(--gold-lo);color:var(--gold-hi);background:#161b22}
+.site-main > section{background:var(--panel);border:1px solid #262e38;border-radius:10px;padding:16px 18px;box-shadow:0 1px 0 rgba(255,255,255,.02)}
+.site-main h2{letter-spacing:-.01em;line-height:1.3}
+.site-main > section > h2:first-child::before{content:"";display:inline-block;width:4px;height:.9em;border-radius:2px;background:var(--gold);margin-right:9px;vertical-align:-.06em}
+.site-main .lead{line-height:1.6}
+.site-main .card{border-color:#262e38;border-radius:10px;padding:12px 14px;box-shadow:0 1px 0 rgba(255,255,255,.02);transition:border-color .18s ease}
+.site-main .card:hover{border-color:var(--gold-lo)}
+.site-main .card .value{letter-spacing:-.015em}
+.site-main tbody tr:hover{background:#121922}
+.site-main .table-wrap{overflow-x:auto;border:1px solid #262e38;border-radius:10px}
+.site-main footer.legal,.site-main .legal{border-top:1px solid #21262d;padding-top:12px;color:var(--muted)}
+th[aria-sort] button{font-weight:700}
+main p,main li,main dd,main dt,main td,main th,main h1,main h2,main h3,main summary,.legal{overflow-wrap:break-word}
+@media(max-width:640px){.site-main th button{min-width:0;padding:2px 0}}
+a{text-underline-offset:2px}
+
+/* Block 64: light scroll reveal, transform + opacity only */
+html.b64-reveal [data-b64]{opacity:0;transform:translate3d(0,14px,0);transition:opacity .42s cubic-bezier(.2,.6,.2,1),transform .42s cubic-bezier(.2,.6,.2,1);transition-delay:var(--b64-delay,0s)}
+html.b64-reveal [data-b64].b64-in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html.b64-reveal [data-b64]{opacity:1!important;transform:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <main class="site-main" id="contenuto">
 <header><h1>nottra-quant — public scanner</h1><a href="#contenuto">Skip to content</a><nav class="topnav" aria-label="sections"><a href="index.html">Scanner</a><a href="grafico.html">Chart</a><a href="risultati.html">Results</a><a href="perche.html">Why not 85%</a><a href="trasparenza.html">Transparency</a><a href="come-funziona.html">How it works</a><a href="limiti.html">Limits</a><a href="qualita.html">Quality</a><a href="confronto.html">Compare</a><a href="robustezza.html">Robustness</a><a href="verifiche.html">Checks</a><a class="lang-switch" href="../robustezza.html" hreflang="it" lang="it">Italiano</a></nav></header>
-<h1>Robustness (Block 52)</h1><p>Generated on: 2026-12-19T12:46:00.565043+00:00</p><p>Verdict: <strong>discarded / not promoted (see numbers)</strong></p><p>Source: Coinbase Exchange, real public 1h candles; Coinbase Advanced fees (0,09% maker / 0,10% taker). Generated on: 2026-12-19T12:46:00.565043+00:00. Every number below has this source. Full Italian page on <a href="../robustezza.html" hreflang="it">/robustezza</a>.</p><h2>Out of sample</h2><p>operations: 91 · return: +0,7961% · max drawdown: 9,90%</p><h2>Walk-forward (6 folds)</h2><div class='table-wrap'><table><thead><tr><th>Fold</th><th>Ops</th><th>Return</th><th>Max drawdown</th></tr></thead><tbody><tr><td>1</td><td>56</td><td>-4,5219%</td><td>6,38%</td></tr><tr><td>2</td><td>86</td><td>+0,3172%</td><td>5,32%</td></tr><tr><td>3</td><td>44</td><td>+0,7226%</td><td>4,13%</td></tr><tr><td>4</td><td>39</td><td>+1,0198%</td><td>1,75%</td></tr><tr><td>5</td><td>79</td><td>+17,4067%</td><td>2,92%</td></tr><tr><td>6</td><td>42</td><td>-4,6993%</td><td>7,87%</td></tr></tbody></table></div><h2>Costs and slippage</h2><div class='table-wrap'><table><thead><tr><th>Scenario</th><th>Ops</th><th>Return</th><th>Max drawdown</th></tr></thead><tbody><tr><td>fee_sole</td><td>91</td><td>+0,7961%</td><td>9,90%</td></tr><tr><td>fee_plus_0_05</td><td>44</td><td>+2,3187%</td><td>3,82%</td></tr><tr><td>fee_plus_0_10</td><td>15</td><td>+1,4532%</td><td>1,70%</td></tr></tbody></table></div><h2>Bootstrap</h2><p>90% CI: [-61,1391, 76,5377] · prob. negative: 43,30%</p><h2>Candidate strategies (Block 52)</h2><div class='table-wrap table-wide'><table class='site-scan'><thead><tr><th>Strategy</th><th>Verdict</th><th>Ops</th><th>Return</th><th>Max drawdown</th><th>Slippage +0,05%/side</th><th>Buy&amp;hold</th><th>Measured reason</th></tr></thead><tbody><tr><td>Donchian 20/55 con stop ATR</td><td><strong>DISCARD</strong></td><td>46</td><td>-1,6825%</td><td>5,23%</td><td>-4,2658%</td><td>-45,3493%</td><td>operations 46 &lt; 100; slippage not positive (-4.2658)</td></tr><tr><td>Keltner Breakout con filtro ATR e volume</td><td><strong>DISCARD</strong></td><td>68</td><td>-1,8253%</td><td>5,99%</td><td>-3,1184%</td><td>-45,3493%</td><td>operations 68 &lt; 100; slippage not positive (-3.1184)</td></tr><tr><td>Supertrend Flip ATR10 x3</td><td><strong>DISCARD</strong></td><td>0</td><td>not measured</td><td>not measured</td><td>not measured</td><td>-45,3493%</td><td>return not measured: does not beat buy&amp;hold (-45.35); max drawdown not measured; operations 0 &lt; 100; slippage not measured</td></tr><tr><td>Bollinger Breakout con filtro volume/regime</td><td><strong>DISCARD</strong></td><td>77</td><td>-0,4298%</td><td>7,24%</td><td>+0,7686%</td><td>-45,3493%</td><td>operations 77 &lt; 100</td></tr><tr><td>Stochastic RSI Cross nei range</td><td><strong>DISCARD</strong></td><td>0</td><td>not measured</td><td>not measured</td><td>not measured</td><td>-45,3493%</td><td>return not measured: does not beat buy&amp;hold (-45.35); max drawdown not measured; operations 0 &lt; 100; slippage not measured; all entries blocked by the anti-loss rules: cost_filter=63, regime_filter=120</td></tr></tbody></table></div><p class='muted'>Source: Coinbase Advanced 1h, generated: 2026-12-19T12:46:00.565043+00:00. Rule: beats buy&amp;hold, drawdown &lt;= 50% of buy&amp;hold, &gt;= 100 out-of-sample operations, positive with slippage +0,05%/side.</p>
-<footer class="legal" id="source-data"><p><strong>Source and date:</strong> scanner data of 2026-12-19T12:43:56.322014+00:00 (reports/block51.json, reports/block52.json); sources: Coinbase Exchange public 1d candles, Yahoo Finance chart API 1d candles, local reports in reports/. Where a value is missing the page writes «not measured». Proof on <a href="qualita.html">Quality</a> and <a href="trasparenza.html">Transparency</a>.</p></footer><div class="state" role="note"><strong>READ ONLY. Web version: chart, results, transparency and system state. No orders, no keys, no configuration change, no write endpoint.</strong></div>
+<h1>Robustness (Block 52)</h1><p>Generated on: 2026-12-21T17:03:54.158761+00:00</p><p>Verdict: <strong>discarded / not promoted (see numbers)</strong></p><p>Source: Coinbase Exchange, real public 1h candles; Coinbase Advanced fees (0,09% maker / 0,10% taker). Generated on: 2026-12-21T17:03:54.158761+00:00. Every number below has this source. Full Italian page on <a href="../robustezza.html" hreflang="it">/robustezza</a>.</p><h2>Out of sample</h2><p>operations: 91 · return: +0,7961% · max drawdown: 9,90%</p><h2>Walk-forward (6 folds)</h2><div class='table-wrap'><table><thead><tr><th>Fold</th><th>Ops</th><th>Return</th><th>Max drawdown</th></tr></thead><tbody><tr><td>1</td><td>56</td><td>-4,5219%</td><td>6,38%</td></tr><tr><td>2</td><td>86</td><td>+0,3172%</td><td>5,32%</td></tr><tr><td>3</td><td>44</td><td>+0,7226%</td><td>4,13%</td></tr><tr><td>4</td><td>39</td><td>+1,0198%</td><td>1,75%</td></tr><tr><td>5</td><td>79</td><td>+17,4067%</td><td>2,92%</td></tr><tr><td>6</td><td>42</td><td>-4,6993%</td><td>7,87%</td></tr></tbody></table></div><h2>Costs and slippage</h2><div class='table-wrap'><table><thead><tr><th>Scenario</th><th>Ops</th><th>Return</th><th>Max drawdown</th></tr></thead><tbody><tr><td>fee_sole</td><td>91</td><td>+0,7961%</td><td>9,90%</td></tr><tr><td>fee_plus_0_05</td><td>44</td><td>+2,3187%</td><td>3,82%</td></tr><tr><td>fee_plus_0_10</td><td>15</td><td>+1,4532%</td><td>1,70%</td></tr></tbody></table></div><h2>Bootstrap</h2><p>90% CI: [-61,1391, 76,5377] · prob. negative: 43,30%</p><h2>Candidate strategies (Block 52)</h2><div class='table-wrap table-wide' tabindex='0'><table class='site-scan'><thead><tr><th>Strategy</th><th>Verdict</th><th>Ops</th><th>Return</th><th>Max drawdown</th><th>Slippage +0,05%/side</th><th>Buy&amp;hold</th><th>Measured reason</th></tr></thead><tbody><tr><td>Donchian 20/55 con stop ATR</td><td><strong>DISCARD</strong></td><td>46</td><td>-1,6825%</td><td>5,23%</td><td>-4,2658%</td><td>-45,3493%</td><td>operations 46 &lt; 100; slippage not positive (-4.2658)</td></tr><tr><td>Keltner Breakout con filtro ATR e volume</td><td><strong>DISCARD</strong></td><td>68</td><td>-1,8253%</td><td>5,99%</td><td>-3,1184%</td><td>-45,3493%</td><td>operations 68 &lt; 100; slippage not positive (-3.1184)</td></tr><tr><td>Supertrend Flip ATR10 x3</td><td><strong>DISCARD</strong></td><td>0</td><td>not measured</td><td>not measured</td><td>not measured</td><td>-45,3493%</td><td>return not measured: does not beat buy&amp;hold (-45.35); max drawdown not measured; operations 0 &lt; 100; slippage not measured</td></tr><tr><td>Bollinger Breakout con filtro volume/regime</td><td><strong>DISCARD</strong></td><td>77</td><td>-0,4298%</td><td>7,24%</td><td>+0,7686%</td><td>-45,3493%</td><td>operations 77 &lt; 100</td></tr><tr><td>Stochastic RSI Cross nei range</td><td><strong>DISCARD</strong></td><td>0</td><td>not measured</td><td>not measured</td><td>not measured</td><td>-45,3493%</td><td>return not measured: does not beat buy&amp;hold (-45.35); max drawdown not measured; operations 0 &lt; 100; slippage not measured; all entries blocked by the anti-loss rules: cost_filter=63, regime_filter=120</td></tr></tbody></table></div><p class='muted'>Source: Coinbase Advanced 1h, generated: 2026-12-21T17:03:54.158761+00:00. Rule: beats buy&amp;hold, drawdown &lt;= 50% of buy&amp;hold, &gt;= 100 out-of-sample operations, positive with slippage +0,05%/side.</p>
+<footer class="legal" id="source-data"><p><strong>Source and date:</strong> scanner data of 2026-12-21T17:07:47.710834+00:00 (reports/block51.json, reports/block52.json); sources: Coinbase Exchange public 1d candles, Yahoo Finance chart API 1d candles, local reports in reports/. Where a value is missing the page writes «not measured». Proof on <a href="qualita.html">Quality</a> and <a href="trasparenza.html">Transparency</a>.</p></footer><div class="state" role="note"><strong>READ ONLY. Web version: chart, results, transparency and system state. No orders, no keys, no configuration change, no write endpoint.</strong></div>
 <aside class="legal"><p>nottra-quant is an analysis and simulation software. It does not predict the future, gives no financial advice and does not execute orders. All results are computed on historical data in paper trading. Past returns say nothing about the future. Use is at your own risk.</p></aside>
 </main>
+
+
+
+<script id="b64-reveal">
+(function(){
+  try{
+    if(!("IntersectionObserver" in window)) return;
+    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var doc = document.documentElement;
+    function init(){
+    var sel = "body > header, .site-main > header, main > section, main > details, main > h1, main > .lead, main .v63-card, main .card";
+    var found = document.querySelectorAll(sel);
+    if(!found.length) return;
+    var els = [], i, el;
+    for(i=0;i<found.length;i++){
+      el = found[i];
+      if((el.tagName === "H1" || el.classList.contains("lead")) && el.closest("header")) continue;
+      els.push(el);
+    }
+    if(!els.length) return;
+    var vh = window.innerHeight || doc.clientHeight || 0;
+    // read phase: measure before any DOM write (no forced reflow)
+    var info = [];
+    for(i=0;i<els.length;i++){
+      el = els[i];
+      var r = el.getBoundingClientRect();
+      var idx = 0;
+      if(el.classList.contains("card") || el.classList.contains("v63-card")){
+        var p = el.parentNode;
+        if(p){ for(var j=0;j<p.children.length && p.children[j]!==el;j++){ var sib = p.children[j]; if(sib.classList && (sib.classList.contains("card") || sib.classList.contains("v63-card"))) idx++; } }
+      }
+      info.push({el: el, inView: !!(r && r.top < vh && r.bottom > 0), delay: (idx % 4) * 45});
+    }
+    // write phase
+    for(i=0;i<info.length;i++){
+      el = info[i].el;
+      el.setAttribute("data-b64","");
+      if(info[i].delay) el.style.setProperty("--b64-delay", info[i].delay + "ms");
+      if(info[i].inView) el.classList.add("b64-in");
+    }
+    doc.classList.add("b64-reveal");
+    var io = new IntersectionObserver(function(entries){
+      for(var k=0;k<entries.length;k++){
+        var e = entries[k];
+        if(e.isIntersecting){
+          e.target.classList.add("b64-in");
+          io.unobserve(e.target);
+        }
+      }
+    }, {rootMargin: "0px 0px -6% 0px", threshold: 0.05});
+    for(i=0;i<info.length;i++){
+      if(!info[i].inView) io.observe(info[i].el);
+    }
+    }
+    function start(){ requestAnimationFrame(function(){ requestAnimationFrame(init); }); }
+    if(document.readyState === "loading"){ document.addEventListener("DOMContentLoaded", start); } else { start(); }
+  }catch(err){}
+})();
+</script>
 </body>
 </html>

@@ -104,6 +104,38 @@ main td code{overflow-wrap:anywhere;word-break:break-word}
 .audit-score.s3,.audit-score.s2,.audit-score.s1{color:var(--neg)}
 @media(max-width:640px){.audit-table{font-size:var(--t1);table-layout:fixed;width:100%}.audit-table th,.audit-table td{white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding:4px}.audit-table th:nth-child(1){width:30%}.audit-table th:nth-child(2){width:22%}.audit-table .audit-proof{max-width:none;width:auto}.audit-summary{grid-template-columns:minmax(0,1fr)}}
 </style>
+
+
+
+<style id="b64-style">
+/* Block 64: site design polish */
+:root{--gold:#d4a017;--gold-hi:#f2c94c;--gold-lo:#8a6d1f}
+body{line-height:1.6}
+.site-main > header{position:relative;padding-bottom:14px;border-bottom:1px solid #262e38}
+.site-main > header h1{position:relative;padding-left:14px;letter-spacing:-.015em}
+.site-main > header h1::before{content:"";position:absolute;left:0;top:.14em;bottom:.14em;width:4px;border-radius:2px;background:var(--gold)}
+.topnav a{transition:border-color .18s ease,color .18s ease,background-color .18s ease}
+.topnav a:hover{border-color:var(--gold-lo);color:var(--gold-hi);background:#161b22}
+.site-main > section{background:var(--panel);border:1px solid #262e38;border-radius:10px;padding:16px 18px;box-shadow:0 1px 0 rgba(255,255,255,.02)}
+.site-main h2{letter-spacing:-.01em;line-height:1.3}
+.site-main > section > h2:first-child::before{content:"";display:inline-block;width:4px;height:.9em;border-radius:2px;background:var(--gold);margin-right:9px;vertical-align:-.06em}
+.site-main .lead{line-height:1.6}
+.site-main .card{border-color:#262e38;border-radius:10px;padding:12px 14px;box-shadow:0 1px 0 rgba(255,255,255,.02);transition:border-color .18s ease}
+.site-main .card:hover{border-color:var(--gold-lo)}
+.site-main .card .value{letter-spacing:-.015em}
+.site-main tbody tr:hover{background:#121922}
+.site-main .table-wrap{overflow-x:auto;border:1px solid #262e38;border-radius:10px}
+.site-main footer.legal,.site-main .legal{border-top:1px solid #21262d;padding-top:12px;color:var(--muted)}
+th[aria-sort] button{font-weight:700}
+main p,main li,main dd,main dt,main td,main th,main h1,main h2,main h3,main summary,.legal{overflow-wrap:break-word}
+@media(max-width:640px){.site-main th button{min-width:0;padding:2px 0}}
+a{text-underline-offset:2px}
+
+/* Block 64: light scroll reveal, transform + opacity only */
+html.b64-reveal [data-b64]{opacity:0;transform:translate3d(0,14px,0);transition:opacity .42s cubic-bezier(.2,.6,.2,1),transform .42s cubic-bezier(.2,.6,.2,1);transition-delay:var(--b64-delay,0s)}
+html.b64-reveal [data-b64].b64-in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html.b64-reveal [data-b64]{opacity:1!important;transform:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <main class="site-main" id="contenuto">
@@ -130,13 +162,72 @@ main td code{overflow-wrap:anywhere;word-break:break-word}
 <h2 id="perche-il-feed-conta">Perché il feed conta</h2>
 <p class="lead">Un target preso sul feed del broker è valido su quel conto e non sul mercato. Il prezzo che vedi dice sempre da dove viene: «prezzo di mercato» quando non c'è nessun exchange collegato, oppure il nome del feed collegato, con l'età del dato.</p>
 <p>Esempio vero, dichiarato come prova simulata del Blocco 42: sul segnale dell'11 novembre lo scarto tra feed broker e mercato era di circa 110 punti sull'oro. Nella nostra prova con feed simulato dichiarato: XAU/USD mercato simulato 2640, feed broker simulato 2750, scarto +110 punti (+4,1667%). La soglia dichiarata è 0,2%: oltre quella soglia la pagina lo evidenzia e dice che i due mondi non coincidono e i risultati non sono confrontabili. L'esempio simulato resta la storia del Blocco 42, separata dalla misura vera qui sotto.</p>
-<h3>Tre exchange pubblici, provati davvero</h3><p>Lettura del 2026-12-14T19:52:16.187928+00:00. 3 exchange su 3 hanno risposto. Binance, Coinbase e Kraken sono pubblici: nessuna chiave, nessun account, nessun ordine. Queste righe sono la prova: ogni prezzo ha la sua data e ora esatta in UTC.</p><div class="table-wrap"><table><thead><tr><th>Exchange</th><th>Simbolo</th><th>Raggiungibile</th><th>Tempo di risposta</th><th>Prezzo letto</th><th>Mercato</th><th>Scarto</th><th>Letto alle (UTC)</th></tr></thead><tbody><tr><td>Binance</td><td>BTC/USD</td><td>sì</td><td>1006 ms</td><td>46753.46</td><td>46711.43 (Coinbase)</td><td>+42.030000 pt (+0.0900%)</td><td>2026-12-14T19:52:18.045797+00:00</td></tr><tr><td>Binance</td><td>XRP/USD</td><td>sì</td><td>1020 ms</td><td>0.7671</td><td>0.7666 (Coinbase)</td><td>+0.000500 pt (+0.0652%)</td><td>2026-12-14T19:52:19.052793+00:00</td></tr><tr><td>Coinbase</td><td>BTC/USD</td><td>sì</td><td>857 ms</td><td>46707.21</td><td>46711.43 (Coinbase)</td><td>-4.220000 pt (-0.0090%)</td><td>2026-12-14T19:52:20.073796+00:00</td></tr><tr><td>Coinbase</td><td>XRP/USD</td><td>sì</td><td>744 ms</td><td>0.7665</td><td>0.7666 (Coinbase)</td><td>-0.000100 pt (-0.0130%)</td><td>2026-12-14T19:52:20.931767+00:00</td></tr><tr><td>Kraken</td><td>BTC/USD</td><td>sì</td><td>845 ms</td><td>46710.8</td><td>46711.43 (Coinbase)</td><td>-0.630000 pt (-0.0013%)</td><td>2026-12-14T19:52:21.676839+00:00</td></tr><tr><td>Kraken</td><td>XRP/USD</td><td>sì</td><td>601 ms</td><td>0.76652</td><td>0.7666 (Coinbase)</td><td>-0.000080 pt (-0.0104%)</td><td>2026-12-14T19:52:22.523718+00:00</td></tr></tbody></table></div><p>Il grafico e l'agente usano il primo exchange raggiungibile, nell'ordine dichiarato Binance → Coinbase → Kraken, con l'etichetta del feed e lo scarto dal mercato sopra il prezzo. Se tutti sono giù, tornano al prezzo di mercato e scrivono il motivo con il codice HTTP vero.</p><p>Cosa resta non misurato: gli ordini veri, i saldi del tuo conto e il feed del tuo broker. Per quelli serve un collegamento in sola lettura con le tue chiavi, che questo blocco non usa.</p>
+<h3>Tre exchange pubblici, provati davvero</h3><p>Lettura del 2026-12-14T19:52:16.187928+00:00. 3 exchange su 3 hanno risposto. Binance, Coinbase e Kraken sono pubblici: nessuna chiave, nessun account, nessun ordine. Queste righe sono la prova: ogni prezzo ha la sua data e ora esatta in UTC.</p><div class="table-wrap" tabindex="0"><table><thead><tr><th>Exchange</th><th>Simbolo</th><th>Raggiungibile</th><th>Tempo di risposta</th><th>Prezzo letto</th><th>Mercato</th><th>Scarto</th><th>Letto alle (UTC)</th></tr></thead><tbody><tr><td>Binance</td><td>BTC/USD</td><td>sì</td><td>1006 ms</td><td>46753.46</td><td>46711.43 (Coinbase)</td><td>+42.030000 pt (+0.0900%)</td><td>2026-12-14T19:52:18.045797+00:00</td></tr><tr><td>Binance</td><td>XRP/USD</td><td>sì</td><td>1020 ms</td><td>0.7671</td><td>0.7666 (Coinbase)</td><td>+0.000500 pt (+0.0652%)</td><td>2026-12-14T19:52:19.052793+00:00</td></tr><tr><td>Coinbase</td><td>BTC/USD</td><td>sì</td><td>857 ms</td><td>46707.21</td><td>46711.43 (Coinbase)</td><td>-4.220000 pt (-0.0090%)</td><td>2026-12-14T19:52:20.073796+00:00</td></tr><tr><td>Coinbase</td><td>XRP/USD</td><td>sì</td><td>744 ms</td><td>0.7665</td><td>0.7666 (Coinbase)</td><td>-0.000100 pt (-0.0130%)</td><td>2026-12-14T19:52:20.931767+00:00</td></tr><tr><td>Kraken</td><td>BTC/USD</td><td>sì</td><td>845 ms</td><td>46710.8</td><td>46711.43 (Coinbase)</td><td>-0.630000 pt (-0.0013%)</td><td>2026-12-14T19:52:21.676839+00:00</td></tr><tr><td>Kraken</td><td>XRP/USD</td><td>sì</td><td>601 ms</td><td>0.76652</td><td>0.7666 (Coinbase)</td><td>-0.000080 pt (-0.0104%)</td><td>2026-12-14T19:52:22.523718+00:00</td></tr></tbody></table></div><p>Il grafico e l'agente usano il primo exchange raggiungibile, nell'ordine dichiarato Binance → Coinbase → Kraken, con l'etichetta del feed e lo scarto dal mercato sopra il prezzo. Se tutti sono giù, tornano al prezzo di mercato e scrivono il motivo con il codice HTTP vero.</p><p>Cosa resta non misurato: gli ordini veri, i saldi del tuo conto e il feed del tuo broker. Per quelli serve un collegamento in sola lettura con le tue chiavi, che questo blocco non usa.</p>
 <p>Se colleghi un exchange in sola lettura, i prezzi del grafico e dell'agente vengono da lì, non da Yahoo. Accanto al prezzo del feed vedi sempre il prezzo di mercato, lo scarto in punti o pip e la fonte di entrambi. Ogni operazione paper salva il feed usato: statistiche su feed diversi sono dichiarate come miste, mai sommate in silenzio.</p>
 <p>nottra-quant è un software di analisi e di simulazione. Non fornisce consulenza finanziaria e non esegue ordini. Tutti i risultati sono calcolati su dati storici in paper trading. I rendimenti passati non dicono nulla sul futuro. L'uso è a proprio rischio.</p>
 
-<footer class="legal" id="fonte-dati"><p><strong>Fonte e data:</strong> dati scanner del 2026-12-19T12:43:56.322014+00:00 (reports/block51.json, reports/block52.json); fonti: Coinbase Exchange candele pubbliche 1g, Yahoo Finance chart API candele 1g, report locali in reports/. Dove un dato manca è scritto «non misurato». Prove in <a href="qualita.html">/qualita</a> e <a href="trasparenza.html">/trasparenza</a>. Pagine in inglese: <a href="en/index.html" hreflang="en">English</a>.</p></footer>
+<footer class="legal" id="fonte-dati"><p><strong>Fonte e data:</strong> dati scanner del 2026-12-21T17:07:47.710834+00:00 (reports/block51.json, reports/block52.json); fonti: Coinbase Exchange candele pubbliche 1g, Yahoo Finance chart API candele 1g, report locali in reports/. Dove un dato manca è scritto «non misurato». Prove in <a href="qualita.html">/qualita</a> e <a href="trasparenza.html">/trasparenza</a>. Pagine in inglese: <a href="en/index.html" hreflang="en">English</a>.</p></footer>
 <div class="state" role="note"><strong>SOLA LETTURA.</strong> Versione web in SOLA LETTURA: grafico, risultati, trasparenza e stato del sistema. Nessun ordine, nessuna chiave, nessuna modifica di configurazione, nessun endpoint che scrive. Le chiavi dell'exchange e l'esecuzione restano solo sul PC dell'utente: una chiave su un server la può leggere chiunque entri nel server, e chi la legge può muovere i soldi. Se servirà controllare da remoto si farà col PC acceso tramite tunnel privato, mai mettendo chiavi nel cloud.</div>
 <aside class="legal"><p>nottra-quant è un software di analisi e di simulazione. Non fornisce consulenza finanziaria e non esegue ordini. Tutti i risultati sono calcolati su dati storici in paper trading. I rendimenti passati non dicono nulla sul futuro. L'uso è a proprio rischio.</p></aside>
 </main>
+
+
+
+<script id="b64-reveal">
+(function(){
+  try{
+    if(!("IntersectionObserver" in window)) return;
+    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var doc = document.documentElement;
+    function init(){
+    var sel = "body > header, .site-main > header, main > section, main > details, main > h1, main > .lead, main .v63-card, main .card";
+    var found = document.querySelectorAll(sel);
+    if(!found.length) return;
+    var els = [], i, el;
+    for(i=0;i<found.length;i++){
+      el = found[i];
+      if((el.tagName === "H1" || el.classList.contains("lead")) && el.closest("header")) continue;
+      els.push(el);
+    }
+    if(!els.length) return;
+    var vh = window.innerHeight || doc.clientHeight || 0;
+    // read phase: measure before any DOM write (no forced reflow)
+    var info = [];
+    for(i=0;i<els.length;i++){
+      el = els[i];
+      var r = el.getBoundingClientRect();
+      var idx = 0;
+      if(el.classList.contains("card") || el.classList.contains("v63-card")){
+        var p = el.parentNode;
+        if(p){ for(var j=0;j<p.children.length && p.children[j]!==el;j++){ var sib = p.children[j]; if(sib.classList && (sib.classList.contains("card") || sib.classList.contains("v63-card"))) idx++; } }
+      }
+      info.push({el: el, inView: !!(r && r.top < vh && r.bottom > 0), delay: (idx % 4) * 45});
+    }
+    // write phase
+    for(i=0;i<info.length;i++){
+      el = info[i].el;
+      el.setAttribute("data-b64","");
+      if(info[i].delay) el.style.setProperty("--b64-delay", info[i].delay + "ms");
+      if(info[i].inView) el.classList.add("b64-in");
+    }
+    doc.classList.add("b64-reveal");
+    var io = new IntersectionObserver(function(entries){
+      for(var k=0;k<entries.length;k++){
+        var e = entries[k];
+        if(e.isIntersecting){
+          e.target.classList.add("b64-in");
+          io.unobserve(e.target);
+        }
+      }
+    }, {rootMargin: "0px 0px -6% 0px", threshold: 0.05});
+    for(i=0;i<info.length;i++){
+      if(!info[i].inView) io.observe(info[i].el);
+    }
+    }
+    function start(){ requestAnimationFrame(function(){ requestAnimationFrame(init); }); }
+    if(document.readyState === "loading"){ document.addEventListener("DOMContentLoaded", start); } else { start(); }
+  }catch(err){}
+})();
+</script>
 </body>
 </html>

@@ -104,11 +104,43 @@ main td code{overflow-wrap:anywhere;word-break:break-word}
 .audit-score.s3,.audit-score.s2,.audit-score.s1{color:var(--neg)}
 @media(max-width:640px){.audit-table{font-size:var(--t1);table-layout:fixed;width:100%}.audit-table th,.audit-table td{white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding:4px}.audit-table th:nth-child(1){width:30%}.audit-table th:nth-child(2){width:22%}.audit-table .audit-proof{max-width:none;width:auto}.audit-summary{grid-template-columns:minmax(0,1fr)}}
 </style>
+
+
+
+<style id="b64-style">
+/* Block 64: site design polish */
+:root{--gold:#d4a017;--gold-hi:#f2c94c;--gold-lo:#8a6d1f}
+body{line-height:1.6}
+.site-main > header{position:relative;padding-bottom:14px;border-bottom:1px solid #262e38}
+.site-main > header h1{position:relative;padding-left:14px;letter-spacing:-.015em}
+.site-main > header h1::before{content:"";position:absolute;left:0;top:.14em;bottom:.14em;width:4px;border-radius:2px;background:var(--gold)}
+.topnav a{transition:border-color .18s ease,color .18s ease,background-color .18s ease}
+.topnav a:hover{border-color:var(--gold-lo);color:var(--gold-hi);background:#161b22}
+.site-main > section{background:var(--panel);border:1px solid #262e38;border-radius:10px;padding:16px 18px;box-shadow:0 1px 0 rgba(255,255,255,.02)}
+.site-main h2{letter-spacing:-.01em;line-height:1.3}
+.site-main > section > h2:first-child::before{content:"";display:inline-block;width:4px;height:.9em;border-radius:2px;background:var(--gold);margin-right:9px;vertical-align:-.06em}
+.site-main .lead{line-height:1.6}
+.site-main .card{border-color:#262e38;border-radius:10px;padding:12px 14px;box-shadow:0 1px 0 rgba(255,255,255,.02);transition:border-color .18s ease}
+.site-main .card:hover{border-color:var(--gold-lo)}
+.site-main .card .value{letter-spacing:-.015em}
+.site-main tbody tr:hover{background:#121922}
+.site-main .table-wrap{overflow-x:auto;border:1px solid #262e38;border-radius:10px}
+.site-main footer.legal,.site-main .legal{border-top:1px solid #21262d;padding-top:12px;color:var(--muted)}
+th[aria-sort] button{font-weight:700}
+main p,main li,main dd,main dt,main td,main th,main h1,main h2,main h3,main summary,.legal{overflow-wrap:break-word}
+@media(max-width:640px){.site-main th button{min-width:0;padding:2px 0}}
+a{text-underline-offset:2px}
+
+/* Block 64: light scroll reveal, transform + opacity only */
+html.b64-reveal [data-b64]{opacity:0;transform:translate3d(0,14px,0);transition:opacity .42s cubic-bezier(.2,.6,.2,1),transform .42s cubic-bezier(.2,.6,.2,1);transition-delay:var(--b64-delay,0s)}
+html.b64-reveal [data-b64].b64-in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html.b64-reveal [data-b64]{opacity:1!important;transform:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <main class="site-main" id="contenuto">
 <header><h1>nottra-quant — public scanner</h1><a href="#contenuto">Skip to content</a><nav class="topnav" aria-label="sections"><a href="index.html">Scanner</a><a href="grafico.html">Chart</a><a href="risultati.html">Results</a><a href="perche.html">Why not 85%</a><a href="trasparenza.html">Transparency</a><a href="come-funziona.html">How it works</a><a href="limiti.html">Limits</a><a href="qualita.html">Quality</a><a href="confronto.html">Compare</a><a href="robustezza.html">Robustness</a><a href="verifiche.html">Checks</a><a class="lang-switch" href="../grafico.html" hreflang="it" lang="it">Italiano</a></nav></header>
-<h1>Chart</h1><p class="lead">Real candles from the declared chain (Binance → Coinbase → Kraken → market), no invented candles. Feed, data age and time zone are written on the chart: no hidden hour.</p><p class="muted">Generated on 2026-12-19T13:20:24.079909+00:00 (web data file).</p><style>.chart-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}.chart-toolbar>label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}.chart-toolbar select,.chart-toolbar button{min-height:40px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit}.chart-toolbar button{cursor:pointer}.chart-ind{border:1px solid var(--line);border-radius:8px;padding:4px 10px;display:flex;gap:12px;flex-wrap:wrap;margin:0}.chart-ind legend{font-size:12px;color:var(--muted);padding:0 4px}.chart-ind label{font-size:13px;display:flex;gap:6px;align-items:center;min-height:32px}.chart-wrap{position:relative;margin:8px 0 0}#web-chart{display:block;width:100%;height:520px;background:var(--inset);border:1px solid var(--line);border-radius:8px;touch-action:none;cursor:crosshair}.chart-tip{position:absolute;display:none;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.45;max-width:260px;pointer-events:none;z-index:5;color:var(--txt)}.chart-legend{margin-top:8px}.chip{display:inline-flex;align-items:center;gap:6px;margin:0 10px 6px 0;font-size:12px;color:var(--txt2)}.chip i{width:10px;height:10px;border-radius:2px;display:inline-block}#web-chart-meta{font-size:13px;color:var(--txt2)}@media(max-width:768px){#web-chart{height:440px}}@media(max-width:420px){#web-chart{height:360px}.chart-toolbar{gap:8px}.chart-toolbar>label{flex:1 1 45%}.chart-toolbar select{width:100%}#web-reset{min-height:44px;flex:1 1 100%}.chart-ind{flex:1 1 100%}}</style><div class="chart-toolbar"><label>Instrument<select id="web-sym" aria-label="Instrument"></select></label><label>Timeframe<select id="web-tf" aria-label="Timeframe"></select></label><label>Time zone<select id="web-tz" aria-label="Time zone"></select></label><fieldset class="chart-ind"><legend>Indicators</legend><label><input type="checkbox" id="web-sma20"> SMA 20</label><label><input type="checkbox" id="web-sma50" checked> SMA 50</label><label><input type="checkbox" id="web-sma200"> SMA 200</label><label><input type="checkbox" id="web-rsi"> RSI 14</label></fieldset><button id="web-reset" type="button">Reset view</button></div><p id="web-chart-meta" aria-live="polite">Loading…</p><div id="web-chart-wrap" class="chart-wrap"><canvas id="web-chart" role="img" tabindex="0" aria-label="Candlestick chart with prices, feed and time zone declared"></canvas><div id="web-chart-tip" class="chart-tip" style="display:none"></div></div><p id="web-chart-cross" class="muted" aria-live="polite">Cursor: move the mouse on the chart for price and time under the cursor. Drag to pan, wheel or pinch to zoom, double click for the initial view.</p><div id="web-chart-legend" class="chart-legend"></div><script>/* Block 44: pure chart math. No DOM, no canvas, no network.
+<h1>Chart</h1><p class="lead">Real candles from the declared chain (Binance → Coinbase → Kraken → market), no invented candles. Feed, data age and time zone are written on the chart: no hidden hour.</p><p class="muted">Generated on 2026-12-21T17:07:58.814265+00:00 (web data file).</p><style>.chart-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}.chart-toolbar>label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}.chart-toolbar select,.chart-toolbar button{min-height:40px;background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit}.chart-toolbar button{cursor:pointer}.chart-ind{border:1px solid var(--line);border-radius:8px;padding:4px 10px;display:flex;gap:12px;flex-wrap:wrap;margin:0}.chart-ind legend{font-size:12px;color:var(--muted);padding:0 4px}.chart-ind label{font-size:13px;display:flex;gap:6px;align-items:center;min-height:32px}.chart-wrap{position:relative;margin:8px 0 0}#web-chart{display:block;width:100%;height:520px;background:var(--inset);border:1px solid var(--line);border-radius:8px;touch-action:none;cursor:crosshair}.chart-tip{position:absolute;display:none;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.45;max-width:260px;pointer-events:none;z-index:5;color:var(--txt)}.chart-legend{margin-top:8px}.chip{display:inline-flex;align-items:center;gap:6px;margin:0 10px 6px 0;font-size:12px;color:var(--txt2)}.chip i{width:10px;height:10px;border-radius:2px;display:inline-block}#web-chart-meta{font-size:13px;color:var(--txt2)}@media(max-width:768px){#web-chart{height:440px}}@media(max-width:420px){#web-chart{height:360px}.chart-toolbar{gap:8px}.chart-toolbar>label{flex:1 1 45%}.chart-toolbar select{width:100%}#web-reset{min-height:44px;flex:1 1 100%}.chart-ind{flex:1 1 100%}}</style><div class="chart-toolbar"><label>Instrument<select id="web-sym" aria-label="Instrument"></select></label><label>Timeframe<select id="web-tf" aria-label="Timeframe"></select></label><label>Time zone<select id="web-tz" aria-label="Time zone"></select></label><fieldset class="chart-ind"><legend>Indicators</legend><label><input type="checkbox" id="web-sma20"> SMA 20</label><label><input type="checkbox" id="web-sma50" checked> SMA 50</label><label><input type="checkbox" id="web-sma200"> SMA 200</label><label><input type="checkbox" id="web-rsi"> RSI 14</label></fieldset><button id="web-reset" type="button">Reset view</button></div><p id="web-chart-meta" aria-live="polite">Loading…</p><div id="web-chart-wrap" class="chart-wrap"><canvas id="web-chart" role="img" tabindex="0" aria-label="Candlestick chart with prices, feed and time zone declared"></canvas><div id="web-chart-tip" class="chart-tip" style="display:none"></div></div><p id="web-chart-cross" class="muted" aria-live="polite">Cursor: move the mouse on the chart for price and time under the cursor. Drag to pan, wheel or pinch to zoom, double click for the initial view.</p><div id="web-chart-legend" class="chart-legend"></div><script>/* Block 44: pure chart math. No DOM, no canvas, no network.
  * The page inlines this file; tests/chart_core.test.mjs runs it in Node.
  * Every function ignores null/NaN values instead of drawing invented data.
  */
@@ -1265,8 +1297,67 @@ main td code{overflow-wrap:anywhere;word-break:break-word}
   loadBundle();
 })();
 </script>
-<footer class="legal" id="source-data"><p><strong>Source and date:</strong> scanner data of 2026-12-19T12:43:56.322014+00:00 (reports/block51.json, reports/block52.json); sources: Coinbase Exchange public 1d candles, Yahoo Finance chart API 1d candles, local reports in reports/. Where a value is missing the page writes «not measured». Proof on <a href="qualita.html">Quality</a> and <a href="trasparenza.html">Transparency</a>.</p></footer><div class="state" role="note"><strong>READ ONLY. Web version: chart, results, transparency and system state. No orders, no keys, no configuration change, no write endpoint.</strong></div>
+<footer class="legal" id="source-data"><p><strong>Source and date:</strong> scanner data of 2026-12-21T17:07:47.710834+00:00 (reports/block51.json, reports/block52.json); sources: Coinbase Exchange public 1d candles, Yahoo Finance chart API 1d candles, local reports in reports/. Where a value is missing the page writes «not measured». Proof on <a href="qualita.html">Quality</a> and <a href="trasparenza.html">Transparency</a>.</p></footer><div class="state" role="note"><strong>READ ONLY. Web version: chart, results, transparency and system state. No orders, no keys, no configuration change, no write endpoint.</strong></div>
 <aside class="legal"><p>nottra-quant is an analysis and simulation software. It does not predict the future, gives no financial advice and does not execute orders. All results are computed on historical data in paper trading. Past returns say nothing about the future. Use is at your own risk.</p></aside>
 </main>
+
+
+
+<script id="b64-reveal">
+(function(){
+  try{
+    if(!("IntersectionObserver" in window)) return;
+    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var doc = document.documentElement;
+    function init(){
+    var sel = "body > header, .site-main > header, main > section, main > details, main > h1, main > .lead, main .v63-card, main .card";
+    var found = document.querySelectorAll(sel);
+    if(!found.length) return;
+    var els = [], i, el;
+    for(i=0;i<found.length;i++){
+      el = found[i];
+      if((el.tagName === "H1" || el.classList.contains("lead")) && el.closest("header")) continue;
+      els.push(el);
+    }
+    if(!els.length) return;
+    var vh = window.innerHeight || doc.clientHeight || 0;
+    // read phase: measure before any DOM write (no forced reflow)
+    var info = [];
+    for(i=0;i<els.length;i++){
+      el = els[i];
+      var r = el.getBoundingClientRect();
+      var idx = 0;
+      if(el.classList.contains("card") || el.classList.contains("v63-card")){
+        var p = el.parentNode;
+        if(p){ for(var j=0;j<p.children.length && p.children[j]!==el;j++){ var sib = p.children[j]; if(sib.classList && (sib.classList.contains("card") || sib.classList.contains("v63-card"))) idx++; } }
+      }
+      info.push({el: el, inView: !!(r && r.top < vh && r.bottom > 0), delay: (idx % 4) * 45});
+    }
+    // write phase
+    for(i=0;i<info.length;i++){
+      el = info[i].el;
+      el.setAttribute("data-b64","");
+      if(info[i].delay) el.style.setProperty("--b64-delay", info[i].delay + "ms");
+      if(info[i].inView) el.classList.add("b64-in");
+    }
+    doc.classList.add("b64-reveal");
+    var io = new IntersectionObserver(function(entries){
+      for(var k=0;k<entries.length;k++){
+        var e = entries[k];
+        if(e.isIntersecting){
+          e.target.classList.add("b64-in");
+          io.unobserve(e.target);
+        }
+      }
+    }, {rootMargin: "0px 0px -6% 0px", threshold: 0.05});
+    for(i=0;i<info.length;i++){
+      if(!info[i].inView) io.observe(info[i].el);
+    }
+    }
+    function start(){ requestAnimationFrame(function(){ requestAnimationFrame(init); }); }
+    if(document.readyState === "loading"){ document.addEventListener("DOMContentLoaded", start); } else { start(); }
+  }catch(err){}
+})();
+</script>
 </body>
 </html>

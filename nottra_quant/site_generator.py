@@ -21,7 +21,13 @@ from pathlib import Path
 from typing import Any
 
 from . import scanner_diff
-from .design_css import SHARED_CSS, SITE_ONLY_CSS
+from .design_css import (
+    BLOCK64_REVEAL_CSS,
+    BLOCK64_REVEAL_JS,
+    BLOCK64_SITE_CSS,
+    SHARED_CSS,
+    SITE_ONLY_CSS,
+)
 from .transparency import transparency_rows
 from .web_export import (
     WEB_READONLY_TEXT,
@@ -301,7 +307,7 @@ def _rows_from_payload(payload: dict[str, Any]) -> list[dict[str, Any]]:
     return rows
 
 
-CSS = SHARED_CSS + SITE_ONLY_CSS
+CSS = SHARED_CSS + SITE_ONLY_CSS + BLOCK64_SITE_CSS + BLOCK64_REVEAL_CSS
 
 
 SCRIPT = """
@@ -332,8 +338,8 @@ document.querySelectorAll('th button[data-sort]').forEach(btn=>{
       return c*sortDir;
     });
     list.forEach(item=>{tbody.appendChild(item.tr); if(item.reason)tbody.appendChild(item.reason);});
-    document.querySelectorAll('th button[data-sort]').forEach(b=>b.setAttribute('aria-sort','none'));
-    btn.setAttribute('aria-sort', sortDir>0?'ascending':'descending');
+    document.querySelectorAll('th button[data-sort]').forEach(b=>{if(b.parentNode&&b.parentNode.tagName==='TH')b.parentNode.setAttribute('aria-sort','none');});
+    if(btn.parentNode&&btn.parentNode.tagName==='TH')btn.parentNode.setAttribute('aria-sort', sortDir>0?'ascending':'descending');
   });
 });
 """
@@ -360,8 +366,8 @@ SORT_SCRIPT = r"""
         return c*sortDir;
       });
       list.forEach(function(it){ tbody.appendChild(it.tr); });
-      document.querySelectorAll("th button[data-sort]").forEach(function(b){ b.setAttribute("aria-sort","none"); });
-      btn.setAttribute("aria-sort", sortDir>0?"ascending":"descending");
+      document.querySelectorAll("th button[data-sort]").forEach(function(b){ if(b.parentNode&&b.parentNode.tagName==="TH") b.parentNode.setAttribute("aria-sort","none"); });
+      if(btn.parentNode&&btn.parentNode.tagName==="TH") btn.parentNode.setAttribute("aria-sort", sortDir>0?"ascending":"descending");
     });
   });
 })();
@@ -433,7 +439,8 @@ def _page(title: str, body: str, *, en: str | None = None) -> str:
         '<a href="robustezza.html">Robustezza</a>'
         '<a href="verifiche.html">Verifiche</a>'
         f"{lang_link}</nav></header>\n"
-        f"{body}\n{_site_source_footer()}\n{WEB_RULE_HTML}\n{_legal_block()}\n</main>\n</body>\n</html>\n"
+        f"{body}\n{_site_source_footer()}\n{WEB_RULE_HTML}\n{_legal_block()}\n</main>\n"
+        f"<script>{BLOCK64_REVEAL_JS}</script>\n</body>\n</html>\n"
     )
 
 
@@ -776,7 +783,7 @@ def render_block51_section(*, now: datetime | None = None) -> str:
         ) + ".</p>")
     html_parts.append(render_diff_section())
     html_parts.append(
-        '<div class="table-wrap"><table class="site-scan"><thead><tr>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr>'
         "<th>Mercato</th><th>Prezzo e ora</th><th>Segnale e motivo</th><th>Punteggio</th>"
         "<th>Esito storico regola</th><th>Motore</th></tr></thead><tbody>"
     )
@@ -817,7 +824,7 @@ def render_block51_section(*, now: datetime | None = None) -> str:
     html_parts.append("<h3>Regole dello scanner</h3><ul>")
     for rule in rules:
         html_parts.append("<li><strong>" + html.escape(str(rule.get("label") or "")) + "</strong> (" + html.escape(str(rule.get("id") or "")) + ", " + html.escape(str(rule.get("direction_label") or "")) + "): " + html.escape(str(rule.get("description") or "")) + ".</li>")
-    html_parts.append("</ul><h3>Esito storico per regola</h3><div class=\"table-wrap\"><table class=\"site-scan\"><thead><tr><th>Regola</th><th>Ultimi 30</th><th>Ultimi 60</th><th>Ultimi 100</th></tr></thead><tbody>")
+    html_parts.append("</ul><h3>Esito storico per regola</h3><div class=\"table-wrap\" tabindex=\"0\"><table class=\"site-scan\"><thead><tr><th>Regola</th><th>Ultimi 30</th><th>Ultimi 60</th><th>Ultimi 100</th></tr></thead><tbody>")
     for item in (report.get("history") or {}).values():
         cells = []
         for window in ("30", "60", "100"):
@@ -1377,7 +1384,7 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
             "identici; 0 vuol dire niente legame misurato. La regola dichiara: se la misura è "
             "almeno 0,6, i due simboli contano come una posizione sola e si apre al massimo "
             "una operazione del gruppo per volta.</p>"
-            f"<table><thead><tr><th></th>{corr_head41}</tr></thead><tbody>{''.join(corr_rows41)}</tbody></table>"
+            f"<table><thead><tr><th>Coppia</th>{corr_head41}</tr></thead><tbody>{''.join(corr_rows41)}</tbody></table>"
             f"<p class=\"muted\">Gruppo sopra soglia sul periodo intero (solo descrittivo): "
             f"{html.escape(str(pf41.get('correlation_grouped_pairs_full_period')))}. "
             "Durante le pieghe la correlazione si misura solo sulla finestra di selezione, "
@@ -1425,7 +1432,7 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
             mix_note = "<p class='muted'>Un solo feed nel registro: nessuna mescolanza.</p>"
         body.append(f"<section><h2>Feed delle operazioni (Blocco 42)</h2><p class='lead'>Ogni operazione paper salva il feed usato. Le righe vecchie senza feed restano «non dichiarata», mai assegnate in silenzio.</p><table><thead><tr><th>Feed</th><th>Operazioni</th><th>Chiuse</th><th>In attivo</th><th>In perdita</th><th>P&amp;L somma</th></tr></thead><tbody>{fd_rows}</tbody></table>{mix_note}</section>")
     head = "".join(
-        f'<th><button type="button" aria-sort="none" aria-label="Ordina per {label}" '
+        f'<th aria-sort="none"><button type="button" aria-label="Ordina per {label}" '
         f'data-sort="{key}"> {label}</button></th>'
         for key, label in (
             ("id", "id"), ("symbol", "Simbolo"), ("outcome", "Esito"),
@@ -1454,7 +1461,7 @@ def render_risultati(web: dict[str, Any] | None, *, now: datetime | None = None)
             f"<td>{html.escape(str(row.get('close_date') or ''))}</td></tr>"
         )
     body.append(
-        '<div class="table-wrap"><table class="site-scan"><thead><tr>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr>'
         + head
         + "</tr></thead><tbody>"
         + "".join(body_rows)
@@ -1502,7 +1509,7 @@ def render_block49_section() -> str:
     )
     fee_table = (
         '<h3>Fee ufficiali per mercato (Coinbase Advanced, livello base)</h3>'
-        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Mercato</th>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Mercato</th>'
         '<th>Maker</th><th>Taker</th><th>Andata/ritorno taker</th><th>Fonte</th></tr></thead><tbody>'
         + fee_rows + "</tbody></table></div>"
         f'<p class="muted">Fonte: <a href="{html.escape(str(fees.get("source_blog_url")))}" target="_blank" rel="noopener">'
@@ -1526,7 +1533,7 @@ def render_block49_section() -> str:
     )
     horizon_table = (
         '<h3>Motore per mercato e orizzonte (solo operazioni eseguite davvero)</h3>'
-        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Mercato</th>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Mercato</th>'
         '<th>Orizzonte</th><th>ATR% medio</th><th>Costo totale</th><th>Soglia 3x</th>'
         '<th>Passa filtro (media)</th><th>Operazioni</th><th>Vincenti</th>'
         '<th>Calo massimo</th><th>Rendimento</th></tr></thead><tbody>'
@@ -1573,7 +1580,7 @@ def render_block49_section() -> str:
     chosen_html = (
         f'<h3>Prima / dopo sull\'orizzonte scelto ({html.escape(str(chosen.get("horizon") or ""))}, '
         f'{html.escape(str(chosen.get("market_label") or ""))}, stessi 1000 USD e stessi dati reali)</h3>'
-        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Misura</th>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Misura</th>'
         '<th>Prima (nessuna regola)</th><th>Dopo (sei regole)</th></tr></thead><tbody>'
         + ba_table + "</tbody></table></div>"
         f'<p class="muted">{html.escape(str(report.get("strategy") or ""))}</p>'
@@ -1603,7 +1610,7 @@ def render_block49_section() -> str:
         'il dopo a 0 operazioni del Block 48.</p>'
         + default_html + fee_table + horizon_table + max_cost_html + chosen_html
         + '<h3>Le sei regole e il valore scelto</h3>'
-        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Regola</th><th>Stato</th><th>Valore</th>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Regola</th><th>Stato</th><th>Valore</th>'
         "</tr></thead><tbody>" + rules + "</tbody></table></div>"
         f'<p><strong>Simulazione di sopravvivenza</strong> (10.000 conti, stesse regole, orizzonte scelto): {survival}</p>'
         "</section>"
@@ -1712,7 +1719,7 @@ def render_block50_section() -> str:
         )
     markets_html = (
         '<h3>Tabella per mercato (fuori campione, ultimo 30%; dentro = rendimento primo 70%)</h3>'
-        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Mercato</th>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Mercato</th>'
         '<th>Dentro 70%</th><th>Operazioni</th><th>Vincenti</th><th>Guadagno medio</th>'
         '<th>Perdita media</th><th>Profit factor</th><th>Guadagno medio USD/op</th>'
         '<th>Calo massimo</th><th>Rendimento</th></tr></thead><tbody>'
@@ -1758,7 +1765,7 @@ def render_block50_section() -> str:
     )
     portfolio_html = (
         '<h3>Portafoglio 5 mercati contro singolo mercato migliore (fuori campione)</h3>'
-        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Misura</th>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Misura</th>'
         '<th>Portafoglio 5 mercati</th><th>Miglior singolo mercato</th></tr></thead><tbody>'
         + portfolio_table + "</tbody></table></div>"
         f'<p><strong>Risposta:</strong> {txt(portfolio.get("note"))}.</p>'
@@ -1784,7 +1791,7 @@ def render_block50_section() -> str:
     ]
     ba_html = (
         '<h3>Prima / dopo (portafoglio 5 mercati, ultimo 30%, 1000 USD condivisi)</h3>'
-        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Misura</th>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Misura</th>'
         '<th>Prima (nessuna regola, uscite vecchie)</th><th>Dopo (configurazione scelta)</th>'
         "</tr></thead><tbody>"
         + "".join(
@@ -1803,7 +1810,7 @@ def render_block50_section() -> str:
     )
     exits_html = (
         '<h3>Uscite: ognuna con il suo interruttore</h3>'
-        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Uscita</th>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Uscita</th>'
         '<th>Stato</th><th>Valore</th></tr></thead><tbody>' + exits_rows + "</tbody></table></div>"
     )
     rules_rows = "".join(
@@ -1813,7 +1820,7 @@ def render_block50_section() -> str:
     )
     rules_html = (
         '<h3>Le sei regole anti-perdita</h3>'
-        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Regola</th>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Regola</th>'
         '<th>Stato</th><th>Valore</th></tr></thead><tbody>' + rules_rows + "</tbody></table></div>"
     )
     worst_by_market = worst.get("by_market_out_of_sample") or {}
@@ -1909,7 +1916,7 @@ def render_qualita() -> str:
             )
         sections.append(
             f"<h3>{html.escape(area)}</h3>"
-            "<div class=\"table-wrap\"><table class=\"audit-table\"><thead><tr>"
+            "<div class=\"table-wrap\" tabindex=\"0\"><table class=\"audit-table\"><thead><tr>"
             "<th>Funzione</th><th class=\"n\">A B C D</th><th>Prove</th>"
             "</tr></thead><tbody>" + "".join(body) + "</tbody></table></div>"
         )
@@ -2082,7 +2089,7 @@ def render_confronto() -> str:
 <p class="lead">Cosa hanno gli scanner che vanno di moda (prezzo live, rischio/profitto, grafici, segnali) e cosa abbiamo noi. Solo cose che esistono davvero: dove manchiamo, lo diciamo.</p>
 
 <h2>Tabella</h2>
-<div class="table-wrap"><table class="site-scan"><thead><tr><th>Funzione</th><th>Scanner di moda</th><th>nottra-quant</th><th>Dove</th></tr></thead><tbody>
+<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Funzione</th><th>Scanner di moda</th><th>nottra-quant</th><th>Dove</th></tr></thead><tbody>
 <tr><td>Prezzo con orario</td><td>si'</td><td>si' (ultima quotazione live con ora, su ogni mercato)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
 <tr><td>Variazione del giorno</td><td>si'</td><td>si'</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
 <tr><td>Segnale buy/sell</td><td>si'</td><td>si', ma solo se passa le regole; altrimenti scartato con il motivo</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
@@ -2173,13 +2180,13 @@ def render_robustezza() -> str:
         "<h2>Fuori campione</h2>"
         f"<p>operazioni: {'non misurato' if oos_ops is None else oos_ops} · rendimento: {pct(oos.get('return_pct'), 4, True)} · calo massimo: {pct(oos.get('max_drawdown_pct'), 2)}</p>"
         "<h2>Walk-forward (6 pieghe)</h2>"
-        f"<div class='table-wrap'><table><thead><tr><th>Piega</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody>{folds_html}</tbody></table></div>"
+        f"<div class='table-wrap' tabindex='0'><table><thead><tr><th>Piega</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody>{folds_html}</tbody></table></div>"
         "<h2>Costi e slippage</h2>"
-        f"<div class='table-wrap'><table><thead><tr><th>Scenario</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody>{scen_html}</tbody></table></div>"
+        f"<div class='table-wrap' tabindex='0'><table><thead><tr><th>Scenario</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody>{scen_html}</tbody></table></div>"
         "<h2>Bootstrap</h2>"
         f"<p>IC 90%: [{_fmt_num(bs.get('ci90_low'), 4) if bs.get('ci90_low') is not None else 'non misurato'}, {_fmt_num(bs.get('ci90_high'), 4) if bs.get('ci90_high') is not None else 'non misurato'}] · prob. negativo: {pct(bs.get('prob_negative_pct'), 2)}</p>"
         "<h2>Strategie candidate (Block 52)</h2>"
-        f"<div class='table-wrap table-wide'><table class='site-scan'><thead><tr><th>Strategia</th><th>Verdetto</th><th>Ops</th><th>Rendimento</th><th>Calo max</th><th>Slippage +0,05%/lato</th><th>Buy&amp;hold</th><th>Motivo misurato</th></tr></thead><tbody>{cand_html}</tbody></table></div>"
+        f"<div class='table-wrap table-wide' tabindex='0'><table class='site-scan'><thead><tr><th>Strategia</th><th>Verdetto</th><th>Ops</th><th>Rendimento</th><th>Calo max</th><th>Slippage +0,05%/lato</th><th>Buy&amp;hold</th><th>Motivo misurato</th></tr></thead><tbody>{cand_html}</tbody></table></div>"
         f"<p class='muted'>Fonte: Coinbase Advanced 1h, generato: {html.escape(str(report.get('generated_at')))}. Criterio: batte buy&amp;hold, drawdown &lt;= 50% di buy&amp;hold, &gt;= 100 operazioni fuori campione, positivo con slippage +0,05%/lato.</p>"
     )
     body += _transparency_section()
@@ -2248,7 +2255,7 @@ def render_verifiche() -> str:
             f'{_cell(checks.get("total"))} risposte 200, {_cell(checks.get("failed"))} diverse.</p>'
         )
         body.append(
-            '<div class="table-wrap"><table><thead><tr><th>Pagina</th><th>URL</th><th>Stato HTTP</th>'
+            '<div class="table-wrap" tabindex="0"><table><thead><tr><th>Pagina</th><th>URL</th><th>Stato HTTP</th>'
             "<th>Esito</th><th>Byte</th><th>Tempo ms</th></tr></thead><tbody>"
         )
         for item in checks.get("checks") or []:

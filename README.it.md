@@ -365,6 +365,13 @@ con la sua data vecchia in vista.
 - Screenshot di verifica 390/768/1440 e zoom 200% in `docs/block63/`.
 - Report: `reports/block63.md`.
 
+## Blocco 64: animazioni leggere allo scroll e rifinitura del design
+
+- Animazioni di comparsa graduale (solo `opacity` e `transform`) su 22 pagine del sito IT/EN collegate dalla nav e sulla dashboard, con `IntersectionObserver`, senza librerie esterne. Con `prefers-reduced-motion: reduce` niente animazioni e contenuto subito visibile.
+- Design scuro con accento oro (bordo testata, barra oro sui titoli, bordi dei riquadri, hover): sito, dashboard e 8 sezioni della dashboard v63 restano invariati.
+- Verifiche misurate: Lighthouse mobile/desktop su 23 pagine, FPS allo scroll, 390/768/1440 e zoom 200% senza overflow né testi tagliati, axe 0, `tests/test_block64.py` (6 test) più test esistenti verdi.
+- Screenshot in `docs/block64/`; report: `reports/block64.md`.
+
 ## Installazione e avvio (senza Docker)
 
 Requisiti: Python 3.11+, git. Opzionale: Node per Vercel CLI.

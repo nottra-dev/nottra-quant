@@ -194,3 +194,147 @@ button.scan51-comp[aria-expanded=true]{border-color:var(--accent);background:var
 @media(max-width:500px){main{padding:10px 10px 30px}header{padding:12px 12px 8px}table{font-size:var(--t1)}.cards{grid-template-columns:minmax(0,1fr)}.scan51-panel{padding:8px}.scan51-history-table{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 """
+
+# --------------------------------------------------------------------------- #
+# Block 64: design polish (dark + gold coin accent) and light scroll reveal.
+# Only opacity and transform are animated; no external library; reduced
+# motion shows every element immediately with no transition.
+# --------------------------------------------------------------------------- #
+BLOCK64_SITE_CSS = """
+/* Block 64: site design polish */
+:root{--gold:#d4a017;--gold-hi:#f2c94c;--gold-lo:#8a6d1f}
+body{line-height:1.6}
+.site-main > header{position:relative;padding-bottom:14px;border-bottom:1px solid #262e38}
+.site-main > header h1{position:relative;padding-left:14px;letter-spacing:-.015em}
+.site-main > header h1::before{content:"";position:absolute;left:0;top:.14em;bottom:.14em;width:4px;border-radius:2px;background:var(--gold)}
+.topnav a{transition:border-color .18s ease,color .18s ease,background-color .18s ease}
+.topnav a:hover{border-color:var(--gold-lo);color:var(--gold-hi);background:#161b22}
+.site-main > section{background:var(--panel);border:1px solid #262e38;border-radius:10px;padding:16px 18px;box-shadow:0 1px 0 rgba(255,255,255,.02)}
+.site-main h2{letter-spacing:-.01em;line-height:1.3}
+.site-main > section > h2:first-child::before{content:"";display:inline-block;width:4px;height:.9em;border-radius:2px;background:var(--gold);margin-right:9px;vertical-align:-.06em}
+.site-main .lead{line-height:1.6}
+.site-main .card{border-color:#262e38;border-radius:10px;padding:12px 14px;box-shadow:0 1px 0 rgba(255,255,255,.02);transition:border-color .18s ease}
+.site-main .card:hover{border-color:var(--gold-lo)}
+.site-main .card .value{letter-spacing:-.015em}
+.site-main tbody tr:hover{background:#121922}
+.site-main .table-wrap{overflow-x:auto;border:1px solid #262e38;border-radius:10px}
+.site-main footer.legal,.site-main .legal{border-top:1px solid #21262d;padding-top:12px;color:var(--muted)}
+th[aria-sort] button{font-weight:700}
+main p,main li,main dd,main dt,main td,main th,main h1,main h2,main h3,main summary,.legal{overflow-wrap:break-word}
+@media(max-width:640px){.site-main th button{min-width:0;padding:2px 0}}
+a{text-underline-offset:2px}
+"""
+
+BLOCK64_DASH_CSS = """
+/* Block 64: dashboard design polish */
+:root{--gold:#d4a017;--gold-hi:#f2c94c;--gold-lo:#8a6d1f}
+body.dash{line-height:1.55}
+.v63-hero{border-bottom:1px solid #262e38;padding-bottom:12px}
+.v63-hero h1{letter-spacing:-.015em}
+.v63-card{border-color:#262e38;border-top:2px solid var(--gold-lo);border-radius:10px;box-shadow:0 1px 0 rgba(255,255,255,.02);transition:border-color .18s ease}
+.v63-card:hover{border-color:var(--gold-lo)}
+.v63-label{text-transform:uppercase;letter-spacing:.04em;font-size:.75rem;color:var(--muted)}
+.v63-big,.v63-mid{letter-spacing:-.015em}
+.v63-sec{border:1px solid #262e38;border-radius:10px}
+.v63-sec > summary:hover{background:#1b222c}
+.v63-sec[open]{border-color:#3a4452}
+.v63-btn{transition:filter .15s ease,transform .15s ease}
+.v63-btn:hover{filter:brightness(1.06)}
+.v63-btn:active{transform:translateY(1px)}
+.topnav a{transition:border-color .18s ease,color .18s ease,background-color .18s ease}
+.topnav a:hover{border-color:var(--gold-lo);color:var(--gold-hi);background:#161b22}
+@media(max-width:320px){.v63-body table{width:100%;table-layout:fixed}.v63-body td,.v63-body th{white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding:4px 3px}.v63-body label,.v63-body select,.v63-body input{max-width:100%;min-width:0}.v63-body .v63-filters,.v63-body .v63-row{flex-wrap:wrap}#seg-q{min-width:0;width:100%;max-width:100%}#antiloss-host{overflow-x:auto;max-width:100%}}
+"""
+
+BLOCK64_REVEAL_CSS = """
+/* Block 64: light scroll reveal, transform + opacity only */
+html.b64-reveal [data-b64]{opacity:0;transform:translate3d(0,14px,0);transition:opacity .42s cubic-bezier(.2,.6,.2,1),transform .42s cubic-bezier(.2,.6,.2,1);transition-delay:var(--b64-delay,0s)}
+html.b64-reveal [data-b64].b64-in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html.b64-reveal [data-b64]{opacity:1!important;transform:none!important;transition:none!important}}
+"""
+
+BLOCK64_REVEAL_JS = r"""
+(function(){
+  try{
+    if(!("IntersectionObserver" in window)) return;
+    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var doc = document.documentElement;
+    function init(){
+    var sel = "body > header, .site-main > header, main > section, main > details, main > h1, main > .lead, main .v63-card, main .card";
+    var found = document.querySelectorAll(sel);
+    if(!found.length) return;
+    var els = [], i, el;
+    for(i=0;i<found.length;i++){
+      el = found[i];
+      if((el.tagName === "H1" || el.classList.contains("lead")) && el.closest("header")) continue;
+      els.push(el);
+    }
+    if(!els.length) return;
+    var vh = window.innerHeight || doc.clientHeight || 0;
+    // read phase: measure before any DOM write (no forced reflow)
+    var info = [];
+    for(i=0;i<els.length;i++){
+      el = els[i];
+      var r = el.getBoundingClientRect();
+      var idx = 0;
+      if(el.classList.contains("card") || el.classList.contains("v63-card")){
+        var p = el.parentNode;
+        if(p){ for(var j=0;j<p.children.length && p.children[j]!==el;j++){ var sib = p.children[j]; if(sib.classList && (sib.classList.contains("card") || sib.classList.contains("v63-card"))) idx++; } }
+      }
+      info.push({el: el, inView: !!(r && r.top < vh && r.bottom > 0), delay: (idx % 4) * 45});
+    }
+    // write phase
+    for(i=0;i<info.length;i++){
+      el = info[i].el;
+      el.setAttribute("data-b64","");
+      if(info[i].delay) el.style.setProperty("--b64-delay", info[i].delay + "ms");
+      if(info[i].inView) el.classList.add("b64-in");
+    }
+    doc.classList.add("b64-reveal");
+    var io = new IntersectionObserver(function(entries){
+      for(var k=0;k<entries.length;k++){
+        var e = entries[k];
+        if(e.isIntersecting){
+          e.target.classList.add("b64-in");
+          io.unobserve(e.target);
+        }
+      }
+    }, {rootMargin: "0px 0px -6% 0px", threshold: 0.05});
+    for(i=0;i<info.length;i++){
+      if(!info[i].inView) io.observe(info[i].el);
+    }
+    }
+    function start(){ requestAnimationFrame(function(){ requestAnimationFrame(init); }); }
+    if(document.readyState === "loading"){ document.addEventListener("DOMContentLoaded", start); } else { start(); }
+  }catch(err){}
+})();
+"""
+
+BLOCK64_STYLE_ID = "b64-style"
+BLOCK64_SCRIPT_ID = "b64-reveal"
+
+
+def inject_block64(html: str, css: str = "") -> str:
+    """Insert Block 64 style + reveal script into a static HTML page.
+
+    Idempotent: an existing Block 64 style/script block is replaced.
+    Used by the static site files; the generators add the same block
+    directly from their templates.
+    """
+    import re
+
+    style = (
+        f'<style id="{BLOCK64_STYLE_ID}">{css}{BLOCK64_REVEAL_CSS}</style>'
+    )
+    script = f'<script id="{BLOCK64_SCRIPT_ID}">{BLOCK64_REVEAL_JS}</script>'
+    out = re.sub(
+        rf'<style id="{BLOCK64_STYLE_ID}">.*?</style>', "", html, flags=re.S
+    )
+    out = re.sub(
+        rf'<script id="{BLOCK64_SCRIPT_ID}">.*?</script>', "", out, flags=re.S
+    )
+    if "</head>" in out:
+        out = out.replace("</head>", style + "\n</head>", 1)
+    if "</body>" in out:
+        out = out.replace("</body>", script + "\n</body>", 1)
+    return out

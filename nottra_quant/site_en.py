@@ -151,7 +151,7 @@ def _en_history_cell(hist: dict[str, Any] | None) -> str:
 
 def _en_diff_section(diff: dict[str, Any] | None = None) -> str:
     data = diff if isinstance(diff, dict) else scanner_diff.load_scanner_diff()
-    head = '<section id="change-vs-previous"><h3>Change vs the previous run</h3>'
+    head = '<section id="change-vs-previous"><h2>Change vs the previous run</h2>'
     cur = html.escape(str(data.get("current_generated_at") or "not measured"))
     src_cur = html.escape(str(data.get("source_current") or "reports/block51.json"))
     if not data.get("available"):
@@ -207,11 +207,11 @@ def _en_diff_section(diff: dict[str, Any] | None = None) -> str:
         out.append("</ul>")
         return "".join(out)
 
-    parts.append("<h4>New markets in</h4>" + items_html(list(data.get("added") or [])))
-    parts.append("<h4>Markets out</h4>" + items_html(list(data.get("removed") or [])))
-    parts.append("<h4>Strength changes (score)</h4>" + items_html(list(data.get("score_changes") or [])))
-    parts.append("<h4>Direction or rule changes (signal)</h4>" + items_html(list(data.get("signal_changes") or [])))
-    parts.append("<h4>Engine outcome changes</h4>" + items_html(list(data.get("entry_changes") or [])))
+    parts.append("<h3>New markets in</h3>" + items_html(list(data.get("added") or [])))
+    parts.append("<h3>Markets out</h3>" + items_html(list(data.get("removed") or [])))
+    parts.append("<h3>Strength changes (score)</h3>" + items_html(list(data.get("score_changes") or [])))
+    parts.append("<h3>Direction or rule changes (signal)</h3>" + items_html(list(data.get("signal_changes") or [])))
+    parts.append("<h3>Engine outcome changes</h3>" + items_html(list(data.get("entry_changes") or [])))
     parts.append(
         f'<p class="muted">Source: {src_cur} and {src_prev}. Check date: {cur}. '
         "Where a value is missing the page writes «not measured».</p></section>"
@@ -267,7 +267,7 @@ def _en_page(file_name: str, title: str, body: str) -> str:
         + _en_footer()
         + f'<div class="state" role="note"><strong>{html.escape(EN_READONLY)}</strong></div>\n'
         + f'<aside class="legal"><p>{html.escape(EN_LEGAL)}</p></aside>\n'
-        + "</main>\n</body>\n</html>\n"
+        + "</main>\n<script>" + sg.BLOCK64_REVEAL_JS + "</script>\n</body>\n</html>\n"
     )
 
 
@@ -327,7 +327,7 @@ def render_en_index(*, now: datetime | None = None) -> str:
         ) + ".</p>")
     body.append(_en_diff_section())
     body.append(
-        '<div class="table-wrap"><table class="site-scan"><thead><tr>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr>'
         "<th>Market</th><th>Price and time</th><th>Signal and reason</th><th>Score</th>"
         "<th>Rule historical outcome</th><th>Engine</th></tr></thead><tbody>"
     )
@@ -387,7 +387,7 @@ def render_en_index(*, now: datetime | None = None) -> str:
         )
     body.append("</ul><h3>Historical outcome by rule</h3>")
     body.append(
-        '<div class="table-wrap"><table class="site-scan"><thead><tr><th>Rule</th>'
+        '<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Rule</th>'
         "<th>Last 30</th><th>Last 60</th><th>Last 100</th></tr></thead><tbody>"
     )
     for item in (report.get("history") or {}).values():
@@ -784,17 +784,17 @@ def render_en_robustezza() -> str:
         f"<p>operations: {'not measured' if oos_ops is None else oos_ops} · return: {pct(oos.get('return_pct'), 4, True)} · "
         f"max drawdown: {pct(oos.get('max_drawdown_pct'), 2)}</p>"
         "<h2>Walk-forward (6 folds)</h2>"
-        f"<div class='table-wrap'><table><thead><tr><th>Fold</th><th>Ops</th><th>Return</th><th>Max drawdown</th></tr></thead>"
+        f"<div class='table-wrap' tabindex='0'><table><thead><tr><th>Fold</th><th>Ops</th><th>Return</th><th>Max drawdown</th></tr></thead>"
         f"<tbody>{folds_html}</tbody></table></div>"
         "<h2>Costs and slippage</h2>"
-        f"<div class='table-wrap'><table><thead><tr><th>Scenario</th><th>Ops</th><th>Return</th><th>Max drawdown</th></tr></thead>"
+        f"<div class='table-wrap' tabindex='0'><table><thead><tr><th>Scenario</th><th>Ops</th><th>Return</th><th>Max drawdown</th></tr></thead>"
         f"<tbody>{scen_html}</tbody></table></div>"
         "<h2>Bootstrap</h2>"
         f"<p>90% CI: [{sg._fmt_num(bs.get('ci90_low'), 4) if bs.get('ci90_low') is not None else 'not measured'}, "
         f"{sg._fmt_num(bs.get('ci90_high'), 4) if bs.get('ci90_high') is not None else 'not measured'}] · "
         f"prob. negative: {pct(bs.get('prob_negative_pct'), 2)}</p>"
         "<h2>Candidate strategies (Block 52)</h2>"
-        "<div class='table-wrap table-wide'><table class='site-scan'><thead><tr><th>Strategy</th><th>Verdict</th>"
+        "<div class='table-wrap table-wide' tabindex='0'><table class='site-scan'><thead><tr><th>Strategy</th><th>Verdict</th>"
         "<th>Ops</th><th>Return</th><th>Max drawdown</th><th>Slippage +0,05%/side</th><th>Buy&amp;hold</th>"
         f"<th>Measured reason</th></tr></thead><tbody>{cand_rows}</tbody></table></div>"
         f"<p class='muted'>Source: Coinbase Advanced 1h, generated: {html.escape(str(report.get('generated_at')))}. "
@@ -1075,13 +1075,13 @@ def render_en_qualita() -> str:
     )
     if below:
         below_block = (
-            "<h3>What stays below 4 and why</h3><ul>"
+            "<h2>What stays below 4 and why</h2><ul>"
             + "".join(f"<li><strong>{html.escape(str(row.get('name') or ''))}</strong></li>" for row in below)
             + "</ul>"
         )
     else:
         below_block = (
-            "<h3>What stays below 4 and why</h3>"
+            "<h2>What stays below 4 and why</h2>"
             "<p>No function stays below 4 on at least one criterion: every row has A, B, C and D at least 4. "
             "The proofs are in the table below and in <code>reports/audit-block46.md</code>.</p>"
         )
@@ -1091,13 +1091,13 @@ def render_en_qualita() -> str:
         "A vote without proof counts as 1. Low votes stay low: they are not inflated. "
         "Proofs are files, tests and screenshots you can check.</p>"
         f"{cards}"
-        "<h3>How to read the votes</h3><ul>"
+        "<h2>How to read the votes</h2><ul>"
         "<li><strong>A</strong> — uses real data and writes the source on screen.</li>"
         "<li><strong>B</strong> — handles ugly cases: network down, missing data, double click, narrow phone, PC off, corrupt file.</li>"
         "<li><strong>C</strong> — has a test that breaks it on purpose, with the result in numbers.</li>"
         "<li><strong>D</strong> — explains itself, in plain language.</li></ul>"
         f"{below_block}"
-        "<h3>Full table</h3>"
+        "<h2>Full table</h2>"
         f'<p>The full table with all {audit["count"]} functions, their four votes and the proof for each vote '
         'is in Italian on <a href="../qualita.html" hreflang="it">/qualita</a>; the same table is in '
         "<code>reports/audit-block46.md</code>, generated by <code>nottra_quant/quality_audit.py</code> "
@@ -1113,7 +1113,7 @@ def render_en_confronto() -> str:
 <p class="lead">What popular scanners have (live price, risk/reward, charts, signals) and what we have. Only things that really exist: where we are missing, we say so.</p>
 
 <h2>Table</h2>
-<div class="table-wrap"><table class="site-scan"><thead><tr><th>Feature</th><th>Popular scanner</th><th>nottra-quant</th><th>Where</th></tr></thead><tbody>
+<div class="table-wrap" tabindex="0"><table class="site-scan"><thead><tr><th>Feature</th><th>Popular scanner</th><th>nottra-quant</th><th>Where</th></tr></thead><tbody>
 <tr><td>Price with time</td><td>yes</td><td>yes (last live quote with time, on every market)</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
 <tr><td>Daily change</td><td>yes</td><td>yes</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
 <tr><td>Buy/sell signal</td><td>yes</td><td>yes, but only if it passes the rules; otherwise discarded with the reason</td><td><a href="index.html#scanner51">Scanner</a></td></tr>
@@ -1206,7 +1206,7 @@ def render_en_verifiche() -> str:
             f'{_cell(checks.get("total"))} answers 200, {_cell(checks.get("failed"))} different.</p>'
         )
         body.append(
-            '<div class="table-wrap"><table><thead><tr><th>Page</th><th>URL</th><th>HTTP status</th>'
+            '<div class="table-wrap" tabindex="0"><table><thead><tr><th>Page</th><th>URL</th><th>HTTP status</th>'
             "<th>Result</th><th>Bytes</th><th>Time ms</th></tr></thead><tbody>"
         )
         for item in checks.get("checks") or []:

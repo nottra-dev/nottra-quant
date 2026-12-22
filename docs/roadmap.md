@@ -150,6 +150,17 @@ Scartate per regola, non solo per ora:
 | Confronto vendori | `site/comparison.json`, `site/confronto-vendori.html` | 7 righe con fonte/data, "non verificato" dove non verificabile |
 | Bozze lancio | `docs/launch-drafts.md` | 3 post X + 1 Reddit, non pubblicati |
 
+## Fatto e misurato (Blocco 64)
+
+| Voce | Prova | Numero |
+| --- | --- | --- |
+| Animazioni allo scroll | `nottra_quant/design_css.py`, `tests/test_block64.py` | 22 pagine sito + dashboard; solo `opacity` + `transform`; `IntersectionObserver`; 0 librerie esterne; 6 test nuovi |
+| Reduced motion | Edge headless, `prefers-reduced-motion: reduce` | 0 elementi `data-b64`, nessuna classe `b64-reveal`, opacity 1, transition 0s |
+| FPS allo scroll (rAF) | Edge headless, 4 s di scroll | sito 60,35 / 60,48 fps (0 frame >33 ms, 0 long task); dashboard 60,28 / 59,98 fps (0 long task) |
+| Schermi e zoom 200% | `docs/block64/`, verifica CDP | 23 pagine a 390/768/1440 e zoom 200%: 0 overflow pagina, 0 testi tagliati |
+| axe-core 4.14.1 | 23 pagine × 390/1440 | 0 violazioni |
+| Lighthouse | 23 pagine × mobile/desktop | vedi `reports/block64.md` |
+
 ## Fatto e misurato (Blocco 63)
 
 | Voce | Prova | Numero |

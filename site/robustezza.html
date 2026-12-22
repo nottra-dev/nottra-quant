@@ -104,14 +104,105 @@ main td code{overflow-wrap:anywhere;word-break:break-word}
 .audit-score.s3,.audit-score.s2,.audit-score.s1{color:var(--neg)}
 @media(max-width:640px){.audit-table{font-size:var(--t1);table-layout:fixed;width:100%}.audit-table th,.audit-table td{white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding:4px}.audit-table th:nth-child(1){width:30%}.audit-table th:nth-child(2){width:22%}.audit-table .audit-proof{max-width:none;width:auto}.audit-summary{grid-template-columns:minmax(0,1fr)}}
 </style>
+
+
+
+<style id="b64-style">
+/* Block 64: site design polish */
+:root{--gold:#d4a017;--gold-hi:#f2c94c;--gold-lo:#8a6d1f}
+body{line-height:1.6}
+.site-main > header{position:relative;padding-bottom:14px;border-bottom:1px solid #262e38}
+.site-main > header h1{position:relative;padding-left:14px;letter-spacing:-.015em}
+.site-main > header h1::before{content:"";position:absolute;left:0;top:.14em;bottom:.14em;width:4px;border-radius:2px;background:var(--gold)}
+.topnav a{transition:border-color .18s ease,color .18s ease,background-color .18s ease}
+.topnav a:hover{border-color:var(--gold-lo);color:var(--gold-hi);background:#161b22}
+.site-main > section{background:var(--panel);border:1px solid #262e38;border-radius:10px;padding:16px 18px;box-shadow:0 1px 0 rgba(255,255,255,.02)}
+.site-main h2{letter-spacing:-.01em;line-height:1.3}
+.site-main > section > h2:first-child::before{content:"";display:inline-block;width:4px;height:.9em;border-radius:2px;background:var(--gold);margin-right:9px;vertical-align:-.06em}
+.site-main .lead{line-height:1.6}
+.site-main .card{border-color:#262e38;border-radius:10px;padding:12px 14px;box-shadow:0 1px 0 rgba(255,255,255,.02);transition:border-color .18s ease}
+.site-main .card:hover{border-color:var(--gold-lo)}
+.site-main .card .value{letter-spacing:-.015em}
+.site-main tbody tr:hover{background:#121922}
+.site-main .table-wrap{overflow-x:auto;border:1px solid #262e38;border-radius:10px}
+.site-main footer.legal,.site-main .legal{border-top:1px solid #21262d;padding-top:12px;color:var(--muted)}
+th[aria-sort] button{font-weight:700}
+main p,main li,main dd,main dt,main td,main th,main h1,main h2,main h3,main summary,.legal{overflow-wrap:break-word}
+@media(max-width:640px){.site-main th button{min-width:0;padding:2px 0}}
+a{text-underline-offset:2px}
+
+/* Block 64: light scroll reveal, transform + opacity only */
+html.b64-reveal [data-b64]{opacity:0;transform:translate3d(0,14px,0);transition:opacity .42s cubic-bezier(.2,.6,.2,1),transform .42s cubic-bezier(.2,.6,.2,1);transition-delay:var(--b64-delay,0s)}
+html.b64-reveal [data-b64].b64-in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html.b64-reveal [data-b64]{opacity:1!important;transform:none!important;transition:none!important}}
+</style>
 </head>
 <body>
 <main class="site-main" id="contenuto">
 <header><h1>nottra-quant — scanner pubblico</h1><a href="#contenuto">Salta al contenuto</a><nav class="topnav" aria-label="sezioni"><a href="index.html">Scanner</a><a href="grafico.html">Grafico</a><a href="risultati.html">Risultati</a><a href="perche.html">Perché non l'85%</a><a href="trasparenza.html">Trasparenza</a><a href="come-funziona.html">Come funziona</a><a href="limiti.html">Limiti</a><a href="qualita.html">Qualità</a><a href="confronto.html">Confronto</a><a href="robustezza.html">Robustezza</a><a href="verifiche.html">Verifiche</a><a class="lang-switch" href="en/robustezza.html" hreflang="en" lang="en">English</a></nav></header>
-<h1>Robustezza (Block 52)</h1><p>Generato: 2026-12-19T12:46:00.565043+00:00</p><p>Verdetto: <strong>scartato / non promosso (vedi numeri)</strong></p><p>Fonte: Coinbase Exchange, candele pubbliche 1h reali; fee Coinbase Advanced (0,09% maker / 0,10% taker). Generato: 2026-12-19T12:46:00.565043+00:00. Tutti i numeri qui sotto hanno questa provenienza.</p><h2>Fuori campione</h2><p>operazioni: 91 · rendimento: +0,7961% · calo massimo: 9,90%</p><h2>Walk-forward (6 pieghe)</h2><div class='table-wrap'><table><thead><tr><th>Piega</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody><tr><td>1</td><td>56</td><td>-4,5219%</td><td>6,38%</td></tr><tr><td>2</td><td>86</td><td>+0,3172%</td><td>5,32%</td></tr><tr><td>3</td><td>44</td><td>+0,7226%</td><td>4,13%</td></tr><tr><td>4</td><td>39</td><td>+1,0198%</td><td>1,75%</td></tr><tr><td>5</td><td>79</td><td>+17,4067%</td><td>2,92%</td></tr><tr><td>6</td><td>42</td><td>-4,6993%</td><td>7,87%</td></tr></tbody></table></div><h2>Costi e slippage</h2><div class='table-wrap'><table><thead><tr><th>Scenario</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody><tr><td>fee_sole</td><td>91</td><td>+0,7961%</td><td>9,90%</td></tr><tr><td>fee_plus_0_05</td><td>44</td><td>+2,3187%</td><td>3,82%</td></tr><tr><td>fee_plus_0_10</td><td>15</td><td>+1,4532%</td><td>1,70%</td></tr></tbody></table></div><h2>Bootstrap</h2><p>IC 90%: [-61,1391, 76,5377] · prob. negativo: 43,30%</p><h2>Strategie candidate (Block 52)</h2><div class='table-wrap table-wide'><table class='site-scan'><thead><tr><th>Strategia</th><th>Verdetto</th><th>Ops</th><th>Rendimento</th><th>Calo max</th><th>Slippage +0,05%/lato</th><th>Buy&amp;hold</th><th>Motivo misurato</th></tr></thead><tbody><tr><td>Donchian 20/55 con stop ATR</td><td><strong>SCARTARE</strong></td><td>46</td><td>-1,6825%</td><td>5,23%</td><td>-4,2658%</td><td>-45,3493%</td><td>operazioni 46 &lt; 100; slippage non positivo (-4.2658)</td></tr><tr><td>Keltner Breakout con filtro ATR e volume</td><td><strong>SCARTARE</strong></td><td>68</td><td>-1,8253%</td><td>5,99%</td><td>-3,1184%</td><td>-45,3493%</td><td>operazioni 68 &lt; 100; slippage non positivo (-3.1184)</td></tr><tr><td>Supertrend Flip ATR10 x3</td><td><strong>SCARTARE</strong></td><td>0</td><td>non misurato</td><td>non misurato</td><td>non misurato</td><td>-45,3493%</td><td>rendimento non misurato: non batte buy&amp;hold (-45.35); calo massimo non misurato; operazioni 0 &lt; 100; slippage non misurato</td></tr><tr><td>Bollinger Breakout con filtro volume/regime</td><td><strong>SCARTARE</strong></td><td>77</td><td>-0,4298%</td><td>7,24%</td><td>+0,7686%</td><td>-45,3493%</td><td>operazioni 77 &lt; 100</td></tr><tr><td>Stochastic RSI Cross nei range</td><td><strong>SCARTARE</strong></td><td>0</td><td>non misurato</td><td>non misurato</td><td>non misurato</td><td>-45,3493%</td><td>rendimento non misurato: non batte buy&amp;hold (-45.35); calo massimo non misurato; operazioni 0 &lt; 100; slippage non misurato; tutte le entrate bloccate dalle regole anti-perdita: cost_filter=63, regime_filter=120</td></tr></tbody></table></div><p class='muted'>Fonte: Coinbase Advanced 1h, generato: 2026-12-19T12:46:00.565043+00:00. Criterio: batte buy&amp;hold, drawdown &lt;= 50% di buy&amp;hold, &gt;= 100 operazioni fuori campione, positivo con slippage +0,05%/lato.</p><section id="trasparenza"><h2>Trasparenza: cosa dichiariamo e come lo dimostriamo</h2><p class="lead">Sinistra: cosa dichiariamo. Destra: la prova che esiste davvero, con il comando o il file. Limite vero: il software non prevede il futuro e non dà consigli di investimento.</p><table><thead><tr><th>Cosa dichiariamo</th><th>Come lo dimostriamo</th></tr></thead><tbody><tr><td>770 test passano (ultimo `ci` locale misurato)</td><td><code>`nottra-quant ci` + `reports/last_ci.json` con il conteggio vero</code></td></tr><tr><td>i dati vecchi oltre 90 minuti bloccano le decisioni</td><td><code>`tests/test_protection.py::test_stale_candle_blocks_the_decision` + `configs/protection.json` (`max_data_age_minutes: 90`)</code></td></tr><tr><td>se tutte le fonti prezzi cadono, il sistema dichiara «dati non disponibili» e non inventa prezzi</td><td><code>`tests/test_block27.py::test_all_sources_down_declares_unavailable`</code></td></tr><tr><td>il volume mancante è dichiarato per singolo asset, mai come zero</td><td><code>`tests/test_block31.py::test_volume_unavailable_is_per_asset_not_all`</code></td></tr><tr><td>il registro forward ha 3 punti veri, uno al giorno, senza guardare il futuro</td><td><code>`reports/block11_forward.jsonl` + comando `nottra-quant forward-paper`</code></td></tr><tr><td>nessuna chiave è nel repo: l&#x27;esempio tracciato ha chiavi vuote</td><td><code>`.gitignore` (`configs/live.local.json`, `configs/data_keys.local.json`) + `configs/config.example.json` con chiave e segreto vuoti</code></td></tr><tr><td>la dashboard legge e basta senza token; le scritture chiedono il token locale</td><td><code>`nottra_quant/dashboard.py` — bind `127.0.0.1` solo, token in `paper/dashboard_token.txt` (mai committato)</code></td></tr><tr><td>ogni prezzo pubblicato dichiara fonte ed età; fonti della scansione: non dichiarate</td><td><code>`reports/block31.json` (campo `refresh` per asset) + `docs/design-system.md`</code></td></tr><tr><td>le notizie sono contesto con data e fonte, mai un segnale di acquisto o vendita</td><td><code>`tests/test_block32.py::test_parse_fake_feed_and_match` + `nottra_quant/agent_news.py`</code></td></tr><tr><td>limite vero, nessun trucco: il software non prevede il futuro e non dà consigli di investimento</td><td><code>`site/limiti.html` generato da `nottra_quant/site_generator.py` (testo legale fisso nei test)</code></td></tr></tbody></table></section>
-<footer class="legal" id="fonte-dati"><p><strong>Fonte e data:</strong> dati scanner del 2026-12-19T12:43:56.322014+00:00 (reports/block51.json, reports/block52.json); fonti: Coinbase Exchange candele pubbliche 1g, Yahoo Finance chart API candele 1g, report locali in reports/. Dove un dato manca è scritto «non misurato». Prove in <a href="qualita.html">/qualita</a> e <a href="trasparenza.html">/trasparenza</a>. Pagine in inglese: <a href="en/index.html" hreflang="en">English</a>.</p></footer>
+<h1>Robustezza (Block 52)</h1><p>Generato: 2026-12-21T17:03:54.158761+00:00</p><p>Verdetto: <strong>scartato / non promosso (vedi numeri)</strong></p><p>Fonte: Coinbase Exchange, candele pubbliche 1h reali; fee Coinbase Advanced (0,09% maker / 0,10% taker). Generato: 2026-12-21T17:03:54.158761+00:00. Tutti i numeri qui sotto hanno questa provenienza.</p><h2>Fuori campione</h2><p>operazioni: 91 · rendimento: +0,7961% · calo massimo: 9,90%</p><h2>Walk-forward (6 pieghe)</h2><div class='table-wrap'><table><thead><tr><th>Piega</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody><tr><td>1</td><td>56</td><td>-4,5219%</td><td>6,38%</td></tr><tr><td>2</td><td>86</td><td>+0,3172%</td><td>5,32%</td></tr><tr><td>3</td><td>44</td><td>+0,7226%</td><td>4,13%</td></tr><tr><td>4</td><td>39</td><td>+1,0198%</td><td>1,75%</td></tr><tr><td>5</td><td>79</td><td>+17,4067%</td><td>2,92%</td></tr><tr><td>6</td><td>42</td><td>-4,6993%</td><td>7,87%</td></tr></tbody></table></div><h2>Costi e slippage</h2><div class='table-wrap'><table><thead><tr><th>Scenario</th><th>Ops</th><th>Rendimento</th><th>Calo max</th></tr></thead><tbody><tr><td>fee_sole</td><td>91</td><td>+0,7961%</td><td>9,90%</td></tr><tr><td>fee_plus_0_05</td><td>44</td><td>+2,3187%</td><td>3,82%</td></tr><tr><td>fee_plus_0_10</td><td>15</td><td>+1,4532%</td><td>1,70%</td></tr></tbody></table></div><h2>Bootstrap</h2><p>IC 90%: [-61,1391, 76,5377] · prob. negativo: 43,30%</p><h2>Strategie candidate (Block 52)</h2><div class='table-wrap table-wide' tabindex='0'><table class='site-scan'><thead><tr><th>Strategia</th><th>Verdetto</th><th>Ops</th><th>Rendimento</th><th>Calo max</th><th>Slippage +0,05%/lato</th><th>Buy&amp;hold</th><th>Motivo misurato</th></tr></thead><tbody><tr><td>Donchian 20/55 con stop ATR</td><td><strong>SCARTARE</strong></td><td>46</td><td>-1,6825%</td><td>5,23%</td><td>-4,2658%</td><td>-45,3493%</td><td>operazioni 46 &lt; 100; slippage non positivo (-4.2658)</td></tr><tr><td>Keltner Breakout con filtro ATR e volume</td><td><strong>SCARTARE</strong></td><td>68</td><td>-1,8253%</td><td>5,99%</td><td>-3,1184%</td><td>-45,3493%</td><td>operazioni 68 &lt; 100; slippage non positivo (-3.1184)</td></tr><tr><td>Supertrend Flip ATR10 x3</td><td><strong>SCARTARE</strong></td><td>0</td><td>non misurato</td><td>non misurato</td><td>non misurato</td><td>-45,3493%</td><td>rendimento non misurato: non batte buy&amp;hold (-45.35); calo massimo non misurato; operazioni 0 &lt; 100; slippage non misurato</td></tr><tr><td>Bollinger Breakout con filtro volume/regime</td><td><strong>SCARTARE</strong></td><td>77</td><td>-0,4298%</td><td>7,24%</td><td>+0,7686%</td><td>-45,3493%</td><td>operazioni 77 &lt; 100</td></tr><tr><td>Stochastic RSI Cross nei range</td><td><strong>SCARTARE</strong></td><td>0</td><td>non misurato</td><td>non misurato</td><td>non misurato</td><td>-45,3493%</td><td>rendimento non misurato: non batte buy&amp;hold (-45.35); calo massimo non misurato; operazioni 0 &lt; 100; slippage non misurato; tutte le entrate bloccate dalle regole anti-perdita: cost_filter=63, regime_filter=120</td></tr></tbody></table></div><p class='muted'>Fonte: Coinbase Advanced 1h, generato: 2026-12-21T17:03:54.158761+00:00. Criterio: batte buy&amp;hold, drawdown &lt;= 50% di buy&amp;hold, &gt;= 100 operazioni fuori campione, positivo con slippage +0,05%/lato.</p><section id="trasparenza"><h2>Trasparenza: cosa dichiariamo e come lo dimostriamo</h2><p class="lead">Sinistra: cosa dichiariamo. Destra: la prova che esiste davvero, con il comando o il file. Limite vero: il software non prevede il futuro e non dà consigli di investimento.</p><table><thead><tr><th>Cosa dichiariamo</th><th>Come lo dimostriamo</th></tr></thead><tbody><tr><td>812 test passano (ultimo `ci` locale misurato)</td><td><code>`nottra-quant ci` + `reports/last_ci.json` con il conteggio vero</code></td></tr><tr><td>i dati vecchi oltre 90 minuti bloccano le decisioni</td><td><code>`tests/test_protection.py::test_stale_candle_blocks_the_decision` + `configs/protection.json` (`max_data_age_minutes: 90`)</code></td></tr><tr><td>se tutte le fonti prezzi cadono, il sistema dichiara «dati non disponibili» e non inventa prezzi</td><td><code>`tests/test_block27.py::test_all_sources_down_declares_unavailable`</code></td></tr><tr><td>il volume mancante è dichiarato per singolo asset, mai come zero</td><td><code>`tests/test_block31.py::test_volume_unavailable_is_per_asset_not_all`</code></td></tr><tr><td>il registro forward ha 5 punti veri, uno al giorno, senza guardare il futuro</td><td><code>`reports/block11_forward.jsonl` + comando `nottra-quant forward-paper`</code></td></tr><tr><td>nessuna chiave è nel repo: l&#x27;esempio tracciato ha chiavi vuote</td><td><code>`.gitignore` (`configs/live.local.json`, `configs/data_keys.local.json`) + `configs/config.example.json` con chiave e segreto vuoti</code></td></tr><tr><td>la dashboard legge e basta senza token; le scritture chiedono il token locale</td><td><code>`nottra_quant/dashboard.py` — bind `127.0.0.1` solo, token in `paper/dashboard_token.txt` (mai committato)</code></td></tr><tr><td>ogni prezzo pubblicato dichiara fonte ed età; fonti della scansione: coinbase, yahoo</td><td><code>`reports/block31.json` (campo `refresh` per asset) + `docs/design-system.md`</code></td></tr><tr><td>le notizie sono contesto con data e fonte, mai un segnale di acquisto o vendita</td><td><code>`tests/test_block32.py::test_parse_fake_feed_and_match` + `nottra_quant/agent_news.py`</code></td></tr><tr><td>limite vero, nessun trucco: il software non prevede il futuro e non dà consigli di investimento</td><td><code>`site/limiti.html` generato da `nottra_quant/site_generator.py` (testo legale fisso nei test)</code></td></tr></tbody></table></section>
+<footer class="legal" id="fonte-dati"><p><strong>Fonte e data:</strong> dati scanner del 2026-12-21T17:07:47.710834+00:00 (reports/block51.json, reports/block52.json); fonti: Coinbase Exchange candele pubbliche 1g, Yahoo Finance chart API candele 1g, report locali in reports/. Dove un dato manca è scritto «non misurato». Prove in <a href="qualita.html">/qualita</a> e <a href="trasparenza.html">/trasparenza</a>. Pagine in inglese: <a href="en/index.html" hreflang="en">English</a>.</p></footer>
 <div class="state" role="note"><strong>SOLA LETTURA.</strong> Versione web in SOLA LETTURA: grafico, risultati, trasparenza e stato del sistema. Nessun ordine, nessuna chiave, nessuna modifica di configurazione, nessun endpoint che scrive. Le chiavi dell'exchange e l'esecuzione restano solo sul PC dell'utente: una chiave su un server la può leggere chiunque entri nel server, e chi la legge può muovere i soldi. Se servirà controllare da remoto si farà col PC acceso tramite tunnel privato, mai mettendo chiavi nel cloud.</div>
 <aside class="legal"><p>nottra-quant è un software di analisi e di simulazione. Non fornisce consulenza finanziaria e non esegue ordini. Tutti i risultati sono calcolati su dati storici in paper trading. I rendimenti passati non dicono nulla sul futuro. L'uso è a proprio rischio.</p></aside>
 </main>
+
+
+
+<script id="b64-reveal">
+(function(){
+  try{
+    if(!("IntersectionObserver" in window)) return;
+    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var doc = document.documentElement;
+    function init(){
+    var sel = "body > header, .site-main > header, main > section, main > details, main > h1, main > .lead, main .v63-card, main .card";
+    var found = document.querySelectorAll(sel);
+    if(!found.length) return;
+    var els = [], i, el;
+    for(i=0;i<found.length;i++){
+      el = found[i];
+      if((el.tagName === "H1" || el.classList.contains("lead")) && el.closest("header")) continue;
+      els.push(el);
+    }
+    if(!els.length) return;
+    var vh = window.innerHeight || doc.clientHeight || 0;
+    // read phase: measure before any DOM write (no forced reflow)
+    var info = [];
+    for(i=0;i<els.length;i++){
+      el = els[i];
+      var r = el.getBoundingClientRect();
+      var idx = 0;
+      if(el.classList.contains("card") || el.classList.contains("v63-card")){
+        var p = el.parentNode;
+        if(p){ for(var j=0;j<p.children.length && p.children[j]!==el;j++){ var sib = p.children[j]; if(sib.classList && (sib.classList.contains("card") || sib.classList.contains("v63-card"))) idx++; } }
+      }
+      info.push({el: el, inView: !!(r && r.top < vh && r.bottom > 0), delay: (idx % 4) * 45});
+    }
+    // write phase
+    for(i=0;i<info.length;i++){
+      el = info[i].el;
+      el.setAttribute("data-b64","");
+      if(info[i].delay) el.style.setProperty("--b64-delay", info[i].delay + "ms");
+      if(info[i].inView) el.classList.add("b64-in");
+    }
+    doc.classList.add("b64-reveal");
+    var io = new IntersectionObserver(function(entries){
+      for(var k=0;k<entries.length;k++){
+        var e = entries[k];
+        if(e.isIntersecting){
+          e.target.classList.add("b64-in");
+          io.unobserve(e.target);
+        }
+      }
+    }, {rootMargin: "0px 0px -6% 0px", threshold: 0.05});
+    for(i=0;i<info.length;i++){
+      if(!info[i].inView) io.observe(info[i].el);
+    }
+    }
+    function start(){ requestAnimationFrame(function(){ requestAnimationFrame(init); }); }
+    if(document.readyState === "loading"){ document.addEventListener("DOMContentLoaded", start); } else { start(); }
+  }catch(err){}
+})();
+</script>
 </body>
 </html>

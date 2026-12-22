@@ -207,6 +207,10 @@ Dashboard semplice e ordinata (`nottra_quant/dashboard_v63.py`): 8 sezioni in or
 
 Animazione 3D della moneta d'oro ₿ per l'intestazione della dashboard. Scena in `scripts/blender/animazione.py` (Blender 5.2.3 LTS): oro PBR con micro graffi, 3 luci, ombre morbide, DOF e motion blur, AgX, loop perfetto (48 frame, 12 fps, 4 s, 12 campioni). Asset in `site/assets/3d/`: `moneta-pc.webm` (990.057 byte), `moneta-pc.mp4` (1.001.816 byte), `moneta-mobile.webm` (674.171 byte), `moneta-mobile.mp4` (655.214 byte), `poster.webp` (52.650 byte). Integrazione in `nottra_quant/dashboard_v63.py` (lazy in requestIdleCallback, sorgente mobile sotto 640 px, pausa fuori vista, `prefers-reduced-motion` solo poster, fallback col poster) e rotta `/assets/` HTTP/1.1 in `nottra_quant/dashboard.py`. Verifica Edge headless 390/768/1440 + zoom 200%: nessun overflow, 0 frame video scartati, FPS rAF 60,11. Guide: `docs/animazione-3d.md`; screenshot in `docs/block62/`; report: `reports/block62.md`.
 
+## Blocco 64 (2026-12-22)
+
+Animazioni leggere allo scroll (solo `opacity` e `transform`, `IntersectionObserver`, nessuna libreria esterna) su 22 pagine del sito IT/EN e sulla dashboard, con `prefers-reduced-motion: reduce` che annulla animazioni e mostra tutto subito. Rifinitura design scuro con accento oro. Un solo blocco condiviso in `nottra_quant/design_css.py` (`BLOCK64_SITE_CSS`, `BLOCK64_DASH_CSS`, `BLOCK64_REVEAL_CSS`, `BLOCK64_REVEAL_JS`, `inject_block64`), usato da `site_generator.py`, `site_en.py`, `dashboard_v63.py` e dalle 22 pagine statiche. Verifiche in `reports/block64.md`: Lighthouse mobile/desktop su 23 pagine, FPS allo scroll 60,0-60,5, 390/768/1440 e zoom 200% senza overflow né testi tagliati, axe 0, `tests/test_block64.py` (6 test). Screenshot in `docs/block64/`.
+
 ## Installazione e avvio (senza Docker)
 
 Requisiti: Python 3.11+, git. Opzionale: Node per Vercel CLI.
