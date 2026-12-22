@@ -51,3 +51,8 @@ logs/tasks/
 configs/data_keys.local.json
 paper/chart_levels.json
 user_data/scanner51/
+
+# Block 62: portable Blender download and intermediate render frames
+user_data/blender/
+site/assets/3d/frames_pc/
+site/assets/3d/frames_mobile/
