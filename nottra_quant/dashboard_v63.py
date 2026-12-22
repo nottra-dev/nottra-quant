@@ -12,9 +12,9 @@ from html import escape
 
 V63_CSS = """
 .v63-hero{position:relative;overflow:hidden;min-height:120px}
-.v63-coin{position:absolute;inset:0;width:100%;height:100%;opacity:.22;pointer-events:none;z-index:0;object-fit:cover}
+.v63-coin{position:absolute;inset:0;width:100%;height:100%;opacity:.22;pointer-events:none;z-index:0;object-fit:cover;background:#0d1117}
+@media (prefers-reduced-motion: reduce){.v63-coin{opacity:.32}}
 .v63-hero > :not(.v63-coin){position:relative;z-index:1}
-@media (prefers-reduced-motion: reduce){.v63-coin{display:none}}
 .v63-oggi{padding:8px 0}
 .v63-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:640px){.v63-grid{grid-template-columns:1fr}}
@@ -369,22 +369,46 @@ function v63Init() {
 (function () {
   var v = document.getElementById("v63-coin");
   if (!v) return;
+  v.muted = true;
+  v.defaultMuted = true;
   var reduced = false;
   try { reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
-  if (reduced) { v.pause(); return; }
-  try {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (e.isIntersecting) { v.play().catch(function () {}); }
-        else { v.pause(); }
-      });
-    }, { threshold: 0.1 });
-    io.observe(v);
-  } catch (e) {}
+  if (reduced) {
+    // never fetch the video: keep the poster image only
+    try {
+      while (v.firstChild) v.removeChild(v.firstChild);
+      v.pause();
+    } catch (e) {}
+    return;
+  }
+  function v63Start() {
+    try {
+      var narrow = window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
+      v.innerHTML = narrow
+        ? '<source src="/assets/3d/moneta-mobile.webm" type="video/webm"><source src="/assets/3d/moneta-mobile.mp4" type="video/mp4">'
+        : '<source src="/assets/3d/moneta-pc.webm" type="video/webm"><source src="/assets/3d/moneta-pc.mp4" type="video/mp4">';
+      v.load();
+    } catch (e) {}
+    var r = v.getBoundingClientRect();
+    if (r.bottom > 0 && r.top < (window.innerHeight || 0)) { v.play().catch(function () {}); }
+    try {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { v.play().catch(function () {}); }
+          else { v.pause(); }
+        });
+      }, { threshold: 0.1 });
+      io.observe(v);
+    } catch (e) {}
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) { try { v.pause(); } catch (e) {} }
+      else { var rr = v.getBoundingClientRect(); if (rr.bottom > 0 && rr.top < (window.innerHeight || 0)) v.play().catch(function () {}); }
+    });
+  }
   if ("requestIdleCallback" in window) {
-    requestIdleCallback(function () { try { v.load(); } catch (e) {} }, { timeout: 2000 });
+    requestIdleCallback(v63Start, { timeout: 2000 });
   } else {
-    setTimeout(function () { try { v.load(); } catch (e) {} }, 1000);
+    setTimeout(v63Start, 1000);
   }
 })();
 

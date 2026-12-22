@@ -203,6 +203,10 @@ Agent score, paper account 100.000$, confronto pubblico, bozze lancio. Solo pape
 
 Dashboard semplice e ordinata (`nottra_quant/dashboard_v63.py`): 8 sezioni in ordine fisso, Oggi con 4 riquadri e pulsanti Avvia/Ferma, segnali con filtri, operazioni paper da `/api/paper-ops`, guida in 3 passi, spazio video con poster. `tests/test_block63.py` (8 test) + `tests/test_block28.py` aggiornato. Screenshot 390/768/1440 e zoom 200% in `docs/block63/`. Report: `reports/block63.md`.
 
+## Blocco 62 (2026-12-22)
+
+Animazione 3D della moneta d'oro ₿ per l'intestazione della dashboard. Scena in `scripts/blender/animazione.py` (Blender 5.2.3 LTS): oro PBR con micro graffi, 3 luci, ombre morbide, DOF e motion blur, AgX, loop perfetto (48 frame, 12 fps, 4 s, 12 campioni). Asset in `site/assets/3d/`: `moneta-pc.webm` (990.057 byte), `moneta-pc.mp4` (1.001.816 byte), `moneta-mobile.webm` (674.171 byte), `moneta-mobile.mp4` (655.214 byte), `poster.webp` (52.650 byte). Integrazione in `nottra_quant/dashboard_v63.py` (lazy in requestIdleCallback, sorgente mobile sotto 640 px, pausa fuori vista, `prefers-reduced-motion` solo poster, fallback col poster) e rotta `/assets/` HTTP/1.1 in `nottra_quant/dashboard.py`. Verifica Edge headless 390/768/1440 + zoom 200%: nessun overflow, 0 frame video scartati, FPS rAF 60,11. Guide: `docs/animazione-3d.md`; screenshot in `docs/block62/`; report: `reports/block62.md`.
+
 ## Installazione e avvio (senza Docker)
 
 Requisiti: Python 3.11+, git. Opzionale: Node per Vercel CLI.

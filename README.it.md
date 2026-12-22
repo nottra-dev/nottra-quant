@@ -347,6 +347,15 @@ con la sua data vecchia in vista.
 - `docs/launch-drafts.md`: bozze X/Reddit (non pubblicate).
 - `reports/block61.md`.
 
+## Blocco 62: animazione 3D della moneta d'oro ₿
+
+- Scena Blender 5.2.3 LTS (`scripts/blender/animazione.py`): moneta d'oro con ₿ in rilievo, oro PBR con micro graffi, 3 luci, ombre morbide, DOF e motion blur, AgX, loop perfetto di 4 s (48 frame, 12 fps, 12 campioni).
+- Render PC 1920x1080 e telefono 720x1280; tempi: PC ≈ 52 min 30 s (≈ 65 s/frame), telefono 45 min 54 s (57,37 s/frame).
+- Video WebM (VP9) e MP4 (H.264) con ffmpeg 8.0.1 in `site/assets/3d/`: `moneta-pc.webm` 990.057 byte, `moneta-pc.mp4` 1.001.816 byte, `moneta-mobile.webm` 674.171 byte, `moneta-mobile.mp4` 655.214 byte; poster `poster.webp` 52.650 byte.
+- Intestazione dashboard: video sotto i testi (opacity .22), lazy in requestIdleCallback, sorgente mobile sotto 640 px, pausa fuori vista e a scheda nascosta, `prefers-reduced-motion` mostra solo il poster, fallback col poster se i video mancano. Rotta `/assets/` della dashboard servita HTTP/1.1 (Chromium bloccava il video con HTTP/1.0).
+- Guide: `docs/animazione-3d.md`. Screenshot 390/768/1440, zoom 200%, reduced-motion e senza video in `docs/block62/`.
+- Report: `reports/block62.md`.
+
 ## Blocco 63: dashboard semplice e ordinata
 
 - Nuova dashboard in 8 sezioni fisse: Oggi, Grafico, Segnali di oggi, Le operazioni paper, Le strategie provate, Avvisi, Dettagli tecnici, Aiuto.

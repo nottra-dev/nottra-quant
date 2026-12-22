@@ -158,3 +158,14 @@ Scartate per regola, non solo per ora:
 | Operazioni paper | `paper_ops()` + `/api/paper-ops` | Guadagni 0.36, Perdite -7.89, Totale -7.53, 43 operazioni |
 | Verifica schermi | `docs/block63/` | 390/768/1440 + zoom 200%: nessun overflow, 0 target <44px |
 | Token | `POST /api/action` | con token `code: 0`; senza token `unauthorized` |
+
+## Fatto e misurato (Blocco 62)
+
+| Voce | Prova | Numero |
+| --- | --- | --- |
+| Scena 3D moneta ₿ | `scripts/blender/animazione.py`, Blender 5.2.3 LTS | oro PBR, 3 luci, DOF f/4, motion blur, AgX, loop 48 frame a 12 fps, 12 campioni |
+| Render PC 1920x1080 | log render | ≈ 3150 s (52 min 30 s), ≈ 65 s/frame |
+| Render telefono 720x1280 | log render | 2753,8 s (45 min 54 s), 57,37 s/frame |
+| Video e poster | `site/assets/3d/`, ffprobe | WebM/MP4 0,62-0,96 MB (limiti 1 MB / 1,5 MB); `poster.webp` 51,4 KB (limite 200 KB) |
+| Integrazione dashboard | `nottra_quant/dashboard_v63.py`, `/assets/` HTTP/1.1 | lazy, pausa fuori vista, `prefers-reduced-motion` solo poster, fallback poster |
+| Verifica schermi | `docs/block62/` | 390/768/1440 + zoom 200%: nessun overflow, video in riproduzione, 0 frame scartati, rAF 60,11 fps |
