@@ -208,6 +208,7 @@ function v63ShowTokenHelp(missing) {
   if (h) h.hidden = !missing;
 }
 async function v63Act(name) {
+  if (!window.postJson) __b65LoadLegacy();
   const msg = document.getElementById("oggi-msg");
   if (v63TokenMissing()) {
     v63ShowTokenHelp(true);
@@ -414,8 +415,21 @@ function v63Init() {
   }
 })();
 
-v63LoadOggi(); v63LoadSegnali(); v63LoadOps();
-  setInterval(function () { if (!document.hidden) { v63LoadOggi(); v63LoadOps(); } }, 5000);
+v63LoadOggi();
+  function v63WhenOpen(id, fn) {
+    var d = document.getElementById(id);
+    if (!d) return;
+    if (d.open) fn();
+    d.addEventListener("toggle", function () { if (d.open) fn(); });
+  }
+  v63WhenOpen("segnali-oggi", v63LoadSegnali);
+  v63WhenOpen("operazioni-paper", v63LoadOps);
+  setInterval(function () {
+    if (document.hidden) return;
+    v63LoadOggi();
+    var ops = document.getElementById("operazioni-paper");
+    if (ops && ops.open) v63LoadOps();
+  }, 5000);
 }
 document.addEventListener("change", function (e) {
   if (e.target && (e.target.id === "seg-valid")) v63RenderSegnali();
@@ -424,6 +438,52 @@ document.addEventListener("input", function (e) {
   if (e.target && e.target.id === "seg-q") v63RenderSegnali();
 });
 v63Init();
+"""
+
+
+# Block 65: the old dashboard script is large (~148 KB). It stays in the page
+# as plain text and is executed only when the user opens a section, so the
+# first load parses and runs only the small Block 63 script.
+BLOCK65_BOOT_JS = r"""
+function esc(text) {
+  return String(text == null ? "" : text).replace(/[&<>"']/g, c => (
+    {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]
+  ));
+}
+function num(value, digits = 2) {
+  return value == null ? "non disponibile" : Number(value).toFixed(digits);
+}
+function pct(value) {
+  return value == null ? "non disponibile" : Number(value).toFixed(2) + "%";
+}
+var __b65LegacyLoaded = false;
+function __b65LoadLegacy() {
+  if (__b65LegacyLoaded) return;
+  var host = document.getElementById("b65-legacy-src");
+  if (!host) return;
+  __b65LegacyLoaded = true;
+  var s = document.createElement("script");
+  s.textContent = host.textContent;
+  document.body.appendChild(s);
+}
+(function () {
+  document.addEventListener("toggle", function (e) {
+    var t = e.target;
+    if (t && t.tagName === "DETAILS" && t.classList.contains("v63-sec") && t.open) __b65LoadLegacy();
+  }, true);
+  var host = document.getElementById("mode-banner");
+  if (host && typeof fetch === "function") {
+    fetch("/api/mode", {cache: "no-store"}).then(function (r) { return r.json(); }).then(function (m) {
+      var live = m.mode === "live";
+      host.className = live ? "mode-live" : "mode-paper";
+      host.textContent = live
+        ? "LIVE — soldi veri. Blocchi: " + (((m.blockers || []).join("; ")) || "nessuno")
+        : "PAPER — simulazione, nessun ordine reale";
+    }).catch(function () { host.textContent = "modalita: non leggibile"; });
+  }
+  var upd = document.getElementById("updated-at");
+  if (upd) upd.textContent = new Date().toISOString();
+})();
 """
 
 
@@ -544,10 +604,16 @@ def build_v63_page(page: str) -> str:
     out = re.sub(r'<main id="contenuto">.*?</main>', lambda _m: new_main, out, count=1, flags=re.S)
     # insert CSS and JS
     out = out.replace("</style>", V63_CSS + BLOCK64_DASH_CSS + BLOCK64_REVEAL_CSS + "\n</style>", 1)
-    # our script runs first so the Oggi cards load before the heavy refresh()
+    # our script runs first so the Oggi cards load before the heavy refresh();
+    # Block 65: the old script is kept as inactive text and runs on first open.
+    script_open = (
+        "</main>\n<script>\n" + BLOCK65_BOOT_JS + "\n" + V63_JS + "\n"
+        + BLOCK64_REVEAL_JS + "\n</script>\n"
+        + '<script type="text/plain" id="b65-legacy-src">'
+    )
     out = re.sub(
         r"</main>\s*<script>",
-        lambda _m: "</main>\n<script>\n" + V63_JS + "\n" + BLOCK64_REVEAL_JS + "\n</script>\n<script>",
+        lambda _m: script_open,
         out, count=1,
     )
     return out

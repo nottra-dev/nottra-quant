@@ -252,13 +252,43 @@ def _en_footer() -> str:
     )
 
 
-def _en_page(file_name: str, title: str, body: str) -> str:
+# Block 65: English meta descriptions, same keys as sg.PAGE_DESCRIPTIONS.
+EN_DESCRIPTIONS: dict[str, str] = {
+    "index": "nottra-quant public scanner: 29 markets, signals with reasons, "
+    "0-100 score and historical outcome. Analysis and simulation only, not advice.",
+    "grafico": "BTC/USD price chart with candles, indicators and levels read "
+    "from local data. An analysis tool: no orders and no advice.",
+    "risultati": "Paper trading results of nottra-quant: closed trades, wins, "
+    "losses and expectancy. Historical data, virtual money.",
+    "perche": "Why nottra-quant does not promise 85% wins: real limits of "
+    "technical analysis and measured numbers, without illusions.",
+    "trasparenza": "nottra-quant transparency: what we claim and the proof "
+    "(command or file) for each claim. Paper trading only.",
+    "come-funziona": "How nottra-quant works: public data, written rules, score, "
+    "risks and checks. Simulation only, no real orders.",
+    "limiti": "Limits of nottra-quant: what the system cannot do, possible "
+    "errors and cases where numbers are not enough.",
+    "qualita": "nottra-quant quality: automatic checks, tests run and problems "
+    "found. Every number comes from a measured test.",
+    "confronto": "Comparison of nottra-quant with other sources or simple "
+    "strategies: same data, same rules, measured numbers.",
+    "robustezza": "nottra-quant robustness: tests across periods, costs and "
+    "slippage to check whether the results hold.",
+    "verifiche": "nottra-quant checks: list of tests run, commands and results, "
+    "plus what was not measured.",
+}
+
+
+def _en_page(file_name: str, title: str, body: str, description: str | None = None) -> str:
+    desc = description or EN_DESCRIPTIONS.get(file_name) or EN_DESCRIPTIONS["index"]
     return (
         "<!doctype html>\n"
         '<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f'<meta name="description" content="{html.escape(desc, quote=True)}">\n'
+        f"{sg.FAVICON_LINKS}"
         f"<title>{html.escape(title)} — nottra-quant</title>\n"
-        f"<style>{sg.CSS}</style>\n</head>\n<body>\n"
+        f"<style id=\"b64-style\">{sg.CSS}</style>\n</head>\n<body>\n"
         '<main class="site-main" id="contenuto">\n'
         + _en_header().replace("{file}", file_name)
         + "\n"
@@ -267,7 +297,7 @@ def _en_page(file_name: str, title: str, body: str) -> str:
         + _en_footer()
         + f'<div class="state" role="note"><strong>{html.escape(EN_READONLY)}</strong></div>\n'
         + f'<aside class="legal"><p>{html.escape(EN_LEGAL)}</p></aside>\n'
-        + "</main>\n<script>" + sg.BLOCK64_REVEAL_JS + "</script>\n</body>\n</html>\n"
+        + "</main>\n<script id=\"b64-reveal\">" + sg.BLOCK64_REVEAL_JS + "</script>\n</body>\n</html>\n"
     )
 
 

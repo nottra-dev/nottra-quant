@@ -150,6 +150,17 @@ Scartate per regola, non solo per ora:
 | Confronto vendori | `site/comparison.json`, `site/confronto-vendori.html` | 7 righe con fonte/data, "non verificato" dove non verificabile |
 | Bozze lancio | `docs/launch-drafts.md` | 3 post X + 1 Reddit, non pubblicati |
 
+## Fatto e misurato (Blocco 65)
+
+| Voce | Prova | Numero |
+| --- | --- | --- |
+| Favicon | `site/favicon.ico`, `site/favicon.svg`, `site/apple-touch-icon.png`, `tests/test_block65.py` | 7.405 / 389 / 17.541 byte; link su 22 pagine + dashboard; rotte nel server locale |
+| Meta description IT/EN | `PAGE_DESCRIPTIONS`, `EN_DESCRIPTIONS`, `tests/test_block65.py` | 11 pagine IT + 11 EN + dashboard, testi IT diversi da EN; SEO sito 90 → 100 |
+| Dashboard leggera | `nottra_quant/dashboard_v63.py` | script attivo 15.563 byte vs circa 162 KB; legacy caricato solo all'apertura sezione; 8 sezioni e video 3D invariati |
+| Lighthouse dashboard | 127.0.0.1, Edge headless | mobile perf 64 → 92-96, TBT 1.580 → 60-270 ms, richieste 422 → 11 (API 417 → 5), SEO 82 → 100, bp 96 → 100; desktop 99 |
+| Verifiche layout/axe | CDP, 23 pagine × 390/768/1440 + zoom 200% | 0 overflow, 0 testi tagliati, axe 0 (390/1440), 0 errori console |
+| Test | `tests/test_block65.py` + test aree toccate | 6 test nuovi; 71 passed |
+
 ## Fatto e misurato (Blocco 64)
 
 | Voce | Prova | Numero |

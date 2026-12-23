@@ -372,6 +372,15 @@ con la sua data vecchia in vista.
 - Verifiche misurate: Lighthouse mobile/desktop su 23 pagine, FPS allo scroll, 390/768/1440 e zoom 200% senza overflow né testi tagliati, axe 0, `tests/test_block64.py` (6 test) più test esistenti verdi.
 - Screenshot in `docs/block64/`; report: `reports/block64.md`.
 
+## Blocco 65: favicon, meta description e dashboard mobile più leggera
+
+- Favicon vera su sito e dashboard: `site/favicon.ico` (7.405 byte), `site/favicon.svg` (389 byte), `site/apple-touch-icon.png` (180 px), con `<link rel="icon">` e `<link rel="apple-touch-icon">` in tutte le 22 pagine IT/EN e nella dashboard; rotte `/favicon.ico`, `/favicon.svg`, `/apple-touch-icon.png` nel server locale.
+- Meta description IT/EN diversa per ognuna delle 11 pagine (22 pagine totali) e per la dashboard; `robots.txt` della dashboard con `Allow: /`. SEO del sito 90 → 100, best-practices 96 → 100 su tutte le pagine.
+- Dashboard mobile più leggera: all'avvio parte uno script da 15.563 byte invece di circa 162 KB; lo script vecchio (circa 148 KB) e i dati di Segnali/Operazioni si caricano solo all'apertura della sezione. Funzioni, 8 sezioni, video 3D e modalità paper invariati.
+- Lighthouse dashboard mobile: performance 64 → 92-96, TBT 1.580 → 60-270 ms, richieste 422 → 11 (API 417 → 5), SEO 82 → 100; desktop 99, SEO 100.
+- Verifiche: 23 pagine × 390/768/1440 e zoom 200% senza overflow né testi tagliati, axe 0, 0 errori console, `tests/test_block65.py` (6 test) più test esistenti (71 passed).
+- Screenshot in `docs/block65/`; report: `reports/block65.md`.
+
 ## Installazione e avvio (senza Docker)
 
 Requisiti: Python 3.11+, git. Opzionale: Node per Vercel CLI.

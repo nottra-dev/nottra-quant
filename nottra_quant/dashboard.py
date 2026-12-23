@@ -1518,6 +1518,10 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>nottra-quant — dashboard locale</title>
+<meta name="description" content="Dashboard locale di nottra-quant: prezzo BTC, patrimonio paper, segnali, operazioni simulate e avvisi. Solo 127.0.0.1, solo paper trading.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
 /*CSS34*/
 </style>
@@ -4322,6 +4326,27 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._send(200, page.read_text(encoding="utf-8"), "text/html; charset=utf-8")
             else:
                 self._send(404, json.dumps({"error": "footprint.html non trovato"}), "application/json")
+            return
+        if path == "/robots.txt":
+            # Block 65: the dashboard listens on 127.0.0.1 only; a real
+            # robots.txt avoids a 404 without asking search engines to block it.
+            self._send(200, "User-agent: *\nAllow: /\n", "text/plain; charset=utf-8")
+            return
+        if path in ("/favicon.ico", "/favicon.svg", "/apple-touch-icon.png"):
+            # Block 65: real favicon files for the local dashboard (shared with site/).
+            fpath = ROOT / "site" / path.lstrip("/")
+            if fpath.is_file():
+                import mimetypes
+                ctype = mimetypes.guess_type(str(fpath))[0] or "application/octet-stream"
+                data = fpath.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            self._send(404, json.dumps({"error": "favicon non trovata"}), "application/json")
             return
         if path.startswith("/assets/"):
             rel = path[len("/assets/"):]

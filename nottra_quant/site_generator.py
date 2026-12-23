@@ -414,17 +414,57 @@ def _site_source_footer() -> str:
     )
 
 
-def _page(title: str, body: str, *, en: str | None = None) -> str:
+# Block 65: real meta descriptions (Italian) for each site page, keyed by
+# page name (the same key used for the English twin). Keep in sync with
+# EN_DESCRIPTIONS in site_en.py and with the static pages in site/.
+PAGE_DESCRIPTIONS: dict[str, str] = {
+    "index": "Scanner pubblico di nottra-quant: 29 mercati, segnali con motivi, "
+    "punteggio 0-100 ed esito storico. Solo analisi e simulazione, non consigli.",
+    "grafico": "Grafico del prezzo BTC/USD con candele, indicatori e livelli letti "
+    "dai dati locali. Strumento di analisi: nessun ordine e nessun consiglio.",
+    "risultati": "Risultati del paper trading di nottra-quant: operazioni chiuse, "
+    "vincenti, perdenti e guadagno atteso. Dati storici, soldi virtuali.",
+    "perche": "Perché nottra-quant non promette l'85% di vincite: limiti veri "
+    "dell'analisi tecnica e numeri misurati, senza illusioni.",
+    "trasparenza": "Trasparenza di nottra-quant: cosa dichiariamo e la prova con "
+    "comando o file per ogni dichiarazione. Solo paper trading.",
+    "come-funziona": "Come funziona nottra-quant: dati pubblici, regole scritte, "
+    "punteggio, rischi e controlli. Solo simulazione, nessun ordine reale.",
+    "limiti": "Limiti di nottra-quant: cosa il sistema non può fare, errori "
+    "possibili e casi in cui i numeri non bastano.",
+    "qualita": "Qualità di nottra-quant: controlli automatici, prove eseguite e "
+    "problemi trovati. Ogni numero viene da un test misurato.",
+    "confronto": "Confronto tra nottra-quant e altre fonti o strategie semplici: "
+    "stessi dati, stesse regole, numeri misurati.",
+    "robustezza": "Robustezza di nottra-quant: prova su più periodi, costi e "
+    "slippage per vedere se i risultati tengono.",
+    "verifiche": "Verifiche di nottra-quant: elenco dei controlli eseguiti, "
+    "comandi e risultati, con ciò che non è stato misurato.",
+}
+
+FAVICON_LINKS = (
+    '<link rel="icon" href="/favicon.ico" sizes="any">\n'
+    '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n'
+    '<link rel="apple-touch-icon" href="/apple-touch-icon.png">\n'
+)
+
+
+def _page(
+    title: str, body: str, *, en: str | None = None, description: str | None = None
+) -> str:
     lang_link = (
         f'<a class="lang-switch" href="en/{en}.html" hreflang="en" lang="en">English</a>'
         if en else ""
     )
+    desc = description or PAGE_DESCRIPTIONS.get(en or "index") or PAGE_DESCRIPTIONS["index"]
     return (
         "<!doctype html>\n"
         '<html lang="it">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f'<meta name="description" content="{html.escape(desc, quote=True)}">\n'
+        f"{FAVICON_LINKS}"
         f"<title>{html.escape(title)} — nottra-quant</title>\n"
-        f"<style>{CSS}</style>\n</head>\n<body>\n<main class=\"site-main\" id=\"contenuto\">\n"
+        f"<style id=\"b64-style\">{CSS}</style>\n</head>\n<body>\n<main class=\"site-main\" id=\"contenuto\">\n"
         "<header><h1>nottra-quant — scanner pubblico</h1><a href=\"#contenuto\">Salta al contenuto</a>"
         '<nav class="topnav" aria-label="sezioni">'
         '<a href="index.html">Scanner</a>'
@@ -440,7 +480,7 @@ def _page(title: str, body: str, *, en: str | None = None) -> str:
         '<a href="verifiche.html">Verifiche</a>'
         f"{lang_link}</nav></header>\n"
         f"{body}\n{_site_source_footer()}\n{WEB_RULE_HTML}\n{_legal_block()}\n</main>\n"
-        f"<script>{BLOCK64_REVEAL_JS}</script>\n</body>\n</html>\n"
+        f"<script id=\"b64-reveal\">{BLOCK64_REVEAL_JS}</script>\n</body>\n</html>\n"
     )
 
 

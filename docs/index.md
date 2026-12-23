@@ -211,6 +211,10 @@ Animazione 3D della moneta d'oro ₿ per l'intestazione della dashboard. Scena i
 
 Animazioni leggere allo scroll (solo `opacity` e `transform`, `IntersectionObserver`, nessuna libreria esterna) su 22 pagine del sito IT/EN e sulla dashboard, con `prefers-reduced-motion: reduce` che annulla animazioni e mostra tutto subito. Rifinitura design scuro con accento oro. Un solo blocco condiviso in `nottra_quant/design_css.py` (`BLOCK64_SITE_CSS`, `BLOCK64_DASH_CSS`, `BLOCK64_REVEAL_CSS`, `BLOCK64_REVEAL_JS`, `inject_block64`), usato da `site_generator.py`, `site_en.py`, `dashboard_v63.py` e dalle 22 pagine statiche. Verifiche in `reports/block64.md`: Lighthouse mobile/desktop su 23 pagine, FPS allo scroll 60,0-60,5, 390/768/1440 e zoom 200% senza overflow né testi tagliati, axe 0, `tests/test_block64.py` (6 test). Screenshot in `docs/block64/`.
 
+## Blocco 65 (2026-12-23)
+
+Favicon vera (`favicon.ico`, `favicon.svg`, `apple-touch-icon.png`) su 22 pagine IT/EN e dashboard; meta description IT/EN diversa per ogni pagina e per la dashboard; `robots.txt` della dashboard con `Allow: /`; SEO 90 → 100 e best-practices 96 → 100. Dashboard mobile più leggera: script attivo all'avvio 15.563 byte invece di circa 162 KB, script vecchio (circa 148 KB) e dati Segnali/Operazioni caricati solo all'apertura della sezione; 8 sezioni, video 3D e funzioni invariate. Lighthouse dashboard mobile: performance 64 → 92-96, TBT 1.580 → 60-270 ms, richieste 422 → 11 (API 417 → 5), SEO 82 → 100. Verifiche: 23 pagine a 390/768/1440 e zoom 200% senza overflow né tagli, axe 0, 0 errori console, `tests/test_block65.py` (6 test). Screenshot in `docs/block65/`; report: `reports/block65.md`.
+
 ## Installazione e avvio (senza Docker)
 
 Requisiti: Python 3.11+, git. Opzionale: Node per Vercel CLI.

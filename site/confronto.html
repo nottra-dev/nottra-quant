@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Confronto tra nottra-quant e altre fonti o strategie semplici: stessi dati, stesse regole, numeri misurati.">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Confronto — nottra-quant</title>
-<style>
+<style id="b64-style">
 :root{color-scheme:dark;--bg:#0d1117;--panel:#161b22;--panel2:#1c232e;--inset:#0b0f14;--line:#30363d;--line2:#21262d;--txt:#e6edf3;--txt2:#c9d1d9;--muted:#a7b3c0;--accent:#58a6ff;--accent-in:#0b1e33;--pos:#3fb950;--neg:#ff7b72;--warn:#e3b341;--warn-bg:#2a2110;--warn-line:#8a6d1f;--bad-bg:#2d1414;--bad-line:#6e2320;--ok-bg:#12291a;--ok-line:#238636;--r:8px;--r-sm:6px;--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--t1:12px;--t2:13px;--t3:15px;--t4:18px;--t5:22px}
 *{box-sizing:border-box}
 html,body{max-width:100%}
@@ -103,11 +107,7 @@ main td code{overflow-wrap:anywhere;word-break:break-word}
 .audit-score.s4{color:var(--warn)}
 .audit-score.s3,.audit-score.s2,.audit-score.s1{color:var(--neg)}
 @media(max-width:640px){.audit-table{font-size:var(--t1);table-layout:fixed;width:100%}.audit-table th,.audit-table td{white-space:normal;overflow-wrap:anywhere;word-break:break-word;padding:4px}.audit-table th:nth-child(1){width:30%}.audit-table th:nth-child(2){width:22%}.audit-table .audit-proof{max-width:none;width:auto}.audit-summary{grid-template-columns:minmax(0,1fr)}}
-</style>
 
-
-
-<style id="b64-style">
 /* Block 64: site design polish */
 :root{--gold:#d4a017;--gold-hi:#f2c94c;--gold-lo:#8a6d1f}
 body{line-height:1.6}
@@ -165,14 +165,11 @@ html.b64-reveal [data-b64].b64-in{opacity:1;transform:none}
 <h2>Cosa manca davvero</h2>
 <p>Grafico dei prezzi intraday, rapporto rischio/profitto esplicito, stop price e prezzo target per singolo segnale. Se servono, vanno aggiunti in un blocco futuro. Non li abbiamo oggi.</p>
 <p class="muted">Riferimenti: <a href="come-funziona.html">Come funziona</a>, <a href="limiti.html">Limiti</a>, <a href="qualita.html">Qualita'</a>.</p>
-<p class="muted">Fonte: test del repository e pagina <a href="qualita.html">/qualita</a>; ultimo controllo dei dati: 2026-12-21T17:07:47.710834+00:00 (reports/block51.json). Le funzioni non presenti sono dichiarate come mancanti.</p>
-<footer class="legal" id="fonte-dati"><p><strong>Fonte e data:</strong> dati scanner del 2026-12-21T17:07:47.710834+00:00 (reports/block51.json, reports/block52.json); fonti: Coinbase Exchange candele pubbliche 1g, Yahoo Finance chart API candele 1g, report locali in reports/. Dove un dato manca è scritto «non misurato». Prove in <a href="qualita.html">/qualita</a> e <a href="trasparenza.html">/trasparenza</a>. Pagine in inglese: <a href="en/index.html" hreflang="en">English</a>.</p></footer>
+<p class="muted">Fonte: test del repository e pagina <a href="qualita.html">/qualita</a>; ultimo controllo dei dati: 2026-12-23T10:09:17.800232+00:00 (reports/block51.json). Le funzioni non presenti sono dichiarate come mancanti.</p>
+<footer class="legal" id="fonte-dati"><p><strong>Fonte e data:</strong> dati scanner del 2026-12-23T10:09:17.800232+00:00 (reports/block51.json, reports/block52.json); fonti: Coinbase Exchange candele pubbliche 1g, Yahoo Finance chart API candele 1g, report locali in reports/. Dove un dato manca è scritto «non misurato». Prove in <a href="qualita.html">/qualita</a> e <a href="trasparenza.html">/trasparenza</a>. Pagine in inglese: <a href="en/index.html" hreflang="en">English</a>.</p></footer>
 <div class="state" role="note"><strong>SOLA LETTURA.</strong> Versione web in SOLA LETTURA: grafico, risultati, trasparenza e stato del sistema. Nessun ordine, nessuna chiave, nessuna modifica di configurazione, nessun endpoint che scrive. Le chiavi dell'exchange e l'esecuzione restano solo sul PC dell'utente: una chiave su un server la può leggere chiunque entri nel server, e chi la legge può muovere i soldi. Se servirà controllare da remoto si farà col PC acceso tramite tunnel privato, mai mettendo chiavi nel cloud.</div>
 <aside class="legal"><p>nottra-quant è un software di analisi e di simulazione. Non fornisce consulenza finanziaria e non esegue ordini. Tutti i risultati sono calcolati su dati storici in paper trading. I rendimenti passati non dicono nulla sul futuro. L'uso è a proprio rischio.</p></aside>
 </main>
-
-
-
 <script id="b64-reveal">
 (function(){
   try{
