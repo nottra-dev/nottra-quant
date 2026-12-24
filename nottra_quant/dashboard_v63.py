@@ -54,6 +54,10 @@ V63_CSS = """
 @media(max-width:640px){.v63-table{font-size:.85rem}}
 .v63-note{font-size:.85rem;color:#c9d1d9;margin:4px 0 10px}
 .v63-foot{font-size:.85rem;color:#c9d1d9;margin:8px 0}
+.v63-aut{margin-top:18px;padding-top:8px;border-top:1px solid #30363d}
+.v63-aut h3{margin:8px 0;font-size:1.05rem}
+.v63-dec{width:100%;border-collapse:collapse;font-size:.85rem}
+.v63-dec td,.v63-dec th{padding:6px;border-bottom:1px solid #30363d;text-align:left;overflow-wrap:anywhere}
 main button{min-height:44px;min-width:44px}
 .topnav a{min-height:44px;display:inline-flex;align-items:center}
 main summary{min-height:44px}
@@ -130,6 +134,40 @@ OGGI_SECTION = """
     <p>Incollalo in «7. Dettagli tecnici → Sessione», premi «Salva token». Poi «Avvia» e «Ferma» funzionano.</p>
   </div>
   <div id="oggi-msg" class="v63-msg" role="status" aria-live="polite"></div>
+  <section id="agente-autonomo" class="v63-aut" aria-label="Agente autonomo in paper">
+    <h3>Agente autonomo (solo paper)</h3>
+    <p class="v63-sim">L'agente apre e chiude operazioni virtuali da solo, senza approvazione. Non tocca soldi veri.</p>
+    <div class="v63-grid">
+      <div class="v63-card">
+        <div class="v63-label">Stato agente</div>
+        <div class="v63-mid" id="aut-state">...</div>
+        <div class="v63-sub" id="aut-sub"></div>
+      </div>
+      <div class="v63-card">
+        <div class="v63-label">Limiti di sicurezza</div>
+        <div class="v63-sub" id="aut-limits">...</div>
+      </div>
+      <div class="v63-card">
+        <div class="v63-label">Posizioni aperte (virtuali)</div>
+        <div class="v63-mid" id="aut-pos">...</div>
+        <div class="v63-sub" id="aut-pos-sub"></div>
+      </div>
+      <div class="v63-card">
+        <div class="v63-label">Operazioni chiuse (virtuali)</div>
+        <div class="v63-mid" id="aut-trades">...</div>
+        <div class="v63-sub" id="aut-trades-sub"></div>
+      </div>
+    </div>
+    <div class="v63-actions">
+      <button type="button" class="v63-btn v63-go" onclick="autAct('start')">Avvia agente</button>
+      <button type="button" class="v63-btn v63-stop" onclick="autAct('stop')">Ferma agente</button>
+      <button type="button" class="v63-btn" onclick="autAct('restart')">Riavvia</button>
+      <button type="button" class="v63-btn" onclick="autAct('cycle')">Un giro adesso</button>
+    </div>
+    <div id="aut-msg" class="v63-msg" role="status" aria-live="polite"></div>
+    <p class="v63-note">Ultime scelte dell'agente (spiegate con i numeri):</p>
+    <div id="aut-decisions" class="v63-wrap">caricamento...</div>
+  </section>
 </section>
 """
 
@@ -279,6 +317,68 @@ async function v63LoadOggi() {
   ];
   await Promise.all(tasks);
 }
+async function autAct(name) {
+  if (!window.postJson) __b65LoadLegacy();
+  const msg = document.getElementById("aut-msg");
+  if (v63TokenMissing()) {
+    v63ShowTokenHelp(true);
+    if (msg) msg.textContent = "Token non salvato: segui le due righe sopra.";
+    return;
+  }
+  if (msg) msg.textContent = "invio comando...";
+  try {
+    const data = await postJson("/api/autonomous-action", {action: name});
+    if (msg) msg.textContent = (data.ok ? "fatto: " : "rifiutato: ") + (data.reason || "");
+  } catch (err) {
+    if (msg) msg.textContent = "comando non eseguito: " + err.message;
+  }
+  autLoad();
+}
+async function autLoad() {
+  const sub = function (id, text) { const e = document.getElementById(id); if (e) e.textContent = text; };
+  try {
+    const d = (await v63Get("/api/autonomous")).body;
+    const stateEl = document.getElementById("aut-state");
+    if (stateEl) stateEl.textContent = d.state || "non misurato";
+    sub("aut-sub", (d.mode_blocked ? (d.mode_blocked + " ") : "") +
+      (d.halt_reason ? ("motivo: " + d.halt_reason + " ") : "") +
+      ("giri: " + (d.cycles == null ? "n/a" : d.cycles) + " · ultimo " + (d.last_cycle_at || "mai")));
+    const L = d.limits || {};
+    sub("aut-limits", "Rischio per operazione " + (L.max_risk_per_trade == null ? "n/a" : (Number(L.max_risk_per_trade) * 100).toFixed(2) + "%") +
+      " · massimo " + (L.max_positions == null ? "n/a" : L.max_positions) + " posizioni" +
+      " · perdita massima giornaliera " + (L.max_daily_loss_pct == null ? "n/a" : (Number(L.max_daily_loss_pct) * 100).toFixed(2) + "%") +
+      " · fee " + (L.fee_rate == null ? "n/a" : (Number(L.fee_rate) * 100).toFixed(2) + "%") +
+      " · slippage " + (L.slippage_level || "n/a") +
+      " · perdita di oggi " + (d.day_loss_pct == null ? "non misurata" : Number(d.day_loss_pct).toFixed(2) + "%") +
+      " · strategia: " + ((d.strategy || {}).label || "n/a"));
+    const A = d.account || {};
+    const pos = A.positions || [];
+    const posEl = document.getElementById("aut-pos");
+    if (posEl) posEl.textContent = pos.length ? (pos.length + " aperte") : "Nessuna";
+    sub("aut-pos-sub", pos.length ? pos.map(function (p) {
+      return (p.pair || "?") + " a " + Number(p.entry_price).toFixed(4) + " · stop " + (p.stop_price == null ? "n/a" : Number(p.stop_price).toFixed(4)) +
+        " · target " + (p.take_price == null ? "n/a" : Number(p.take_price).toFixed(4));
+    }).join(" — ") : ("patrimonio virtuale " + (A.equity == null ? "n/a" : Number(A.equity).toFixed(2)) + " USD · liquidita' " + (A.cash == null ? "n/a" : Number(A.cash).toFixed(2)) + " USD"));
+    const tradesEl = document.getElementById("aut-trades");
+    if (tradesEl) tradesEl.textContent = (A.trades_count || 0) + " chiuse";
+    sub("aut-trades-sub", "vinte " + (A.wins || 0) + " su " + (A.trades_count || 0) + " (win rate " + (A.win_rate == null ? "n/a" : A.win_rate) + "%) · risultato realizzato " +
+      (A.realized_pnl_usd == null ? "n/a" : (Number(A.realized_pnl_usd) >= 0 ? "+" : "") + Number(A.realized_pnl_usd).toFixed(2)) + " USD virtuali");
+    const host = document.getElementById("aut-decisions");
+    if (host) {
+      const dec = (d.decisions || []).slice().reverse().slice(0, 15);
+      if (!dec.length) { host.textContent = "Nessuna scelta registrata: l'agente e' spento."; }
+      else {
+        host.innerHTML = "<table class='v63-dec'><thead><tr><th>quando</th><th>azione</th><th>mercato</th><th>perche' (con i numeri)</th></tr></thead><tbody>" +
+          dec.map(function (r) {
+            return "<tr><td>" + esc(String(r.ts || "").slice(0, 19)) + "</td><td>" + esc(r.action || "") + "</td><td>" +
+              esc(r.pair || "-") + "</td><td>" + esc(r.reason || "") + "</td></tr>";
+          }).join("") + "</tbody></table>";
+      }
+    }
+  } catch (err) {
+    sub("aut-sub", "non misurato: " + err);
+  }
+}
 let V63_SCAN = [];
 async function v63LoadSegnali() {
   const host = document.getElementById("seg-list");
@@ -416,6 +516,7 @@ function v63Init() {
 })();
 
 v63LoadOggi();
+  autLoad();
   function v63WhenOpen(id, fn) {
     var d = document.getElementById(id);
     if (!d) return;
@@ -427,6 +528,7 @@ v63LoadOggi();
   setInterval(function () {
     if (document.hidden) return;
     v63LoadOggi();
+    autLoad();
     var ops = document.getElementById("operazioni-paper");
     if (ops && ops.open) v63LoadOps();
   }, 5000);

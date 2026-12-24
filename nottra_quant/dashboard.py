@@ -4442,6 +4442,9 @@ class DashboardHandler(BaseHTTPRequestHandler):
                 self._json(200, strategies_with_state())
             elif path == "/api/paper-ops":
                 self._json(200, paper_ops())
+            elif path == "/api/autonomous":
+                from .autonomous import status as _auto_status
+                self._json(200, _auto_status())
             elif path == "/api/positions":
                 self._json(200, cached_positions())
             elif path == "/api/risk-bars":
@@ -4733,6 +4736,13 @@ class DashboardHandler(BaseHTTPRequestHandler):
             )
             self._json(200, result)
             return
+        if path == "/api/autonomous-action":
+            from .autonomous import act as _auto_act
+            action = str(payload.get("action", ""))
+            result = _auto_act(action)
+            tokenstore.audit("autonomous_action", f"action={action} ok={result.get('ok')}")
+            self._json(200 if result.get("ok") else 400, result)
+            return
         if path == "/api/limits":
             result = update_limits(
                 daily_pct=_to_float(payload.get("max_daily_loss_pct")),
@@ -4760,6 +4770,7 @@ def make_server(
     live_ws_url: str = COINBASE_WS_URL,
     start_live_feed: bool = True,
     command_runner: CommandRunner | None = None,
+    start_autonomous: bool | None = None,
 ) -> ThreadingHTTPServer:
     if host not in ("127.0.0.1", "localhost"):
         raise ValueError("the dashboard binds 127.0.0.1 only")
@@ -4784,6 +4795,15 @@ def make_server(
         server.live_feed.start()  # type: ignore[attr-defined]
     else:
         server.live_feed = None  # type: ignore[attr-defined]
+    # Block 67: autonomous paper agent loop (does nothing while disabled or not paper).
+    if start_autonomous is None:
+        start_autonomous = bool(start_live_feed)
+    if start_autonomous:
+        from .autonomous import start_background_loop
+
+        server.autonomous_stop = start_background_loop()  # type: ignore[attr-defined]
+    else:
+        server.autonomous_stop = None  # type: ignore[attr-defined]
     return server
 
 

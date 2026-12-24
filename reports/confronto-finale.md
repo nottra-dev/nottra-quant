@@ -302,3 +302,99 @@ fatal: Authentication failed for 'https://github.com/nottra-dev/nottra-quant.git
 
 Serve un token GitHub nuovo da Ahsen. Il commit locale resta salvato e si potrà
 inviare appena il token funziona.
+
+## 7. Blocco 67 — agente autonomo in paper e nuova strategia
+
+Data: 2026-12-24. Solo paper trading, **nessuna promessa di rendimento**.
+Script: `scripts/strategia_block67.py` → `reports/block67-strategia.json`.
+Guida della modalità autonoma: `docs/agente-autonomo.md`.
+
+### 7.1 Metodo dello studio
+
+- Dati: 29 mercati giornalieri reali in cache (`user_data/scanner51/*.csv`,
+  Coinbase/Yahoo), incluso BTC giornaliero dal 2018-01-01 al 2026-12-23.
+- Divisione dichiarata prima di guardare i risultati: **dentro campione** le
+  candele con data < 2023-01-01, **fuori campione** le candele con data >=
+  2023-01-01 (periodo non usato per scegliere i parametri).
+- Griglia sistematica di 240 configurazioni: 4 filtri di trend (nessuno,
+  sopra media 200, media 50 > media 200, impilato) × 4 entrate (nessuna, RSI
+  <= 45, rottura del massimo 20 sedute, momentum 20) × 3 filtri di volatilità
+  (nessuno, ATR <= 6%, ATR >= 2%) × 5 uscite (segnale di trend, sotto media
+  50, stop 8%/target 20%, stop mobile 3 ATR, orizzonte 20 sedute).
+- Costi su ogni lato: fee 0,1% + slippage 0,05% (livello medio). Segnale alla
+  chiusura, ingresso all'apertura della seduta dopo, stop controllato prima
+  del target (prudente), nessun look-ahead.
+- Regola di selezione dichiarata: candidata se dentro campione ha almeno 20
+  operazioni, BTC giornaliero positivo, almeno il 60% dei mercati positivi e
+  profit factor mediano > 1,0.
+- Limite noto: il filtro "orari" non è stato testato in questo studio; i dati
+  sono giornalieri. Il filtro di volatilità e i filtri di trend sono nella
+  griglia.
+
+**Risultato: 113 configurazioni candidate su 240** (di cui 1 è compra-e-tieni,
+usata come riferimento). **Tutte le 113 hanno mediana fuori campione positiva**;
+in 46 su 113 il fuori campione è peggiore del dentro campione. Le 127 scartate
+lo sono perché: BTC dentro campione non positivo (33 + 27 combinazioni), meno
+del 60% dei mercati positivi (51 + 14), profit factor mediano <= 1 (2).
+
+### 7.2 Configurazioni che restano positive (numeri veri)
+
+Costi inclusi (fee 0,1% + slippage 0,05% per lato). "Mediana" = mediana del
+profitto netto % tra i mercati; "pooled" = su tutte le operazioni insieme.
+
+| Configurazione | Periodo | Mercati positivi | Operazioni | Win rate (pooled) | Profitto netto mediano | Profitto medio per operazione | Drawdown max mediano (peggiore) | Profit factor (pooled) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Scelta per l'agente**: rottura max 20 sedute + stop 8% / target 20%, nessun filtro | dentro (< 2023) | 25 / 28 | 546 | 42,86% | +50,02% | +3,649% | 38,30% (54,77%) | 1,780 |
+| Stessa configurazione | fuori (>= 2023) | 26 / 29 | 387 | 47,80% | +69,10% | +5,578% | 23,38% (56,05%) | 2,308 |
+| Rottura max 20 + stop 8%/target 20%, volatilità calma (ATR <= 6%) | dentro | 24 / 28 | 498 | 42,97% | +45,50% | +3,664% | 36,87% (52,38%) | 1,786 |
+| Stessa configurazione | fuori | 26 / 29 | 357 | 47,62% | +56,56% | +5,553% | 23,38% (53,75%) | 2,308 |
+| Trend sopra media 200 + rottura max 20 + volatilità calma + stop 8%/target 20% | dentro | 20 / 28 | 374 | 44,92% | +47,13% | +4,215% | 30,64% (48,25%) | 1,938 |
+| Stessa configurazione | fuori | 24 / 29 | 316 | 47,15% | +57,23% | +4,870% | 23,67% (44,41%) | 2,128 |
+| Momentum 20 + uscita a 20 sedute | dentro | 21 / 28 | 1863 | 58,94% | +47,07% | +1,597% | 36,60% (88,98%) | 1,668 |
+| Stessa configurazione | fuori | 26 / 29 | 1186 | 59,02% | +59,50% | +2,134% | 23,88% (63,15%) | 1,915 |
+| Riferimento: compra e tieni | dentro | 25 / 28 | 28 | 89,29% | +80,11% | +171,904% | 40,52% | 49,414 |
+| Riferimento: compra e tieni | fuori | 27 / 29 | 29 | 93,10% | +97,53% | +152,717% | 33,43% | 54,540 |
+
+BTC giornaliero, configurazione scelta per l'agente:
+
+| Periodo | Operazioni | Win rate | Profitto netto | Profitto medio per operazione | Drawdown max | Profit factor |
+| --- | --- | --- | --- | --- | --- | --- |
+| Dentro campione 2018-2022 | 43 | 37,21% | +71,00% | +2,321% | 51,00% | 1,455 |
+| Fuori campione 2023-2026 | 26 | 50,00% | +239,13% | +5,947% | 41,52% | 2,478 |
+| Differenza fuori - dentro | -17 | +12,79 pp | +168,13 pp | +3,626 pp | -9,48 pp | +1,023 |
+
+### 7.3 Configurazioni scartate e perché (esempi)
+
+| Configurazione | Dentro (mediana) | Fuori (mediana) | Perché è scartata o meno attraente |
+| --- | --- | --- | --- |
+| Rottura max 20 + stop 8%/target 20% con volatilità alta (ATR >= 2%) | +40,14% | +19,88% | Positiva, ma il fuori campione perde 20,26 pp di mediana: fragile |
+| Trend sopra media 200 + momentum 20 + stop 8%/target 20% | +45,20% | +43,82% | Positiva, ma su BTC fuori campione solo +29,75% (31 operazioni, win rate 35,48%) e drawdown peggiore 72,68% |
+| Media 50 > media 200, senza uscita fino al cambio di trend | +42,84% | +37,78% | Su BTC fuori campione +6,89% con 5 operazioni: campione troppo piccolo |
+| Tutte le altre candidate | positive | positive | Restano positive ma hanno mediana dentro campione più bassa o meno operazioni |
+| 127 configurazioni non candidate | — | — | Scartate per regola dichiarata: BTC dentro campione non positivo (62 configurazioni in totale tra soli e combinati), meno del 60% dei mercati positivi (94 in totale tra soli e combinati), profit factor mediano <= 1 (16 in totale tra soli e combinati) |
+
+**Lettura onesta:** la strategia scelta è positiva dopo i costi dentro e fuori
+campione, e il fuori campione è migliore del dentro (+19,08 pp di mediana;
++168,13 pp su BTC). Attenzione: il periodo fuori campione 2023-2026 è in gran
+parte rialzista, e compra-e-tieni ha rendimenti mediani più alti sia dentro
+(+80,11% contro +50,02%) sia fuori (+97,53% contro +69,10%). La strategia ha
+ancora perdite frequenti (win rate 37-54%) e drawdown del 41-51% su BTC:
+**non è un "minor numero di perdite possibile"**. Il traguardo da 100 € a 300
+e poi 600 non è supportato da nessun numero misurato; chi lo promette non ha
+questi conti.
+
+### 7.4 Agente autonomo in paper
+
+- Modalità paper autonoma: apre e chiude operazioni virtuali senza approvazione,
+  spiega ogni scelta con motivo e numeri in dashboard (`1. Oggi → Agente
+  autonomo (solo paper)`) e in `paper/autonomous_decisions.jsonl`.
+- Limiti configurabili (`configs/autonomous.json`): rischio massimo 0,5% per
+  operazione, massimo 3 posizioni, perdita massima giornaliera 2% che chiude
+  tutto e ferma l'agente, fee 0,1%, slippage medio. Valori fuori range vengono
+  riportati dentro il range sicuro.
+- Stop e riavvio dalla dashboard; l'agente fermo non riparte da solo.
+- Solo paper: in modo live l'agente rifiuta ogni azione (nessun ordine vero,
+  nessuna chiave). La modalità con approvazione resta quella di prima.
+- Test: `tests/test_block67_autonomous.py` (12 test) copre rifiuto in live,
+  limiti di rischio e posizioni, stop per perdita giornaliera, stop/riavvio,
+  registro delle scelte e API della dashboard.
