@@ -56,3 +56,7 @@ user_data/scanner51/
 user_data/blender/
 site/assets/3d/frames_pc/
 site/assets/3d/frames_mobile/
+
+# Block 68: local online AI key (never commit) and trained local model
+configs/ai.local.json
+paper/ai_model.joblib

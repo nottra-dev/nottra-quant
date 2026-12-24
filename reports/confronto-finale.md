@@ -398,3 +398,88 @@ questi conti.
 - Test: `tests/test_block67_autonomous.py` (12 test) copre rifiuto in live,
   limiti di rischio e posizioni, stop per perdita giornaliera, stop/riavvio,
   registro delle scelte e API della dashboard.
+
+## 8. Blocco 68: modello AI offline, AI online per le spiegazioni, fix test
+
+Tutto in paper. Dati reali in cache (29 mercati giornalieri, 78.148 righe),
+stessi costi del Blocco 67 (fee 0,1% + slippage 0,05% per lato), stesso split
+(dentro < 2023-01-01, fuori >= 2023-01-01). Modello: gradient boosting di
+scikit-learn addestrato in locale (`HistGradientBoostingRegressor`, gratis),
+target rendimento delle prossime 5 sedute, 10 feature (trend vs media 200,
+momentum 1/3/12 mesi, volatilità 20 giorni, volume relativo, distanza da
+massimo/minimo 52 settimane, RSI 14, ATR in %). Walk-forward: si riaddestra
+ogni 126 sedute solo su righe il cui rendimento futuro era gia' chiuso prima
+della data di previsione (`target_end_date < data`). Soglie provate 0,0 e
+0,005, scelta solo dentro campione.
+
+Definizione di "batte" dichiarata prima di guardare i numeri: il modello batte
+le regole se, dentro campione, la mediana su 100 EUR tra i mercati E il BTC
+sono almeno pari alla configurazione a regole (rottura max 20 sedute, stop 8%,
+target 20%). Esito: **non batte**, quindi il modello resta spento di default
+(`configs/autonomous.json`, `ai_model.enabled: false`). L'integrazione del
+consenso e' comunque pronta e la dashboard scrive chi ha pesato.
+
+### 8.1 Numeri su 100 EUR (paper, dentro e fuori campione)
+
+"Mediana" = mediana del capitale finale partendo da 100 EUR tra i mercati
+del periodo; "BTC" = capitale finale su 100 EUR sul solo BTC; DD = drawdown
+massimo; PF = profit factor pooled (tutte le operazioni insieme); win rate =
+percentuale di operazioni vincenti pooled.
+
+| Configurazione | Periodo | Mercati positivi | Operazioni | Win rate | Mediana 100 EUR | BTC 100 EUR | DD max mediano (peggiore) | Profit factor |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Solo regole (configurazione Blocco 67) | dentro | 25 / 28 | 546 | 42,86% | 150,01 EUR | 171,00 EUR | 38,30% (54,77%) | 1,780 |
+| Solo regole | fuori | 26 / 29 | 387 | 47,80% | 169,10 EUR | 339,13 EUR | 23,38% (56,05%) | 2,308 |
+| Solo modello (soglia 0,0) | dentro | 21 / 28 | 974 | 36,45% | 137,43 EUR | 111,55 EUR | 45,83% (152,19%) | 1,283 |
+| Solo modello (soglia 0,0) | fuori | 23 / 29 | 857 | 40,02% | 175,51 EUR | 175,51 EUR | 34,47% (88,66%) | 1,544 |
+| Consenso regole + modello (soglia 0,0) | dentro | 20 / 28 | 395 | 39,24% | 115,19 EUR | 215,97 EUR | 36,70% (54,88%) | 1,557 |
+| Consenso regole + modello (soglia 0,0) | fuori | 28 / 29 | 372 | 47,31% | 154,97 EUR | 339,13 EUR | 22,81% (56,05%) | 2,147 |
+| Solo modello (soglia 0,005) | dentro | 19 / 28 | 689 | 35,56% | 121,98 EUR | 19,18 EUR | 37,86% (191,12%) | 1,210 |
+| Solo modello (soglia 0,005) | fuori | 24 / 29 | 662 | 40,33% | 127,75 EUR | 306,92 EUR | 28,38% (88,56%) | 1,545 |
+| Consenso (soglia 0,005) | dentro | 19 / 28 | 211 | 38,86% | 114,04 EUR | 135,02 EUR | 23,98% (50,52%) | 1,568 |
+| Consenso (soglia 0,005) | fuori | 14 / 29 | 231 | 41,56% | 100,00 EUR | 236,69 EUR | 18,80% (50,67%) | 1,747 |
+| Riferimento: compra e tieni | dentro | 25 / 28 | 28 | 89,29% | 180,11 EUR | — | 40,52% | 49,414 |
+| Riferimento: compra e tieni | fuori | 27 / 29 | 29 | 93,10% | 197,53 EUR | — | 33,43% | 54,540 |
+
+### 8.2 Lettura onesta
+
+- Dentro campione il modello e il consenso stanno **sotto** le regole su 100
+  EUR mediani (137,43 e 115,19 contro 150,01). Il solo modello fa meglio su BTC
+  fuori campione? No: 175,51 EUR contro 339,13 EUR delle regole.
+- Fuori campione il solo modello (soglia 0,0) ha mediana 175,51 EUR, poco sopra
+  le regole (169,10 EUR), ma su BTC sta molto sotto (175,51 contro 339,13) e ha
+  il doppio delle operazioni con drawdown peggiore 88,66%. Con una soglia piu'
+  alta (0,005) peggiora. Non basta per accenderlo.
+- Il consenso (soglia 0,0) fuori campione fa 154,97 EUR mediani e 339,13 EUR su
+  BTC, con 28 mercati positivi su 29 e drawdown mediano 22,81%: e' il piu'
+  prudente, ma dentro campione resta sotto le regole (115,19 EUR) e non supera
+  la regola dichiarata, quindi resta spento di default.
+- Tutte le configurazioni restano **sotto compra-e-tieni** (180,11 EUR dentro,
+  197,53 EUR fuori in mediana). Restano perdite frequenti: win rate 36-48% per
+  modello e consenso, 43-48% per le regole, drawdown peggiori tra 51% e 191%.
+  Nessuna promessa di rendimento: numeri storici simulati, solo paper.
+
+### 8.3 AI online gratuita (Gemini) per le spiegazioni
+
+- `nottra_quant/ai_online.py`: legge i titoli RSS gia' presi dal progetto e
+  chiede a Gemini (piano gratuito, nessuna carta di credito) una spiegazione in
+  italiano della proposta, con fonte e data; il prompt vieta previsioni e
+  promesse di rendimento.
+- Chiave solo in `configs/ai.local.json` (git-ignored, copia di
+  `configs/ai.example.json`) o in `GEMINI_API_KEY`; mai nel repository, nei log,
+  nei report o nelle risposte. Viaggia nell'header `x-goog-api-key`.
+- Senza chiave, senza rete o con risposta vuota: tutto funziona con le regole e
+  il testo diventa `Spiegazione non disponibile: <motivo>`. Nessun errore,
+  nessun dato inventato. `build_explanation` in `agent.py` include `ai_online`.
+- Test: `tests/test_block68_ai.py` (12 test) copre chiave assente, chiave mai
+  nella risposta, errore di rete dichiarato, nessun dato futuro nelle feature e
+  nel walk-forward, consenso spento/attivo/modello mancante e stato in dashboard.
+
+### 8.4 Test preesistenti sistemati
+
+I 7 test preesistenti falliti (`test_block48`, `test_block50`, `test_block51`,
+`test_block54`, `test_block55`) sono stati aggiornati al comportamento vero
+(titoli puliti della dashboard v63, testo JS reale, badge renderizzati da
+sorgente sintetica, link root-absolute risolti contro `site/`, meta description
+esclusa dal controllo sul corpo, raw string per il warning di sintassi) senza
+indebolire i controlli. La suite completa passa con 0 falliti e ruff e' pulito.

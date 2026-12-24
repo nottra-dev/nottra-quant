@@ -16,5 +16,11 @@
     "stop_pct": 0.08,
     "take_profit_pct": 0.20,
     "max_stale_days": 7
+  },
+  "ai_model": {
+    "enabled": false,
+    "threshold": 0.0,
+    "path": "paper/ai_model.joblib",
+    "reason": "Blocco 68, solo paper, 100 euro con fee 0,1% + slippage 0,05% per lato. Dentro campione (< 2023-01-01): regole 150,01 EUR mediani e BTC 171,00 EUR (546 operazioni); solo modello 137,43 EUR e BTC 111,55 EUR (974); consenso 115,19 EUR e BTC 215,97 EUR (395). Fuori campione (>= 2023-01-01): regole 169,10 EUR e BTC 339,13 EUR (387); solo modello 175,51 EUR e BTC 175,51 EUR (857); consenso 154,97 EUR e BTC 339,13 EUR (372). Il modello NON batte le regole dentro campione (criterio: mediana mercati e BTC), quindi resta spento di default. Compra-e-tieni nello stesso periodo: +80,11% dentro e +97,53% fuori (100 -> 180,11 EUR e 197,53 EUR). Per attivarlo: enabled true (apre solo se regole e modello sono d'accordo)."
   }
 }

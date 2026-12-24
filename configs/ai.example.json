@@ -1,0 +1,6 @@
+{
+  "$comment": "Blocco 68: copia questo file in configs/ai.local.json (file locale git-ignored, mai nel repository) e metti la tua chiave del piano gratuito Gemini (nessuna carta di credito). Se manca, tutto funziona con le regole e la spiegazione dice 'Spiegazione non disponibile'. Non committare mai la chiave.",
+  "provider": "gemini",
+  "model": "gemini-2.0-flash",
+  "api_key": ""
+}

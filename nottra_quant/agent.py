@@ -1492,12 +1492,19 @@ def build_explanation(
          "link": str(item.get("link") or ""), "date": str(item.get("date") or "")}
         for item in news_items
     ]
+    from .ai_online import explain_proposal
+
+    online = explain_proposal(
+        {"asset": asset, "proposal": proposal_text, "numbers": scanner_lines},
+        news_items,
+    )
     return {
         "scanner": scanner_lines,
         "news": news_lines,
         "proposal": proposal_text,
         "news_sources": news_sources,
         "news_count": len(news_sources),
+        "ai_online": online,
     }
 
 

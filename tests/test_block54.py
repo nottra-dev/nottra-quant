@@ -364,7 +364,12 @@ def test_english_pages_exist_have_switch_and_same_numbers(monkeypatch, tmp_path)
         for href in re.findall(r'href="([^"#]+)"', en_html):
             if href.startswith(("http://", "https://", "mailto:")):
                 continue
-            target = (tmp_path / "en" / href).resolve()
+            if href.startswith("/"):
+                # Block 65: favicon and icons are root-absolute links, served from the real site root.
+                assert (ROOT / "site" / href.lstrip("/")).resolve().exists(), f"{en_name}: broken link {href}"
+                continue
+            else:
+                target = (tmp_path / "en" / href).resolve()
             assert target.exists(), f"{en_name}: broken link {href}"
 
 
@@ -419,7 +424,8 @@ def test_english_index_without_report_shows_data_not_updated(monkeypatch):
     monkeypatch.setattr(site_generator, "_block51_report", lambda: None)
     page = site_en.render_en_index()
     assert "DATA NOT UPDATED" in page
-    assert "29 markets" not in page
+    body_text = _visible_text(page.split("</head>", 1)[1])
+    assert "29 markets" not in body_text
     assert "non misurato" not in page
 
 

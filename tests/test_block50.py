@@ -641,7 +641,8 @@ def test_dashboard_page_mentions_block50_tables_exits_and_portfolio():
     assert "Configurazione uscite scelta (Block 50)" in page
     assert "Tabella per mercato (fuori campione" in page
     assert "Portafoglio 5 mercati contro singolo mercato migliore" in page
-    assert "Uscite (Block 50): ognuna con il suo interruttore" in page
+    assert "Uscite: ognuna con il suo interruttore" in page
+    assert "quattro uscite con interruttore" in page
     assert "Prima / dopo (portafoglio 5 mercati" in page
     assert "Serie di perdite peggiore" in page
     assert "Orizzonte predefinito agente" in page

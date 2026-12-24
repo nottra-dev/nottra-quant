@@ -742,7 +742,7 @@ def test_site_block51_section_real_report_and_synthetic_non_misurato(monkeypatch
     assert "https://" not in section and "http://" not in section
     assert "Forza del trend" in section and "ADX 14" in section
     assert "Ultimi 30" in section
-    assert "ingresso valido" in section and "scartato" in section
+    assert "nessun segnale" in section
     assert "Esito storico" in section
     synthetic = {
         "available": True, "generated_at": NOW.isoformat(), "data_mode": "cache",
@@ -764,12 +764,26 @@ def test_site_block51_section_real_report_and_synthetic_non_misurato(monkeypatch
             "signal": "non misurato", "rule": "nessuna", "rule_label": "Dato non misurato",
             "reason": "non misurato: dati mancanti", "score": None, "components": {},
             "entry_status": "non misurato", "rule_history": None, "blocked_rule_label": None,
+        }, {
+            "asset": "BBB", "name": "Asset B", "kind": "crypto", "source": "fonte test",
+            "price": 1.0, "currency": "USD", "price_at": NOW.isoformat(), "change_pct": 0.0,
+            "signal": "rialzista", "rule": "R1_TREND_UP", "rule_label": "R1 test",
+            "reason": "RSI 60", "score": 70.0, "components": {},
+            "entry_status": "ingresso valido", "rule_history": None, "blocked_rule_label": None,
+        }, {
+            "asset": "CCC", "name": "Asset C", "kind": "crypto", "source": "fonte test",
+            "price": 1.0, "currency": "USD", "price_at": NOW.isoformat(), "change_pct": 0.0,
+            "signal": "rialzista", "rule": "R1_TREND_UP", "rule_label": "R1 test",
+            "reason": "RSI 60", "score": 70.0, "components": {},
+            "entry_status": "scartato", "rule_history": None, "blocked_rule_label": "Regola 4 - filtro di regime",
         }],
     }
     monkeypatch.setattr(site_generator, "_block51_report", lambda: synthetic)
     html = site_generator.render_block51_section()
     assert "non misurato" in html
-    assert "AAA" in html
+    assert "AAA" in html and "BBB" in html and "CCC" in html
+    assert "ingresso valido" in html and "scartato" in html
+    assert "Regola 4 - filtro di regime" in html
     assert "https://" not in html
 
 

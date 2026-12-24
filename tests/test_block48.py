@@ -656,7 +656,8 @@ def test_dashboard_antiloss_api_switch_requires_token(tmp_path, monkeypatch):
 def test_dashboard_page_contains_antiloss_controls():
     page = dashboard.PAGE
     assert 'id="antiloss"' in page
-    assert "Motore anti-perdita (Block 48)" in page
+    assert "Motore anti-perdita" in page
+    assert '<div class="v63-bn">blocco 48-50</div>' in page
     assert "/api/antiloss" in page
     assert "/api/antiloss-switch" in page
     assert "data-antiloss" in page

@@ -350,7 +350,9 @@ async function autLoad() {
       " · fee " + (L.fee_rate == null ? "n/a" : (Number(L.fee_rate) * 100).toFixed(2) + "%") +
       " · slippage " + (L.slippage_level || "n/a") +
       " · perdita di oggi " + (d.day_loss_pct == null ? "non misurata" : Number(d.day_loss_pct).toFixed(2) + "%") +
-      " · strategia: " + ((d.strategy || {}).label || "n/a"));
+      " · strategia: " + ((d.strategy || {}).label || "n/a") +
+      " · modello AI: " + ((d.ai_model || {}).enabled ? ("attivo (soglia " + (d.ai_model.threshold == null ? "n/a" : Number(d.ai_model.threshold).toFixed(3)) + ", " + ((d.ai_model.available ? "file pronto" : "file mancante")) + ")") : "spento di default") +
+      ((d.ai_model && d.ai_model.reason) ? (" — " + d.ai_model.reason) : ""));
     const A = d.account || {};
     const pos = A.positions || [];
     const posEl = document.getElementById("aut-pos");

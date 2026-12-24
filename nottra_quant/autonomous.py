@@ -70,6 +70,10 @@ class AutonomousConfig:
     max_stale_days: int = 7
     strategy_name: str = "donchian20_tp_sl"
     strategy_label: str = "Rottura del massimo delle ultime 20 sedute, stop 8%, target 20%"
+    ai_enabled: bool = False
+    ai_threshold: float = 0.0
+    ai_model_path: str = "paper/ai_model.joblib"
+    ai_reason: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -87,6 +91,7 @@ def load_config(path: str | Path | None = None) -> AutonomousConfig:
         except (OSError, ValueError):
             raw = {}
     strat = raw.get("strategy") if isinstance(raw.get("strategy"), dict) else {}
+    ai = raw.get("ai_model") if isinstance(raw.get("ai_model"), dict) else {}
     defaults = AutonomousConfig()
 
     def num(key: str, default: float, lo: float, hi: float) -> float:
@@ -112,6 +117,11 @@ def load_config(path: str | Path | None = None) -> AutonomousConfig:
     if slip not in ("low", "medium", "high"):
         slip = "medium"
     paper_only = bool(raw.get("paper_only", True))
+    ai_thr = float(ai.get("threshold", defaults.ai_threshold)) if ai else defaults.ai_threshold
+    if ai_thr != ai_thr:
+        ai_thr = defaults.ai_threshold
+    ai_thr = min(1.0, max(-1.0, ai_thr))
+    ai_path = str(ai.get("path") or defaults.ai_model_path)
     return AutonomousConfig(
         paper_only=paper_only,
         starting_capital=float(raw.get("starting_capital", defaults.starting_capital) or defaults.starting_capital),
@@ -128,6 +138,10 @@ def load_config(path: str | Path | None = None) -> AutonomousConfig:
         max_stale_days=stale,
         strategy_name=str(strat.get("name") or defaults.strategy_name),
         strategy_label=str(strat.get("label") or defaults.strategy_label),
+        ai_enabled=bool(ai.get("enabled", defaults.ai_enabled)),
+        ai_threshold=ai_thr,
+        ai_model_path=ai_path,
+        ai_reason=str(ai.get("reason") or defaults.ai_reason),
     )
 
 
@@ -199,6 +213,42 @@ def _append_decision(
         with decisions_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
     return record
+
+
+def consensus_decision(
+    rule_buy: bool,
+    model_score: float | None,
+    threshold: float,
+    *,
+    enabled: bool,
+) -> tuple[str, str, str]:
+    """Blocco 68: decide se aprire con la regola e il modello AI (consenso).
+
+    Ritorna (azione, motivo, chi_ha_pesato). ``chi_ha_pesato`` vale
+    "regole", "modello AI", "regole e modello" o "nessuno".
+    """
+    if not enabled:
+        if rule_buy:
+            return "buy", "modello AI spento (nessun consenso richiesto): decide la regola", "regole"
+        return "hold", "modello AI spento (nessun consenso richiesto): decide la regola", "regole"
+    if model_score is None:
+        return ("hold", "modello AI non disponibile: nessuna apertura", "nessuno")
+    model_ok = model_score > threshold
+    if rule_buy and model_ok:
+        return ("buy",
+                f"regole e modello AI d'accordo (punteggio {model_score:.4f} > soglia {threshold:.4f})",
+                "regole e modello")
+    if rule_buy and not model_ok:
+        return ("hold",
+                f"regola favorevole ma modello AI contrario (punteggio {model_score:.4f} <= soglia {threshold:.4f})",
+                "modello AI")
+    if not rule_buy and model_ok:
+        return ("hold",
+                f"modello AI favorevole (punteggio {model_score:.4f} > soglia {threshold:.4f}) ma la regola non da' segnale",
+                "regole")
+    return ("hold",
+            f"nessun consenso: regola senza rottura, modello AI {model_score:.4f} <= soglia {threshold:.4f}",
+            "regole e modello")
 
 
 def live_block_reason(mode_config_path: str | Path | None = None, *, paper_only: bool = True) -> str | None:
@@ -543,6 +593,7 @@ class AutonomousAgent:
                 "stop_pct": self.cfg.stop_pct,
                 "take_profit_pct": self.cfg.take_profit_pct,
             },
+            "ai_model": _ai_status(self.cfg),
             "account": {
                 "starting_capital": self.cfg.starting_capital,
                 "cash": round(acct.state.cash, 2),
@@ -563,6 +614,25 @@ def stamp_now() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def _ai_status(cfg: AutonomousConfig) -> dict[str, Any]:
+    target = Path(cfg.ai_model_path)
+    if not target.is_absolute():
+        target = ROOT / target
+    available = target.exists()
+    return {
+        "enabled": bool(cfg.ai_enabled),
+        "available": bool(available),
+        "threshold": float(cfg.ai_threshold),
+        "path": cfg.ai_model_path,
+        "reason": cfg.ai_reason,
+        "note": (
+            "modello AI attivo: apre solo con il consenso di regole e modello"
+            if cfg.ai_enabled else
+            "modello AI spento di default: non batte le regole dentro campione (Blocco 68)"
+        ),
+    }
+
+
 def daily_signals(
     cache_dir: str | Path | None = None,
     cfg: AutonomousConfig | None = None,
@@ -581,6 +651,14 @@ def daily_signals(
     if not base.exists():
         return signals, prices
     today = datetime.now(UTC).date()
+    ai_payload: dict[str, Any] | None = None
+    if config.ai_enabled:
+        from . import ai_model as ai_model_mod
+
+        model_target = Path(config.ai_model_path)
+        if not model_target.is_absolute():
+            model_target = ROOT / model_target
+        ai_payload = ai_model_mod.load_model(model_target)
     for path in sorted(base.glob("*.csv")):
         symbol = path.stem
         try:
@@ -614,17 +692,32 @@ def daily_signals(
             }
             continue
         broke = last_close >= prior_high
-        signals[symbol] = {
-            "action": "buy" if broke else "hold",
-            "reason": (
-                f"ultima chiusura {last_close:.4f} "
-                f"{'>=' if broke else '<'} massimo delle {lookback} sedute precedenti {prior_high:.4f}"
+        rule_reason = (
+            f"ultima chiusura {last_close:.4f} "
+            f"{'>=' if broke else '<'} massimo delle {lookback} sedute precedenti {prior_high:.4f}"
+        )
+        model_score: float | None = None
+        if ai_payload is not None:
+            from . import ai_model as ai_model_mod
+
+            model_score = ai_model_mod.score_latest(df, ai_payload["model"])
+        action, cons_reason, weighed = consensus_decision(
+            broke, model_score, float(config.ai_threshold), enabled=bool(config.ai_enabled),
+        )
+        numbers: dict[str, Any] = {
+            "prezzo": round(last_close, 4),
+            "massimo_precedente": round(prior_high, 4),
+            "data": last_date,
+            "pesato": weighed,
+            "modello_ai": (
+                "spento" if not config.ai_enabled
+                else ("non disponibile" if model_score is None else round(float(model_score), 6))
             ),
-            "numbers": {
-                "prezzo": round(last_close, 4),
-                "massimo_precedente": round(prior_high, 4),
-                "data": last_date,
-            },
+        }
+        signals[symbol] = {
+            "action": action,
+            "reason": f"{rule_reason}; {cons_reason}",
+            "numbers": numbers,
         }
     return signals, prices
 

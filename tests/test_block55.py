@@ -55,7 +55,11 @@ def test_remaining_english_pages_same_numbers_and_links(monkeypatch, tmp_path):
         for href in re.findall(r'href="([^"#]+)"', en_html):
             if href.startswith(("http://", "https://", "mailto:")):
                 continue
-            assert (tmp_path / "en" / href).resolve().exists(), f"{name}: broken link {href}"
+            if href.startswith("/"):
+                # Block 65: favicon and icons are root-absolute links, served from the real site root.
+                assert (ROOT / "site" / href.lstrip("/")).resolve().exists(), f"{name}: broken link {href}"
+            else:
+                assert (tmp_path / "en" / href).resolve().exists(), f"{name}: broken link {href}"
 
 
 def test_english_chart_page_has_real_data_path_and_english_ui(monkeypatch, tmp_path):
@@ -94,7 +98,7 @@ def test_english_chart_translates_dynamic_payload_text():
         " · mercato ",
         " = scarto ",
         "− mercato ",
-        " punti \(",
+        r" punti \(",
         " reali da ",
         "nessuna candela reale",
         "non disponibile",
