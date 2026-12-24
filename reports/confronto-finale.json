@@ -2906,5 +2906,94 @@
       "max_drawdown_pct": 82.23,
       "avg_pnl_usd": -61.21
     }
-  ]
+  ],
+  "extra_competitors_updated_at": "2026-12-24T14:58:38.152730+01:00",
+  "extra_competitors": {
+    "sources": {
+      "IGC": [
+        "https://igc.online/about",
+        "https://igc.online/pricing",
+        "https://igc.online/sensaiverse"
+      ],
+      "TradingView Supercharts": [
+        "https://www.tradingview.com/chart/",
+        "https://www.tradingview.com/support/solutions/43000746464-getting-started-with-supercharts"
+      ],
+      "read_on": "2026-12-24",
+      "note": "Cose dichiarate dai venditori, non verificate da noi. I numeri dei venditori non sono risultati di nottra-quant."
+    },
+    "IGC": {
+      "about": "Si presenta come \"trading technology infrastructure and education company\", non broker. Pagina About: \"We do not promise profits\". I fondi restano sul conto broker dell'utente; IGC dichiara di non toccare il denaro.",
+      "pricing_declared": {
+        "Free Pass": "0 $/mese",
+        "Gold Pass": "99 $/mese"
+      },
+      "gold_includes_declared": [
+        "SensAI Trading Agent",
+        "SensAI Trading Agent MIRROR EXECUTE",
+        "Cozmos Eco System + Purple Rain",
+        "ATE - Approve to Execute (MT5)",
+        "ATE - Approve to Execute (TradeLocker)",
+        "Trading Journal",
+        "Leaderboards",
+        "Scholar full",
+        "NexLive full"
+      ],
+      "free_includes_declared": [
+        "PrimeTime Trade Ideas",
+        "Scholar Basics",
+        "1 NexLive a settimana",
+        "Trading Results",
+        "Community Support"
+      ],
+      "sensaiverse_declared_not_verified": {
+        "total_gain_pct": 673.6,
+        "win_rate_pct": 73.2,
+        "trades": 4854,
+        "pips": 450015,
+        "profit_factor": 1.65,
+        "profitable_months": "7/7",
+        "max_drawdown_pct": 67.9,
+        "live_account_since": "2026-01-03",
+        "sensaiverse_live_since": "2026-07-27",
+        "broker": "conto broker dell'utente, allocazione PAMM, IGC non tocca il denaro",
+        "source_claim": "conto live verificato MyFxBook indicato dal venditore",
+        "verified_by_us": false
+      },
+      "streaming_note": "streaming indicato da Ahsen; non elencato nella pagina pricing letta oggi (2026-12-24)"
+    },
+    "TradingView_Supercharts": {
+      "what": "Piattaforma grafica di TradingView; il broker resta esterno e si collega tramite TradingView.",
+      "features_declared": [
+        "grafici con layout multipli",
+        "intervalli da 1 secondo a mesi",
+        "20+ tipi di grafico",
+        "confronto simboli",
+        "indicatori, strategie e Pine Script con Pine Editor",
+        "alert su prezzo, indicatori, strategie, disegni",
+        "bar replay",
+        "screeners",
+        "Paper Trading",
+        "broker integrati"
+      ],
+      "price": "non misurato",
+      "indicator_count": "non misurato",
+      "market_coverage": "non misurato"
+    },
+    "measured_ours": {
+      "price_usd_month": 0,
+      "orders_real_sent": 0,
+      "indicators_measurable": 815,
+      "indicators_ms_815_on_500_candles": 405.759,
+      "coverage_pct": 82.52,
+      "bilingual_pages": 22,
+      "leaderboard_files_found": 0,
+      "paper_real_trades": 44,
+      "paper_real_total_pnl_usd": -7.16,
+      "paper_real_win_rate_pct": 11.36,
+      "portfolio_configs_all_negative": 9,
+      "markets_daily": 29,
+      "ci_tests_passed": 834
+    }
+  }
 }

@@ -17,6 +17,8 @@ Dati riproducibili: `scripts/confronto_finale_paper.py` → `reports/confronto-f
 | nottra-quant | Misure locali di questo progetto: report Blocchi 40, 43, 52, 57, 58, 60, 61, 65; `paper/trades.sqlite`; `user_data/scanner51/*.csv` (29 mercati); `user_data/data/coinbase/*.feather`; `reports/confronto-finale.json` | Misurato su questo PC il 2026-12-24 |
 | LuxAlgo / Vela | Pagine pubbliche lette il 2026-12-24: luxalgo.com/llms.txt, docs.luxalgo.com (FAQ, what-is-luxalgo, indicators, data), luxalgo.com/features/charts, /features/backtesting, /features/screeners, /library/indicator/luxalgo-signals-overlays, /library/indicator/smart-money-concepts-smc, vela.dev/pro, tradingview-alternatives.com/luxalgo-vela-review | Dichiarato dal venditore, **non verificato da noi** |
 | Yamin | Nessuna fonte pubblica univoca trovata con più ricerche web (solo il profilo X @TraderYamin, senza prodotto scanner descritto) | **Non verificato / non misurato** |
+| IGC (Infinity Gains Creators, SensAI) | igc.online/about, igc.online/pricing, igc.online/sensaiverse e il link MyFxBook indicato dal venditore, letti il 2026-12-24 | Dichiarato dal venditore, **non verificato da noi** |
+| TradingView Supercharts | tradingview.com/chart/ e tradingview.com/support/solutions/43000746464-getting-started-with-supercharts, letti il 2026-12-24 | Dichiarato dal venditore, **non verificato da noi** |
 
 ## 2. Confronto funzione per funzione
 
@@ -49,7 +51,8 @@ misurabile della colonna "Numero".
 
 ### Dove vinciamo (numeri misurati)
 
-- **Costo**: 0 $ contro un piano Vela dichiarato da 24,99 $/mese (fonte terza).
+- **Costo**: 0 $ contro un piano Vela dichiarato da 24,99 $/mese (fonte terza) e contro il Gold Pass IGC da 99 $/mese; IGC Free Pass è 0 $ (pari).
+- **Prezzo contro IGC**: Gold Pass 99 $/mese (SensAI, journal, leaderboard, streaming indicato da Ahsen, ATE su MT5/TradeLocker, dichiarati).
 - **Velocità misurata**: 815 indicatori in 405,759 ms su 500 candele; footprint 15 candele 1m in 2,46 ms; backtest 125,18 ms per 10.000 candele. Vela non pubblica tempi misurati da noi.
 - **Trasparenza**: 9 misure di esito dei segnali pubblicate, 22 pagine bilingui con fonte e data, ICC/CI a 834 test, nessun look-ahead nel motore backtest (test).
 - **Verifica indipendente dei dati**: 3 exchange su 3, scarto massimo 0,090%.
@@ -61,6 +64,7 @@ misurabile della colonna "Numero".
 - **Funzioni mancanti**: SMC (order block, BOS/CHoCH, FVG, liquidity sweep) = 0 in nottra; grafici (1 per pagina contro 16 per scheda); Pine/MCP (0); broker/ordini veri (non collaudato); prop firm e 66 criteri di backtest; copertura dati (29 mercati contro 100.000+ ticker dichiarati; orderflow ~15 minuti contro 1/30/90 giorni).
 - **Risultati sui dati**: nessuna strategia batte buy-and-hold dopo i costi; su 29 mercati R1 è positivo in 6 su 29 con media -10,15%; su 1h tutte le 15 combinazioni provate sono negative; il portafoglio paper multi-mercato perde in tutte le 9 configurazioni testate.
 - **Avvisi**: un canale (ntfy) contro fino a 500 avvisi dichiarati per piano.
+- **Contro IGC e Supercharts** (sezione 2 bis): grafici (1 per pagina contro layout multi-grafico e 20+ tipi di Supercharts), esecuzione su broker (IGC ATE su MT5/TradeLocker; TradingView broker integrati), leaderboard, community ed educazione (IGC: 0 funzioni in nottra).
 
 ### Non misurato / non verificato
 
@@ -68,6 +72,58 @@ misurabile della colonna "Numero".
 - Scanner di Yamin: nessuna fonte pubblica univoca; tutte le celle sono "non verificato / non misurato".
 - Ordini reali, conto finanziato, funding, short nel motore backtest, test su telefono fisico.
 - FPS e Lighthouse di Vela; test di carico.
+- IGC e TradingView Supercharts: prezzo Supercharts, copertura mercati e scanner, numero indicatori e alert, funzioni reali; il +673,6% dichiarato da IGC per Sensaiverse (con drawdown massimo dichiarato 67,9%) non è verificato da noi.
+
+## 2 bis. Confronto con IGC (SensAI) e TradingView Supercharts
+
+Concorrenti indicati da Ahsen. Fonti lette il 2026-12-24: https://igc.online/about,
+https://igc.online/pricing, https://igc.online/sensaiverse e
+https://www.tradingview.com/support/solutions/43000746464-getting-started-with-supercharts
+(più https://www.tradingview.com/chart/). Le celle IGC e Supercharts sono cose dichiarate dal
+venditore, **non verificate da noi**. I numeri del venditore non sono nostri risultati.
+
+### Chi sono (come si presentano)
+
+- **IGC**: si presenta come "trading technology infrastructure and education company", non come
+  broker. Nel piano Gold c'è l'agente SensAI, con streaming, journal e leaderboard (lo streaming
+  è indicato da Ahsen: non compare nella pagina pricing letta oggi). Scrive che i fondi restano
+  sul conto broker dell'utente e che IGC non tocca il denaro. Pagina About: "We do not promise
+  profits".
+- **TradingView Supercharts**: è la piattaforma grafica di TradingView (grafici, indicatori,
+  alert); il broker resta esterno e si collega tramite TradingView (broker integrati o Paper
+  Trading).
+
+### Tabella funzione per funzione
+
+| # | Funzione | nottra-quant | IGC (SensAI) | TradingView Supercharts | Numero misurabile | Esito |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | Prezzo | 0 $, codice locale | Free Pass 0 $/mese; Gold Pass 99 $/mese (SensAI, streaming, journal, leaderboard, ATE su MT5/TradeLocker) | Non misurato (prezzo non letto oggi) | 0 $ contro 0 $ (Free) e 99 $/mese (Gold) | Pari con IGC Free; vinciamo sul prezzo contro IGC Gold; Supercharts non misurato |
+| 2 | Chi tocca il denaro | Sito in sola lettura, nessuna chiave nel cloud, 0 ordini reali inviati | Non è broker: fondi sul conto broker dell'utente, "IGC never touches your money" | Broker esterno collegato tramite TradingView | 0 ordini reali in nottra | Pari sul principio con IGC; confronto con Supercharts non misurato |
+| 3 | Grafici | 1 grafico a candele per pagina (canvas, zoom, mirino), 1m/5m/15m/1h da Kraken; non collegato alla dashboard | Non misurato (la pagina pricing non descrive grafici) | Layout con più grafici, intervalli da 1 secondo a mesi, 20+ tipi di grafico, confronto simboli, bar replay | 1 grafico per pagina contro più grafici per layout e 20+ tipi dichiarati | **Perdiamo** |
+| 4 | Indicatori | 815 misurabili + 3 orderflow non misurati; 405,759 ms per 815 su 500 candele | Non misurato | Indicatori, strategie e Pine Script con Pine Editor (numero non misurato) | 815 misurabili; numero Supercharts non misurato | Vinciamo su numero misurato; confronto non misurato |
+| 5 | Alert | Avviso ntfy dai guardiani, una volta al giorno per guasto; `notifications.jsonl` 2792 righe | Non misurato (non elencato nella pagina pricing letta) | Alert su prezzo, indicatori, strategie e disegni, con scadenza e messaggio | 1 canale nottra (ntfy); numero alert Supercharts non misurato | Funzione presente in nottra e Supercharts; confronto non misurato |
+| 6 | Agente AI ed esecuzione | Punteggio 0-100 con motivo, numeri e confidenza; al massimo 1 proposta; approvazione umana | SensAI Trading Agent, MIRROR EXECUTE e ATE (Approve to Execute) su MT5 e TradeLocker nel Gold (dichiarati) | Non ha un agente AI descritto nella pagina letta | 1 proposta per volta in nottra; 0 ordini reali | Pari sull'agente; **perdiamo** sull'esecuzione collegata al broker |
+| 7 | Paper trading | 100.000 $, 5 posizioni, rischio 0,5%, 9 configurazioni; paper reale 44 operazioni, -7,16 $, win rate 11,36% | Non descritto; dichiara un conto live, non un paper | Paper Trading collegato al grafico (importo non misurato) | 9 configurazioni testate in nottra; importo Paper Trading non misurato | Confronto non misurato; i nostri numeri paper sono misurati e negativi |
+| 8 | Segnali e scanner | 29 mercati, 3 regole; 107 giri dal 2026-12-15 al 2026-12-24 (101 con almeno 1 ingresso, max 6); ultimo giro 0 ingressi | PrimeTime trade ideas e scanner Cozmos/IVT (dichiarati; copertura non misurata) | Screeners e ricerca simboli (copertura non misurata da noi) | 29 mercati con storico esiti pubblicato (9 misure) | Vinciamo su storico esiti riproducibile; **perdiamo** su copertura dichiarata |
+| 9 | Risultato dichiarato dal venditore | Nessun risultato positivo: out-of-sample SCARTARE (Blocco 52), portafoglio paper 9 configurazioni tutte negative | Sensaiverse: dichiara +673,6% su conto live "MyFxBook-verified" dal 3 gennaio 2026, 4.854 operazioni, win rate 73,2%, profit factor 1,65, 7/7 mesi positivi, drawdown massimo 67,9% | Non misurato | Noi: 44 operazioni reali paper -7,16 $. Loro: numeri dichiarati, non verificati da noi | **Non confrontabile**: il loro dato è dichiarato e non verificato; il nostro è misurato e negativo. Non è un nostro risultato |
+| 10 | Broker e ordini veri | Non collaudato: 0 ordini reali, il modo live richiede conferma scritta e chiavi locali | Allocazione su PAMM/broker collegato, ATE su MT5/TradeLocker, fondi sul conto broker | Broker integrati e Paper Trading tramite TradingView | 0 ordini reali nottra | **Perdiamo** sulla funzione; vinciamo sul rischio zero di soldi veri |
+| 11 | Journal | Registro locale `paper/trades.sqlite` (44 operazioni chiuse) e `notifications.jsonl` | Trading Journal nel piano Gold (dichiarato) | Portafoglio e watchlist nel pannello (non misurato) | 44 operazioni registrate in nottra | Confronto non misurato |
+| 12 | Leaderboard, community, educazione | 0 file con "leaderboard" nel progetto (ricerca nel codice e nei documenti) | Leaderboard, Scholar (Base/Intermedio/Avanzato), sessioni live NexLive (dichiarati) | Idee pubblicate dalla community, notizie e dati (non misurati) | 0 leaderboard in nottra | **Perdiamo** (funzione mancante) |
+| 13 | Test e trasparenza | 834 test passati, coverage 82,52%; 22 pagine IT/EN con fonte e data; ogni numero di questo report è rigenerabile in meno di 25 s | Link MyFxBook pubblico (non verificato da noi); dichiara di non promettere profitti | Non misurato | 834 test passati; 9 misure di esito pubblicate | Vinciamo su misure nostre verificabili; il dato IGC non è verificato da noi |
+| 14 | Dati e mercati | 29 mercati giornalieri (Coinbase/Yahoo) + crypto 1h/4h/1d; nessuna chiave | Accesso ai mercati tramite broker e partner; copertura non misurata | Dati di mercato e ricerca simboli; copertura non misurata da noi | 29 mercati locali | Non misurato |
+
+### Lettura di questa sezione
+
+- **Vinciamo**: prezzo (0 $ contro 99 $/mese di IGC Gold; IGC Free è 0 $, pari), numero di
+  indicatori misurato (815 in 405,759 ms), storico esiti dei segnali pubblicato e riproducibile,
+  trasparenza (834 test, 22 pagine bilingui), rischio zero di soldi veri (0 ordini reali).
+  Con IGC siamo pari sul principio "i fondi restano sul conto broker".
+- **Perdiamo**: grafici (1 per pagina contro layout multi-grafico, 20+ tipi, intervalli da 1
+  secondo a mesi di Supercharts), esecuzione collegata al broker (IGC ATE su MT5/TradeLocker;
+  TradingView broker integrati), leaderboard, community, educazione (IGC).
+- **Non misurato**: copertura di mercati e scanner di IGC e Supercharts; prezzo Supercharts;
+  numero indicatori Supercharts; alert IGC; il +673,6% di Sensaiverse è un numero dichiarato
+  dal venditore e non verificato da noi, con drawdown massimo dichiarato del 67,9%.
 
 ## 3. Test guadagno/rischio in paper trading
 
